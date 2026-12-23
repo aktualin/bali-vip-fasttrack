@@ -1,0 +1,26 @@
+// Data model for Bali VIP Fasttrack.
+// Prisma 7: the datasource URL lives in prisma7.config.ts (read from .env),
+// and the client is generated as TypeScript into lib/generated/prisma.
+//
+// Auth is admin-only: every account in this table is an administrator.
+// Public visitors never log in — there are no other user roles.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("admin_users")
+}

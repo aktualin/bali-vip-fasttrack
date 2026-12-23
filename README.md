@@ -1,36 +1,117 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bali VIP Fasttrack
 
-## Getting Started
+Aplikasi Next.js 16 (App Router) dengan Prisma 7 (PostgreSQL) dan autentikasi
+**khusus admin** berbasis NextAuth.js v5 (Auth.js) memakai Credentials
+(email + password).
 
-First, run the development server:
+> Pengunjung publik **tidak perlu login**. Hanya admin yang punya akun dan bisa
+> masuk ke `/admin`. Tidak ada role lain selain admin.
+
+## Tech stack
+
+- **Next.js 16.5** (App Router, Turbopack, Cache Components + Partial Prefetching aktif)
+- **React 19**, **TypeScript** (strict), **Tailwind CSS v4**
+- **Prisma 7** — `prisma-client` generator + driver adapter `@prisma/adapter-pg`
+- **PostgreSQL** (lokal, tanpa Docker)
+- **NextAuth v5** (`next-auth@beta`) — Credentials provider, JWT session
+- **bcryptjs** untuk hash password, **zod** untuk validasi API
+
+## Prasyarat
+
+- Node.js 20+
+- PostgreSQL lokal yang berjalan. Setup ini memakai user `postgres` / password
+  `postgres` dan database `bali_vip_fast_track`.
+
+Buat database (sekali saja):
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+createdb -h localhost -U postgres bali_vip_fast_track
+# atau via psql:
+psql -h localhost -U postgres -c "CREATE DATABASE bali_vip_fast_track"
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install                 # memasang deps + prisma generate (via postinstall)
+cp .env.example .env        # lalu isi DATABASE_URL & AUTH_SECRET
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Isi `.env`:
 
-## Learn More
+```env
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/bali_vip_fast_track?schema=public"
+AUTH_SECRET="<hasil: openssl rand -base64 32>"
+AUTH_TRUST_HOST="true"
+```
 
-To learn more about Next.js, take a look at the following resources:
+Terapkan migrasi dan seed admin pertama:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run db:migrate          # prisma migrate dev (membuat tabel)
+npm run db:seed             # membuat akun admin awal
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Seed secara default membuat admin:
 
-## Deploy on Vercel
+- **Email:** `admin@bali-vip-fasttrack.test`
+- **Password:** `Admin123!`
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Override lewat env `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` bila perlu.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Jalankan dev server:
+
+```bash
+npm run dev                 # http://localhost:3000
+```
+
+Login admin di **http://localhost:3000/admin/login**.
+
+## Scripts
+
+| Script | Perintah | Fungsi |
+| --- | --- | --- |
+| `npm run dev` | `next dev` | Dev server (Turbopack) |
+| `npm run build` | `prisma generate && next build` | Build produksi |
+| `npm run start` | `next start` | Serve hasil build |
+| `npm run lint` | `eslint` | Lint (flat config) |
+| `npm run db:generate` | `prisma generate` | Generate Prisma Client |
+| `npm run db:migrate` | `prisma migrate dev` | Buat & terapkan migrasi (dev) |
+| `npm run db:deploy` | `prisma migrate deploy` | Terapkan migrasi (produksi) |
+| `npm run db:seed` | `prisma db seed` | Jalankan seed admin |
+| `npm run db:studio` | `prisma studio` | GUI database |
+
+## Struktur autentikasi
+
+- `auth.config.ts` — konfigurasi NextAuth **edge-safe** (tanpa Prisma/bcrypt);
+  dipakai `proxy.ts`. Berisi callback `authorized` yang menjaga rute `/admin/*`.
+- `auth.ts` — konfigurasi penuh (Node): Credentials provider yang memverifikasi
+  email + password (bcrypt) terhadap tabel `AdminUser`, plus callback `session`.
+  Ekspor: `auth`, `signIn`, `signOut`, `handlers`.
+- `proxy.ts` — Next.js 16 mengganti `middleware.ts` menjadi `proxy.ts`. Menjaga
+  `/admin/*`; `/admin/login` tetap publik (menghindari redirect loop).
+- `lib/auth-guard.ts` — `requireAdmin()`: pengecekan otoritatif di Server
+  Component (proxy hanya cek optimistik).
+- `lib/prisma.ts` — singleton PrismaClient (driver adapter `pg`).
+
+Karena `cacheComponents` aktif, pembacaan sesi (`requireAdmin()`) harus berada di
+dalam batas `<Suspense>` — lihat `app/admin/(panel)/page.tsx`.
+
+## Endpoint API
+
+| Method | Route | Akses | Keterangan |
+| --- | --- | --- | --- |
+| GET | `/api/health` | publik | Health check (static) |
+| GET/POST | `/api/auth/[...nextauth]` | publik | Handler NextAuth (login/logout) |
+| GET | `/api/admin/users` | admin | Daftar admin |
+| POST | `/api/admin/users` | admin | Buat admin `{ email, password (min 8), name? }` |
+
+Route admin memverifikasi sesi di dalam handler (tidak mengandalkan proxy saja)
+dan tidak pernah mengembalikan `passwordHash`.
+
+## Catatan
+
+- Prisma 7 menaruh URL datasource di `prisma7.config.ts` (dibaca dari `.env`),
+  bukan di `schema.prisma`. Client di-generate ke `lib/generated/prisma`
+  (di-gitignore; dibuat ulang oleh `prisma generate`).
+- Jangan commit `.env`. `.env.example` disediakan sebagai templat.
