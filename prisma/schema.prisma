@@ -2,8 +2,9 @@
 // Prisma 7: the datasource URL lives in prisma7.config.ts (read from .env),
 // and the client is generated as TypeScript into lib/generated/prisma.
 //
-// Auth is admin-only: every account in this table is an administrator.
-// Public visitors never log in — there are no other user roles.
+// Auth is admin-only: every account in AdminUser is an administrator.
+// Public visitors never log in — they book as guests and look bookings up
+// by booking code.
 
 generator client {
   provider = "prisma-client"
@@ -23,4 +24,177 @@ model AdminUser {
   updatedAt    DateTime @updatedAt
 
   @@map("admin_users")
+}
+
+// ---------------------------------------------------------------------------
+// Catalog
+// ---------------------------------------------------------------------------
+
+// Multi-category from day one; only AIRPORT_SERVICE is populated in phase 1.
+enum Category {
+  AIRPORT_SERVICE
+  CAR_RENTAL
+  TOUR_PACKAGE
+  ACTIVITY
+}
+
+enum ServiceType {
+  FAST_TRACK
+  MEET_GREET
+  LOUNGE
+  TRANSFER
+  EVOA
+  BUNDLE
+}
+
+model Airport {
+  id       String @id @default(cuid())
+  code     String @unique // IATA: DPS, CGK, ...
+  name     String
+  city     String
+  country  String
+  products Product[]
+
+  @@map("airports")
+}
+
+model Product {
+  id               String       @id @default(cuid())
+  slug             String       @unique
+  category         Category     @default(AIRPORT_SERVICE)
+  serviceType      ServiceType?
+  name             String
+  badge            String? // e.g. "FAST TRACK"
+  shortDescription String
+  description      String
+  airport          Airport?     @relation(fields: [airportId], references: [id])
+  airportId        String?
+  locationLabel    String // shown when/alongside airport, e.g. full address line
+  country          String // filter tab key, e.g. "Indonesia"
+  // Prices are stored and displayed in USD.
+  priceAdultUsd    Decimal      @db.Decimal(10, 2)
+  priceChildUsd    Decimal      @default(0) @db.Decimal(10, 2)
+  priceInfantUsd   Decimal      @default(0) @db.Decimal(10, 2)
+  minAdvanceHours  Int          @default(36) // "book at least N hours ahead"
+  inclusions       String[]     @default([])
+  exclusions       String[]     @default([])
+  importantInfo    String[]     @default([])
+  images           ProductImage[]
+  bookings         Booking[]
+  isActive         Boolean      @default(true)
+  isFeatured       Boolean      @default(false)
+  sortOrder        Int          @default(0)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([category, isActive])
+  @@map("products")
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+  url       String
+  alt       String?
+  order     Int     @default(0)
+
+  @@map("product_images")
+}
+
+// ---------------------------------------------------------------------------
+// Bookings & payments
+// ---------------------------------------------------------------------------
+
+enum PassengerType {
+  ADULT
+  CHILD
+  INFANT
+}
+
+enum BookingStatus {
+  PENDING // created, details/payment not finished
+  PAYMENT_PAID // paid, waiting for ops confirmation
+  CONFIRMED // confirmed by admin, voucher issued
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+}
+
+enum PaymentProvider {
+  MIDTRANS
+  PAYPAL
+}
+
+model Booking {
+  id       String @id @default(cuid())
+  code     String @unique // BVF-XXXXXXXX, guest-facing reference
+  product  Product @relation(fields: [productId], references: [id])
+  productId String
+  // Snapshot of the product at booking time (catalog may change later).
+  productName     String
+  priceAdultUsd   Decimal @db.Decimal(10, 2)
+  priceChildUsd   Decimal @db.Decimal(10, 2)
+  priceInfantUsd  Decimal @db.Decimal(10, 2)
+  serviceDate     DateTime
+  // Filled in checkout step 1:
+  airline         String?
+  flightNumber    String?
+  contactName     String?
+  contactEmail    String?
+  contactPhone    String?
+  detailsCompletedAt DateTime?
+  adults          Int     @default(1)
+  children        Int     @default(0)
+  infants         Int     @default(0)
+  totalUsd        Decimal @db.Decimal(10, 2) // computed server-side, never trusted from client
+  status          BookingStatus @default(PENDING)
+  voucherCode     String? @unique
+  voucherIssuedAt DateTime?
+  notes           String?
+  passengers      Passenger[]
+  payments        Payment[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("bookings")
+}
+
+model Passenger {
+  id             String        @id @default(cuid())
+  booking        Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId      String
+  type           PassengerType
+  firstName      String
+  lastName       String
+  passportNumber String?
+
+  @@map("passengers")
+}
+
+model Payment {
+  id              String          @id @default(cuid())
+  booking         Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId       String
+  provider        PaymentProvider @default(MIDTRANS)
+  orderId         String          @unique // sent to the gateway, e.g. BVF-<code>-<n>
+  snapToken       String?
+  status          PaymentStatus   @default(PENDING)
+  amountUsd       Decimal         @db.Decimal(10, 2)
+  amountIdr       Int? // what the gateway actually charges
+  rawNotification Json?
+  paidAt          DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([status])
+  @@map("payments")
 }

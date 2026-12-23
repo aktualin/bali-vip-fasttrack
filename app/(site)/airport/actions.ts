@@ -1,0 +1,111 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { generateBookingCode } from "@/lib/booking-code";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+
+export interface CreateBookingInput {
+  productId: string;
+  /** datetime-local value, e.g. "2026-12-25T14:30" (local airport time). */
+  serviceDate: string;
+  adults: number;
+  children: number;
+  infants: number;
+}
+
+export interface CreateBookingResult {
+  error: string | null;
+}
+
+const createBookingSchema = z.object({
+  productId: z.string().min(1),
+  serviceDate: z.string().min(1),
+  adults: z.number().int().min(1).max(50),
+  children: z.number().int().min(0).max(50),
+  infants: z.number().int().min(0).max(50),
+});
+
+/**
+ * Create a PENDING booking from the product page.
+ *
+ * The total is ALWAYS recomputed here from database prices — any total sent
+ * by the client is ignored. Redirects to the checkout on success.
+ */
+export async function createBooking(
+  input: CreateBookingInput,
+): Promise<CreateBookingResult> {
+  const parsed = createBookingSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "Please check the booking form and try again." };
+  }
+  const { productId, adults, children, infants } = parsed.data;
+
+  const serviceDate = new Date(parsed.data.serviceDate);
+  if (Number.isNaN(serviceDate.getTime())) {
+    return { error: "Please choose a valid date & time." };
+  }
+  if (serviceDate.getTime() <= Date.now()) {
+    return { error: "The service date must be in the future." };
+  }
+  if (infants > adults) {
+    return { error: "Each infant must be accompanied by an adult." };
+  }
+
+  const product = await prisma.product.findUnique({ where: { id: productId } });
+  if (!product || !product.isActive) {
+    return { error: "This service is no longer available." };
+  }
+
+  const earliest = Date.now() + product.minAdvanceHours * 60 * 60 * 1000;
+  if (serviceDate.getTime() < earliest) {
+    return {
+      error: `Please book at least ${product.minAdvanceHours} hours before the service time.`,
+    };
+  }
+
+  // Money math in integer cents to avoid float drift.
+  const cents =
+    adults * Math.round(Number(product.priceAdultUsd) * 100) +
+    children * Math.round(Number(product.priceChildUsd) * 100) +
+    infants * Math.round(Number(product.priceInfantUsd) * 100);
+  const totalUsd = cents / 100;
+
+  // Booking codes are unique by constraint; retry a few times on collision.
+  let booking = null;
+  for (let attempt = 0; attempt < 5 && !booking; attempt++) {
+    try {
+      booking = await prisma.booking.create({
+        data: {
+          code: generateBookingCode(),
+          productId: product.id,
+          productName: product.name,
+          priceAdultUsd: product.priceAdultUsd,
+          priceChildUsd: product.priceChildUsd,
+          priceInfantUsd: product.priceInfantUsd,
+          serviceDate,
+          adults,
+          children,
+          infants,
+          totalUsd,
+        },
+        select: { code: true },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        continue; // code collision — regenerate
+      }
+      throw error;
+    }
+  }
+  if (!booking) {
+    return { error: "Could not create the booking, please try again." };
+  }
+
+  redirect(`/booking/${booking.code}`);
+}
