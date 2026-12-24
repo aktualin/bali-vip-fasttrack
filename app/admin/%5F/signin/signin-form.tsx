@@ -8,14 +8,14 @@ const initialState: LoginState = { error: null };
 
 const inputClass = "field";
 
-export function LoginForm() {
+export function SignInForm() {
   const [state, formAction, pending] = useActionState(
     loginWithCredentials,
     initialState,
   );
 
   return (
-    <form action={formAction} className="mt-6 space-y-4">
+    <form action={formAction} className="mt-7 space-y-4">
       <div>
         <label htmlFor="email" className="field-label">
           Email
@@ -41,23 +41,20 @@ export function LoginForm() {
           autoComplete="current-password"
           required
           className={inputClass}
+          placeholder="••••••••"
         />
       </div>
 
       {state.error && (
         <p
           role="alert"
-          className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/50 dark:text-red-400"
+          className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600"
         >
           {state.error}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="primary-action w-full"
-      >
+      <button type="submit" disabled={pending} className="primary-action w-full">
         {pending ? "Signing in…" : "Sign in"}
       </button>
     </form>

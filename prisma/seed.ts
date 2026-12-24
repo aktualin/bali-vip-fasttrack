@@ -374,7 +374,7 @@ async function seedAdmin() {
     select: { id: true, email: true },
   });
   console.log("Seeded admin user:", admin);
-  console.log(`Login at /admin/login with: ${email} / ${password}`);
+  console.log(`Login at /admin/_/signin with: ${email} / ${password}`);
   return admin;
 }
 

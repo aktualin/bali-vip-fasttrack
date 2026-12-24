@@ -14,7 +14,7 @@ import type { NextAuthConfig } from "next-auth";
 export default {
   providers: [],
   pages: {
-    signIn: "/admin/login",
+    signIn: "/admin/_/signin",
   },
   session: {
     strategy: "jwt",
@@ -24,11 +24,16 @@ export default {
     // This is an optimistic UX check only — real enforcement lives in
     // requireAdmin() and inside each admin route handler.
     authorized({ request, auth }) {
-      // Keep the login page public to avoid an infinite redirect loop
+      // Keep the sign-in page public to avoid an infinite redirect loop
       // (a redirect target must never be protected by this callback).
-      if (request.nextUrl.pathname === "/admin/login") return true;
+      // The URL segment `_` lives in an `%5F` folder on disk (Next private-folder
+      // escape hatch); pathname arrives decoded here, but accept both forms.
+      const { pathname } = request.nextUrl;
+      if (pathname === "/admin/_/signin" || pathname === "/admin/%5F/signin") {
+        return true;
+      }
 
-      // Returning false redirects to pages.signIn (/admin/login).
+      // Returning false redirects to pages.signIn (/admin/_/signin).
       return !!auth?.user;
     },
   },

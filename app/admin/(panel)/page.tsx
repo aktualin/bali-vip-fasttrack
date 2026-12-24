@@ -22,7 +22,7 @@ export default function AdminPage() {
 }
 
 async function Dashboard() {
-  // Authoritative admin check — redirects to /admin/login when unauthenticated.
+  // Authoritative admin check — redirects to /admin/_/signin when unauthenticated.
   const session = await requireAdmin();
   const [stats, recentBookings] = await Promise.all([
     getAdminStats(),
