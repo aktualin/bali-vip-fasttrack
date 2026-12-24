@@ -45,8 +45,11 @@ npm run dev                 # http://localhost:3000
 | --- | --- |
 | `DATABASE_URL` | Koneksi PostgreSQL |
 | `AUTH_SECRET` | `openssl rand -base64 32` |
-| `XENDIT_SECRET_KEY` | Kunci rahasia server dari akun Xendit. Mulai dengan kunci test `xnd_development_`. |
-| `XENDIT_WEBHOOK_TOKEN` | Token verifikasi webhook dari akun Xendit yang sama |
+| `XENDIT_SECRET_KEY_TOKEN` | Kunci rahasia server dari akun Xendit. Mulai dengan kunci test `xnd_development_`. |
+| `XENDIT_WEBHOOK_VERIFY_TOKEN` | Token verifikasi webhook dari akun Xendit yang sama |
+| `PAYPAL_MODE` | Gunakan `sandbox` untuk pengujian dan `live` dengan kredensial produksi |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET_KEY` | Kredensial aplikasi PayPal sesuai mode |
+| `PAYPAL_WEBHOOK_ID` | ID webhook PayPal untuk `/api/webhooks/paypal` |
 | `APP_URL` | Origin HTTPS publik untuk kembali ke halaman booking |
 | `LOCAL_TEST_RATES` | `true` hanya untuk uji dengan database lokal. Booking simulasi memerlukan kunci test. |
 | `USD_TO_IDR_RATE` | Cadangan konversi USD→IDR bila API kurs publik tak terjangkau. Normalnya kurs diambil realtime (open.er-api.com → frankfurter.dev) via `lib/fx.ts`; gateway tetap menagih integer IDR |
@@ -67,10 +70,9 @@ Di dashboard Xendit, arahkan Payment Session Completed dan Payment Session Expir
 4. Di `/booking/<KODE>` pengunjung mengikuti empat tahap.
    - **Additional Service** menampilkan add-on opsional jika tersedia. Server menghitung ulang total.
    - **Booking Form** meminta nama tamu, kontak, dan data penerbangan untuk layanan bandara atau alamat penjemputan untuk sewa mobil dan tur.
-   - **Payment** membuka pembayaran Xendit.
+   - **Payment** membuka pembayaran kartu melalui Xendit (IDR) atau PayPal (USD).
    - **Result** menampilkan status dan kode booking.
-5. Server memverifikasi token webhook, ID sesi, referensi, mata uang, dan jumlah pembayaran Xendit → booking jadi
-   `PAYMENT_PAID`
+5. Server memverifikasi pembayaran Xendit melalui webhook dan menyelesaikan pesanan PayPal melalui rute kembali atau webhook. Pesanan yang berhasil dibayar berstatus `PAYMENT_PAID`.
 6. Admin mengonfirmasi → status `CONFIRMED` + **voucher terbit otomatis**
 7. **`/cek-booking?code=BVF-XXXXXXXX`** — status & akses voucher
 8. **`/voucher/<KODE>`** — voucher printable
