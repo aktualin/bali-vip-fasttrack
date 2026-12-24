@@ -67,7 +67,7 @@ No test runner. Verification is build + lint + runtime E2E (see Verification bel
 
 ## Route map
 
-- Public home `/` uses `app/page.tsx` with its own navigation. Public `(site)` group: `/cari/airport-service`, `/airport/[slug]`, `/booking/[code]` (3-step checkout), `/cek-booking`, `/voucher/[code]`, `/page/[slug]` (static content map in the page file), coming-soon: `/car-rental`, `/tour-package`, `/activity`.
+- Public home `/` uses `app/page.tsx` with its own navigation. Public `(site)` group: `/cari/airport-service`, `/airport/[slug]`, `/tour-package` (+`/[slug]`, tondest-style listing `?loc=`/`?country=`/`?q=` and detail with group-size tiers), `/booking/[code]` (3-step checkout), `/cek-booking`, `/voucher/[code]`, `/page/[slug]` (static content map in the page file), coming-soon: `/car-rental`, `/activity`.
 - Admin `(panel)` group under `/admin`: dashboard, `products` (+`new`, `[id]`), `bookings` (+`[id]`), `admins`; login at `/admin/login` (outside the panel group).
 - API: `/api/auth/[...nextauth]`, `/api/bookings/[code]/payment|status`, `/api/webhooks/midtrans`, `/api/admin/users` (legacy example), `/api/health`. Dev-only: `/dev/mock-pay/[orderId]` (mock gateway sheet).
 - Route group layouts use plain `{ children }: { children: ReactNode }`; global helper types (`PageProps<"/...">`, `LayoutProps<"/admin">`) exist per generated route (`.next/types/routes.d.ts`) — do NOT import them from `"next"`.
