@@ -8,7 +8,6 @@ import {
 } from "@/lib/payments/xendit";
 import { settleSession } from "@/lib/payments/settle";
 import { prisma } from "@/lib/prisma";
-import { catalogScope } from "@/lib/service-scope";
 
 function error(message: string, status = 409) {
   return Response.json({ error: message }, { status });
@@ -19,8 +18,15 @@ export async function POST(
   { params }: { params: Promise<{ code: string }> },
 ) {
   const { code } = await params;
+  // Payable categories: airport services and car rental (both guest-booked).
   const booking = await prisma.booking.findUnique({
-    where: { code: code.toUpperCase(), product: { ...catalogScope } },
+    where: {
+      code: code.toUpperCase(),
+      product: {
+        isActive: true,
+        category: { in: ["AIRPORT_SERVICE", "CAR_RENTAL"] },
+      },
+    },
     include: { payments: { orderBy: { createdAt: "desc" } } },
   });
   if (!booking) return error("Booking unavailable.", 404);

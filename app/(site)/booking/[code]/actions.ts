@@ -76,12 +76,15 @@ export async function saveAddonSelection(
     });
   }
 
-  // Passenger portion is recomputed from the booking's own snapshot prices —
-  // never from anything the client sent.
-  const paxCents =
-    booking.adults * Math.round(Number(booking.priceAdultUsd) * 100) +
-    booking.children * Math.round(Number(booking.priceChildUsd) * 100) +
-    booking.infants * Math.round(Number(booking.priceInfantUsd) * 100);
+  // Base portion is recomputed from the booking's own snapshot prices —
+  // never from anything the client sent. Car-rental bookings price the
+  // package per day; airport services price per passenger.
+  const paxCents = booking.rentalStart
+    ? (booking.rentalDays ?? 0) *
+      Math.round(Number(booking.rentalPerDayUsd ?? 0) * 100)
+    : booking.adults * Math.round(Number(booking.priceAdultUsd) * 100) +
+      booking.children * Math.round(Number(booking.priceChildUsd) * 100) +
+      booking.infants * Math.round(Number(booking.priceInfantUsd) * 100);
 
   await prisma.$transaction([
     prisma.bookingAddon.deleteMany({ where: { bookingId: booking.id } }),
@@ -134,6 +137,79 @@ export async function backToDetails(code: string): Promise<void> {
     data: { detailsCompletedAt: null },
   });
   refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Step 2 (car rental) — Booker Details
+// ---------------------------------------------------------------------------
+
+const rentalDetailsSchema = z.object({
+  contactFirstName: z.string().trim().min(1, "Required").max(60),
+  contactLastName: z.string().trim().min(1, "Required").max(60),
+  contactEmail: z.email("Enter a valid email"),
+  phoneCountryCode: z.enum(PHONE_COUNTRY_CODE_VALUES),
+  contactPhone: z
+    .string()
+    .trim()
+    .min(6, "Required")
+    .max(24)
+    .transform((value) => value.replace(/[^\d]/g, "")),
+  notes: z.string().trim().max(500).optional().or(z.literal("")),
+  bookingForSelf: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
+
+/**
+ * Checkout step 2 for car-rental bookings: booker contact details and the
+ * "I am the renter / booking for someone else" radio. The rental period and
+ * package are fixed at booking creation and are not editable here.
+ */
+export async function saveRentalDetails(
+  code: string,
+  _prevState: CheckoutStepState,
+  formData: FormData,
+): Promise<CheckoutStepState> {
+  const booking = await prisma.booking.findUnique({
+    where: { code: code.toUpperCase() },
+    select: { id: true, status: true, rentalStart: true },
+  });
+  if (!booking) return { error: "Booking not found." };
+  if (!booking.rentalStart) {
+    return { error: "This booking is not a car rental." };
+  }
+  if (booking.status !== "PENDING") {
+    return { error: "These details can no longer be changed." };
+  }
+
+  const parsed = rentalDetailsSchema.safeParse({
+    contactFirstName: formData.get("contactFirstName"),
+    contactLastName: formData.get("contactLastName"),
+    contactEmail: formData.get("contactEmail"),
+    phoneCountryCode: formData.get("phoneCountryCode") ?? DEFAULT_PHONE_COUNTRY_CODE,
+    contactPhone: formData.get("contactPhone"),
+    notes: formData.get("notes") ?? "",
+    bookingForSelf: formData.get("bookingForSelf") ?? "true",
+  });
+  if (!parsed.success) {
+    return { error: "Please complete the required fields.", fieldErrors: {} };
+  }
+  const details = parsed.data;
+
+  await prisma.booking.update({
+    where: { id: booking.id },
+    data: {
+      contactFirstName: details.contactFirstName,
+      contactLastName: details.contactLastName,
+      contactEmail: details.contactEmail,
+      phoneCountryCode: details.phoneCountryCode,
+      contactPhone: details.contactPhone,
+      notes: details.notes || null,
+      bookingForSelf: details.bookingForSelf,
+      detailsCompletedAt: new Date(),
+    },
+  });
+
+  refresh();
+  return { error: null };
 }
 
 // ---------------------------------------------------------------------------

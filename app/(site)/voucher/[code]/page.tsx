@@ -80,14 +80,39 @@ async function Voucher({ params }: Props) {
               {booking.voucherCode}
             </p>
           </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Date & time
-            </p>
-            <p className="mt-0.5 font-medium text-zinc-900">
-              {formatDateTime(booking.serviceDate)}
-            </p>
-          </div>
+          {booking.rentalStart ? (
+            <>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Rental period
+                </p>
+                <p className="mt-0.5 font-medium text-zinc-900">
+                  {formatDateTime(booking.rentalStart)} →{" "}
+                  {formatDateTime(booking.rentalEnd!)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Package
+                </p>
+                <p className="mt-0.5 font-medium text-zinc-900">
+                  {booking.rentalPackageName} · {booking.rentalDays} day(s) ·{" "}
+                  {booking.rentalDriverOption === "SELF_DRIVE"
+                    ? "Self-drive"
+                    : "With Driver"}
+                </p>
+              </div>
+            </>
+          ) : (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Date & time
+              </p>
+              <p className="mt-0.5 font-medium text-zinc-900">
+                {formatDateTime(booking.serviceDate)}
+              </p>
+            </div>
+          )}
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Passengers

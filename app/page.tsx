@@ -5,9 +5,13 @@ import { SiteFooter } from "@/components/site/footer";
 import { MobileBottomBar } from "@/components/site/mobile-bottom-bar";
 import type { AirportOption } from "@/components/site/search-panel";
 import { getAirportServiceProducts } from "@/lib/catalog";
+import { getCarAreas } from "@/lib/cars";
 
 export default async function HomePage() {
-  const products = await getAirportServiceProducts();
+  const [products, carAreas] = await Promise.all([
+    getAirportServiceProducts(),
+    getCarAreas(),
+  ]);
   // Airports offered in the hero search, grouped by country in the picker:
   // one entry per airport that has at least one listed service.
   const airports: AirportOption[] = Array.from(
@@ -32,7 +36,7 @@ export default async function HomePage() {
   return (
     <div className="bg-ivory-50 pb-16 font-sans text-navy-900 sm:pb-0">
       <SiteHeader />
-      <TravelHero airports={airports} />
+      <TravelHero airports={airports} carAreas={carAreas} />
       <main className="mx-auto max-w-[1232px] px-4 lg:px-7">
         <PopularServices />
       </main>

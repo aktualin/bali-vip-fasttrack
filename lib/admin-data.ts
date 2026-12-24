@@ -2,7 +2,7 @@ import "server-only";
 
 import type { BookingStatus } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
-import { bookableService, serviceScope } from "@/lib/service-scope";
+import { adminScope, bookableService } from "@/lib/service-scope";
 
 /**
  * Admin panel data access — request-time reads (never cached): the admin
@@ -50,7 +50,7 @@ export async function getAdminStats() {
   const topProducts =
     perProduct.size > 0
       ? await prisma.product.findMany({
-          where: { ...serviceScope, id: { in: Array.from(perProduct.keys()) } },
+          where: { ...adminScope, id: { in: Array.from(perProduct.keys()) } },
           select: { id: true, name: true },
         })
       : [];
@@ -99,7 +99,7 @@ export async function getRecentBookings(take = 8) {
 
 export async function getAdminProducts() {
   return prisma.product.findMany({
-    where: serviceScope,
+    where: adminScope,
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: {
       airport: { select: { code: true, city: true } },
@@ -110,11 +110,13 @@ export async function getAdminProducts() {
 
 export async function getAdminProduct(id: string) {
   return prisma.product.findUnique({
-    where: { id, ...serviceScope },
+    where: { id, ...adminScope },
     include: {
       images: { orderBy: { order: "asc" } },
       airport: true,
       addons: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+      carProfile: true,
+      carPackages: { orderBy: [{ sortOrder: "asc" }, { perDayUsd: "asc" }] },
     },
   });
 }

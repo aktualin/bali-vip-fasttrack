@@ -34,3 +34,10 @@ export const serviceScope = {
   ...catalogScope,
   serviceType: { in: [...serviceTypes] },
 } satisfies Prisma.ProductWhereInput;
+
+/** Admin-manageable catalog: airport services plus car-rental vehicles. */
+export const adminScope = {
+  category: { in: ["AIRPORT_SERVICE", "CAR_RENTAL"] },
+  isActive: true,
+  ...notLegacyTransfer,
+} satisfies Prisma.ProductWhereInput;

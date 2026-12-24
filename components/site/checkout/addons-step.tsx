@@ -22,6 +22,8 @@ export interface CheckoutSummaryDTO {
   airportLabel: string;
   dateTimeLabel: string;
   passengerLabel: string;
+  /** Caption above passengerLabel; defaults to "Passenger:" (rentals use "Rental :"). */
+  passengerCaption?: string;
   /** Passenger portion of the price (tondest's "Sub Total"). */
   subtotalUsd: number;
 }
@@ -193,7 +195,9 @@ export function AddonsStep({
         </p>
         <p className="mt-1 text-sm text-slate-600">📍 {summary.airportLabel}</p>
         <p className="mt-1 text-sm text-slate-600">{summary.dateTimeLabel}</p>
-        <p className="mt-3 text-sm text-slate-600">Passenger:</p>
+        <p className="mt-3 text-sm text-slate-600">
+          {summary.passengerCaption ?? "Passenger:"}
+        </p>
         <p className="text-sm font-medium text-navy-900">
           {summary.passengerLabel}
         </p>

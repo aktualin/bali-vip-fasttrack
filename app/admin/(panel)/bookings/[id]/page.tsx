@@ -67,6 +67,28 @@ async function BookingDetail({ params }: Props) {
                   {formatDateTime(booking.serviceDate)}
                 </dd>
               </div>
+              {booking.rentalStart && (
+                <>
+                  <div>
+                    <dt className="text-xs text-zinc-400">Rental period</dt>
+                    <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+                      {formatDateTime(booking.rentalStart)} →{" "}
+                      {formatDateTime(booking.rentalEnd!)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-zinc-400">Rental package</dt>
+                    <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+                      {booking.rentalPackageName} · {booking.rentalDays} day(s)
+                      ·{" "}
+                      {booking.rentalDriverOption === "SELF_DRIVE"
+                        ? "Self-drive"
+                        : "With Driver"}{" "}
+                      · {formatUsd(Number(booking.rentalPerDayUsd))}/day
+                    </dd>
+                  </div>
+                </>
+              )}
               <div>
                 <dt className="text-xs text-zinc-400">Flight</dt>
                 <dd className="font-medium text-zinc-900 dark:text-zinc-100">

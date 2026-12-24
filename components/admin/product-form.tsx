@@ -92,12 +92,12 @@ export function ProductForm({
               className={inputClass}
             >
               <option value="AIRPORT_SERVICE">Airport Service</option>
+              <option value="CAR_RENTAL">Car Rental</option>
             </select>
           </label>
           <label className="block">
             <span className={labelClass}>Service type</span>
             <select
-              required
               name="serviceType"
               defaultValue={values.serviceType}
               className={inputClass}

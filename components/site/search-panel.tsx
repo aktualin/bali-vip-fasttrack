@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
+import { CarSearchBar } from "./car-rental/car-search-bar";
 import {
   PassengerFields,
   passengerSummary,
@@ -56,9 +57,12 @@ type CategoryKey = (typeof categories)[number]["key"];
 export function SearchPanel({
   airports,
   defaults,
+  carAreas,
 }: {
   airports: AirportOption[];
   defaults?: SearchDefaults;
+  /** Areas offered by the car-rental catalog (Car Rental tab). */
+  carAreas?: string[];
 }) {
   const router = useRouter();
   const [category, setCategory] = useState<CategoryKey>("airport");
@@ -290,13 +294,17 @@ export function SearchPanel({
             </button>
           </div>
         </form>
+      ) : category === "car" ? (
+        <div className="mt-4">
+          <CarSearchBar areas={carAreas ?? []} compact />
+        </div>
       ) : (
         <p
           role="status"
           className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800"
         >
-          {activeCategory?.label} is coming soon — airport services are open
-          for booking now.
+          {activeCategory?.label} is coming soon — airport services and car
+          rental are open for booking now.
         </p>
       )}
     </div>

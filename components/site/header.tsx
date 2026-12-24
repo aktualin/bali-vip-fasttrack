@@ -32,6 +32,7 @@ export function SiteHeader() {
           className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex"
         >
           <Link href="/cari/airport-service">Airport services</Link>
+          <Link href="/car-rental">Car Rental</Link>
           <Link href="/page/about-us">About us</Link>
           <Link href="/page/faq">Help center</Link>
         </nav>

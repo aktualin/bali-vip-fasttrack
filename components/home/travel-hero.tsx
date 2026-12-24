@@ -14,7 +14,13 @@ const categories = [
   { icon: "lounge", name: "Lounge", query: "Lounge" },
 ] as const;
 
-export function TravelHero({ airports }: { airports: AirportOption[] }) {
+export function TravelHero({
+  airports,
+  carAreas,
+}: {
+  airports: AirportOption[];
+  carAreas?: string[];
+}) {
   return (
     <section className={styles.hero}>
       <div className={styles.panorama}>
@@ -38,7 +44,7 @@ export function TravelHero({ airports }: { airports: AirportOption[] }) {
           Ngurah Rai International Airport (DPS)
         </p>
         <div className={styles.finder}>
-          <SearchPanel airports={airports} />
+          <SearchPanel airports={airports} carAreas={carAreas} />
         </div>
         <nav className={styles.categories} aria-label="Travel services">
           {categories.map((category) => (

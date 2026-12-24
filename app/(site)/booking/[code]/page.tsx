@@ -14,10 +14,19 @@ import {
   type PassengerSlot,
 } from "@/components/site/checkout/details-form";
 import { PaymentStep } from "@/components/site/checkout/payment-step";
+import {
+  RentalDetailsForm,
+  type RentalDetailsInitial,
+} from "@/components/site/checkout/rental-details-form";
 import { Stepper } from "@/components/site/checkout/stepper";
 import { StatusBadge } from "@/components/site/status-badge";
 import { getBookingByCode } from "@/lib/bookings";
-import { formatDateTime, formatUsd, passengerBreakdown } from "@/lib/format";
+import {
+  formatDate,
+  formatDateTime,
+  formatUsd,
+  passengerBreakdown,
+} from "@/lib/format";
 import { checkoutOrigin } from "@/lib/payments/xendit";
 import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 
@@ -56,6 +65,21 @@ function paxSubtotalUsd(booking: BookingRow): number {
   );
 }
 
+/** Car-rental bookings: per-day rate × inclusive days (the "Sub Total"). */
+function rentalSubtotalUsd(booking: BookingRow): number {
+  return Number(booking.rentalPerDayUsd ?? 0) * (booking.rentalDays ?? 0);
+}
+
+function isRentalBooking(booking: BookingRow): boolean {
+  return booking.rentalStart !== null;
+}
+
+function rentalDriverLabel(booking: BookingRow): string {
+  return booking.rentalDriverOption === "SELF_DRIVE"
+    ? "Self-drive"
+    : "With Driver";
+}
+
 function airportLabel(booking: BookingRow): string {
   const { airport, locationLabel } = booking.product;
   return airport ? `${airport.code} — ${airport.name}` : locationLabel;
@@ -70,6 +94,7 @@ async function Checkout({ params }: Props) {
   const paymentPaid =
     booking.status !== "PENDING" && booking.status !== "CANCELLED";
   const hasAddons = booking.product.addons.length > 0;
+  const rental = isRentalBooking(booking);
 
   // Step resolution (tondest wizard): Additional Service → Booking Form →
   // Payment → Result. Products without active add-ons skip step 1.
@@ -138,28 +163,46 @@ async function Checkout({ params }: Props) {
                 .map((row) => [row.addonId as string, row.quantity]),
             )}
             summary={
-              {
-                productName: booking.productName,
-                airportLabel: airportLabel(booking),
-                dateTimeLabel: formatDateTime(booking.serviceDate),
-                passengerLabel: passengerBreakdown(
-                  booking.adults,
-                  booking.children,
-                  booking.infants,
-                ),
-                subtotalUsd: paxSubtotalUsd(booking),
-              } satisfies CheckoutSummaryDTO
+              rental
+                ? ({
+                    productName: booking.productName,
+                    airportLabel:
+                      booking.product.carProfile?.area ??
+                      booking.product.locationLabel,
+                    dateTimeLabel: `${formatDate(booking.rentalStart!)} → ${formatDate(booking.rentalEnd!)}`,
+                    passengerCaption: "Rental :",
+                    passengerLabel: `${booking.rentalDays} day(s) · ${rentalDriverLabel(booking)}`,
+                    subtotalUsd: rentalSubtotalUsd(booking),
+                  } satisfies CheckoutSummaryDTO)
+                : ({
+                    productName: booking.productName,
+                    airportLabel: airportLabel(booking),
+                    dateTimeLabel: formatDateTime(booking.serviceDate),
+                    passengerLabel: passengerBreakdown(
+                      booking.adults,
+                      booking.children,
+                      booking.infants,
+                    ),
+                    subtotalUsd: paxSubtotalUsd(booking),
+                  } satisfies CheckoutSummaryDTO)
             }
           />
         ) : (
           <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
             <div className="min-w-0">
               {step === 2 ? (
-                <DetailsForm
-                  bookingCode={booking.code}
-                  slots={slots}
-                  initial={detailsInitial(booking, slots, hasAddons)}
-                />
+                rental ? (
+                  <RentalDetailsForm
+                    bookingCode={booking.code}
+                    initial={rentalDetailsInitial(booking)}
+                  />
+                ) : (
+                  <DetailsForm
+                    bookingCode={booking.code}
+                    slots={slots}
+                    initial={detailsInitial(booking, slots, hasAddons)}
+                  />
+                )
               ) : step === 3 ? (
                 <PaymentStepWrapper booking={booking} />
               ) : (
@@ -219,6 +262,18 @@ function detailsInitial(
   };
 }
 
+function rentalDetailsInitial(booking: BookingRow): RentalDetailsInitial {
+  return {
+    contactFirstName: booking.contactFirstName ?? "",
+    contactLastName: booking.contactLastName ?? "",
+    contactEmail: booking.contactEmail ?? "",
+    phoneCountryCode: booking.phoneCountryCode,
+    contactPhone: booking.contactPhone ?? "",
+    notes: booking.notes ?? "",
+    bookingForSelf: booking.bookingForSelf,
+  };
+}
+
 /** Right sidebar for steps 2–4 ("Service Details", tondest-style). */
 function BookingSummary({
   booking,
@@ -229,7 +284,8 @@ function BookingSummary({
   step: number;
   latestPayment?: BookingRow["payments"][number];
 }) {
-  const subtotal = paxSubtotalUsd(booking);
+  const rental = isRentalBooking(booking);
+  const subtotal = rental ? rentalSubtotalUsd(booking) : paxSubtotalUsd(booking);
   return (
     <aside className="form-panel h-fit lg:sticky lg:top-6">
       <h2 className="text-lg font-semibold text-navy-900">Service Details</h2>
@@ -237,25 +293,72 @@ function BookingSummary({
         {booking.productName}
       </p>
       <p className="mt-1 text-sm text-slate-600">
-        📍 {airportLabel(booking)}
+        📍{" "}
+        {rental
+          ? (booking.product.carProfile?.area ?? booking.product.locationLabel)
+          : airportLabel(booking)}
       </p>
       <dl className="mt-4 space-y-2.5 text-sm">
-        <div className="flex justify-between gap-3">
-          <dt className="text-slate-600">Date & time</dt>
-          <dd className="text-right font-medium text-navy-900">
-            {formatDateTime(booking.serviceDate)}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-slate-600">Passengers</dt>
-          <dd className="text-right font-medium text-navy-900">
-            {passengerBreakdown(
-              booking.adults,
-              booking.children,
-              booking.infants,
-            )}
-          </dd>
-        </div>
+        {rental ? (
+          <>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-600">Package</dt>
+              <dd className="text-right font-medium text-navy-900">
+                {booking.rentalPackageName}
+                {booking.rentalHoursPerDay
+                  ? `, ${booking.rentalHoursPerDay}h/day`
+                  : ""}
+                {`, ${rentalDriverLabel(booking)}`}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-600">Rent Start</dt>
+              <dd className="text-right font-medium text-navy-900">
+                {formatDateTime(booking.rentalStart!)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-600">Duration</dt>
+              <dd className="text-right font-medium text-navy-900">
+                {booking.rentalDays} Day(s)
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-600">Rent End</dt>
+              <dd className="text-right font-medium text-navy-900">
+                {formatDateTime(booking.rentalEnd!)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-600">
+                Rental ({formatUsd(Number(booking.rentalPerDayUsd))} ×{" "}
+                {booking.rentalDays})
+              </dt>
+              <dd className="text-right font-medium text-navy-900">
+                {formatUsd(subtotal)}
+              </dd>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-600">Date & time</dt>
+              <dd className="text-right font-medium text-navy-900">
+                {formatDateTime(booking.serviceDate)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-600">Passengers</dt>
+              <dd className="text-right font-medium text-navy-900">
+                {passengerBreakdown(
+                  booking.adults,
+                  booking.children,
+                  booking.infants,
+                )}
+              </dd>
+            </div>
+          </>
+        )}
         {booking.flightNumber && (
           <div className="flex justify-between gap-3">
             <dt className="text-slate-600">Flight</dt>
