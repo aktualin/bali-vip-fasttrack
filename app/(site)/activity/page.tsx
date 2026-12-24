@@ -19,7 +19,7 @@ export default function Activities({
       <Link href="/" className="text-sm font-medium text-blue-700">
         ← Home
       </Link>
-      <h1 className="my-6 text-4xl font-semibold">Activities</h1>
+      <h1 className="my-6 text-3xl font-semibold sm:text-4xl">Activities</h1>
       <Suspense fallback={<p role="status">Loading activities…</p>}>
         <Catalog searchParams={searchParams} />
       </Suspense>

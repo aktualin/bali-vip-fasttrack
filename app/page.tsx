@@ -30,7 +30,7 @@ export default async function HomePage() {
   );
 
   return (
-    <div className="bg-ivory-50 pb-16 font-sans text-navy-900 sm:pb-0">
+    <div className="bg-ivory-50 pb-[calc(4.5rem+env(safe-area-inset-bottom))] font-sans text-navy-900 sm:pb-0">
       <SiteHeader />
       <TravelHero airports={airports} />
       <main className="mx-auto max-w-[1232px] px-4 lg:px-7">
