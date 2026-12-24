@@ -1,3 +1,5 @@
+import { AddonBreakdown } from "@/components/site/checkout/addon-breakdown";
+import { passengerCount } from "@/lib/booking-pricing";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -56,7 +58,7 @@ async function Voucher({ params }: Props) {
             Service
           </p>
           <p className="mt-0.5 text-lg font-bold text-zinc-950">
-            {booking.product.name}
+            {booking.productName}
           </p>
           <p className="text-sm text-zinc-500">
             {booking.product.locationLabel}
@@ -110,19 +112,18 @@ async function Voucher({ params }: Props) {
               </p>
             </div>
           )}
+          {booking.locationAddress && (
+            <div className="sm:col-span-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Location / Address</p>
+              <p className="mt-0.5 font-medium text-zinc-900">{booking.locationAddress}</p>
+            </div>
+          )}
           {booking.addons.length > 0 && (
             <div className="sm:col-span-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Add-ons
               </p>
-              <ul className="mt-0.5 space-y-0.5 font-medium text-zinc-900">
-                {booking.addons.map((addon) => (
-                  <li key={addon.id}>
-                    {addon.name} × {addon.quantity} —{" "}
-                    {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
-                  </li>
-                ))}
-              </ul>
+              <AddonBreakdown items={booking.addons} passengers={passengerCount(booking)} />
             </div>
           )}
           <div>
@@ -158,11 +159,10 @@ async function Voucher({ params }: Props) {
               Present this voucher (screen or printout) to our agent at the
               meeting point.
             </li>
-            <li>
-              Arrive at least 2.5 hours before international departure (2 hours
-              domestic).
-            </li>
-            <li>Contact our support team if your flight schedule changes.</li>
+            {booking.product.category === "AIRPORT_SERVICE" && (
+              <li>Allow at least 2.5 hours before international departure (2 hours for domestic flights).</li>
+            )}
+            <li>Contact our support team if your schedule changes.</li>
           </ul>
         </div>
       </div>

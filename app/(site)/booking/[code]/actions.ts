@@ -3,7 +3,14 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { DEFAULT_PHONE_COUNTRY_CODE, PHONE_COUNTRY_CODE_VALUES } from "@/lib/phone-codes";
+import {
+  DEFAULT_PHONE_COUNTRY_CODE,
+  PHONE_COUNTRY_CODE_VALUES,
+} from "@/lib/phone-codes";
+import { activeAddons } from "@/lib/addon-catalog";
+import { addonSelectionSchema, quoteBooking } from "@/lib/addon-selection";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import type { AddonSelectionItem } from "@/lib/booking-pricing";
 import { prisma } from "@/lib/prisma";
 
 export interface CheckoutStepState {
@@ -15,15 +22,11 @@ export interface CheckoutStepState {
 // Step 1 — Additional Service (tondest-style add-ons with Qty dropdowns)
 // ---------------------------------------------------------------------------
 
-export interface AddonSelectionItem {
-  addonId: string;
-  quantity: number;
-}
-
-const addonItemSchema = z.object({
-  addonId: z.string().min(1),
-  quantity: z.number().int().min(0).max(99),
-});
+// All guest edits must still be possible when the write executes.
+const editableBooking = {
+  status: "PENDING",
+  payments: { none: { status: { in: ["PENDING", "PAID"] } } },
+} satisfies Prisma.BookingWhereInput;
 
 /**
  * Save the "Additional Service" step: replace the booking's add-on
@@ -35,7 +38,7 @@ export async function saveAddonSelection(
   code: string,
   items: AddonSelectionItem[],
 ): Promise<CheckoutStepState> {
-  const parsedItems = z.array(addonItemSchema).max(50).safeParse(items);
+  const parsedItems = addonSelectionSchema.safeParse(items);
   if (!parsedItems.success) {
     return { error: "Please check the add-on selection and try again." };
   }
@@ -43,59 +46,59 @@ export async function saveAddonSelection(
   const booking = await prisma.booking.findUnique({
     where: { code: code.toUpperCase() },
     include: {
-      product: { select: { addons: { where: { isActive: true } } } },
+      product: {
+        select: {
+          category: true,
+          addons: activeAddons,
+        },
+      },
+      payments: {
+        where: { status: { in: ["PENDING", "PAID"] } },
+        select: { id: true },
+      },
     },
   });
   if (!booking) return { error: "Booking not found." };
-  if (booking.status !== "PENDING") {
+  if (
+    booking.status !== "PENDING" ||
+    booking.payments.length ||
+    booking.detailsCompletedAt
+  ) {
     return { error: "Add-ons can no longer be changed for this booking." };
   }
 
-  const chosen = parsedItems.data.filter((item) => item.quantity > 0);
-  const byId = new Map(booking.product.addons.map((addon) => [addon.id, addon]));
+  const quote = quoteBooking(
+    booking.product,
+    booking,
+    booking,
+    parsedItems.data,
+  );
+  if ("error" in quote) return { error: quote.error };
 
-  const rows = [];
-  let addonCents = 0;
-  for (const item of chosen) {
-    const addon = byId.get(item.addonId);
-    if (!addon) {
-      return { error: "One of the selected add-ons is no longer available." };
-    }
-    if (item.quantity > addon.maxQuantity) {
-      return {
-        error: `“${addon.name}” allows at most ${addon.maxQuantity} per booking.`,
-      };
-    }
-    addonCents += item.quantity * Math.round(Number(addon.priceUsd) * 100);
-    rows.push({
-      addonId: addon.id,
-      name: addon.name,
-      pricing: addon.pricing,
-      unitPriceUsd: addon.priceUsd,
-      quantity: item.quantity,
-    });
-  }
-
-  // Passenger portion is recomputed from the booking's own snapshot prices —
-  // never from anything the client sent.
-  const paxCents =
-    booking.adults * Math.round(Number(booking.priceAdultUsd) * 100) +
-    booking.children * Math.round(Number(booking.priceChildUsd) * 100) +
-    booking.infants * Math.round(Number(booking.priceInfantUsd) * 100);
-
-  await prisma.$transaction([
-    prisma.bookingAddon.deleteMany({ where: { bookingId: booking.id } }),
-    prisma.bookingAddon.createMany({
-      data: rows.map((row) => ({ ...row, bookingId: booking.id })),
-    }),
-    prisma.booking.update({
-      where: { id: booking.id },
+  // Claim the current version before replacing rows, so stale tabs cannot double-charge.
+  const saved = await prisma.$transaction(async (tx) => {
+    const result = await tx.booking.updateMany({
+      where: {
+        id: booking.id,
+        updatedAt: booking.updatedAt,
+        ...editableBooking,
+        detailsCompletedAt: null,
+      },
       data: {
-        totalUsd: (paxCents + addonCents) / 100,
+        totalUsd: quote.totalUsd,
         addonsCompletedAt: new Date(),
       },
-    }),
-  ]);
+    });
+    if (!result.count) return false;
+    await tx.bookingAddon.deleteMany({ where: { bookingId: booking.id } });
+    if (quote.rows.length)
+      await tx.bookingAddon.createMany({
+        data: quote.rows.map((row) => ({ ...row, bookingId: booking.id })),
+      });
+    return true;
+  });
+  if (!saved)
+    return { error: "Booking changed. Refresh to review your selection." };
 
   refresh();
   return { error: null };
@@ -107,14 +110,9 @@ export async function saveAddonSelection(
  * intact (the form pre-fills from them).
  */
 export async function backToAddons(code: string): Promise<void> {
-  const booking = await prisma.booking.findUnique({
-    where: { code: code.toUpperCase() },
-    select: { id: true, status: true },
-  });
-  if (!booking || booking.status !== "PENDING") return;
-  await prisma.booking.update({
-    where: { id: booking.id },
-    data: { addonsCompletedAt: null },
+  await prisma.booking.updateMany({
+    where: { code: code.toUpperCase(), ...editableBooking },
+    data: { addonsCompletedAt: null, detailsCompletedAt: null },
   });
   refresh();
 }
@@ -124,13 +122,8 @@ export async function backToAddons(code: string): Promise<void> {
  * Form is shown again (values pre-filled). Only while unpaid.
  */
 export async function backToDetails(code: string): Promise<void> {
-  const booking = await prisma.booking.findUnique({
-    where: { code: code.toUpperCase() },
-    select: { id: true, status: true },
-  });
-  if (!booking || booking.status !== "PENDING") return;
-  await prisma.booking.update({
-    where: { id: booking.id },
+  await prisma.booking.updateMany({
+    where: { code: code.toUpperCase(), ...editableBooking },
     data: { detailsCompletedAt: null },
   });
   refresh();
@@ -187,10 +180,23 @@ export async function saveBookingDetails(
 ): Promise<CheckoutStepState> {
   const booking = await prisma.booking.findUnique({
     where: { code: code.toUpperCase() },
-    include: { product: { select: { minAdvanceHours: true } } },
+    include: {
+      product: {
+        select: {
+          minAdvanceHours: true,
+          category: true,
+          addons: { where: { isActive: true }, select: { id: true }, take: 1 },
+        },
+      },
+      addons: { select: { id: true }, take: 1 },
+      payments: {
+        where: { status: { in: ["PENDING", "PAID"] } },
+        select: { id: true },
+      },
+    },
   });
   if (!booking) return { error: "Booking not found." };
-  if (booking.status !== "PENDING") {
+  if (booking.status !== "PENDING" || booking.payments.length) {
     return { error: "These details can no longer be changed." };
   }
 
@@ -207,7 +213,24 @@ export async function saveBookingDetails(
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([, row]) => row);
 
-  const parsed = detailsSchema.safeParse({
+  if (
+    !booking.addonsCompletedAt &&
+    (booking.product.addons.length || booking.addons.length)
+  ) {
+    return { error: "Review additional services first." };
+  }
+  const airport = booking.product.category === "AIRPORT_SERVICE";
+  const schema = airport
+    ? detailsSchema
+    : detailsSchema.extend({
+        airline: z.null(),
+        flightNumber: z.null(),
+        locationAddress:
+          booking.product.category === "ACTIVITY"
+            ? detailsSchema.shape.locationAddress
+            : z.string().trim().min(1).max(200),
+      });
+  const parsed = schema.safeParse({
     locationAddress: formData.get("locationAddress") ?? "",
     airline: formData.get("airline"),
     flightNumber: formData.get("flightNumber"),
@@ -216,7 +239,8 @@ export async function saveBookingDetails(
     contactFirstName: formData.get("contactFirstName"),
     contactLastName: formData.get("contactLastName"),
     contactEmail: formData.get("contactEmail"),
-    phoneCountryCode: formData.get("phoneCountryCode") ?? DEFAULT_PHONE_COUNTRY_CODE,
+    phoneCountryCode:
+      formData.get("phoneCountryCode") ?? DEFAULT_PHONE_COUNTRY_CODE,
     contactPhone: formData.get("contactPhone"),
     notes: formData.get("notes") ?? "",
     bookingForSelf: formData.get("bookingForSelf") ?? "true",
@@ -265,24 +289,21 @@ export async function saveBookingDetails(
   if (Number.isNaN(serviceDate.getTime())) {
     return { error: "Please choose a valid date & time." };
   }
-  const earliest = Date.now() + booking.product.minAdvanceHours * 60 * 60 * 1000;
+  const earliest =
+    Date.now() + booking.product.minAdvanceHours * 60 * 60 * 1000;
   if (serviceDate.getTime() < earliest) {
     return {
       error: `Please book at least ${booking.product.minAdvanceHours} hours before the service time.`,
     };
   }
 
-  await prisma.$transaction([
-    prisma.passenger.deleteMany({ where: { bookingId: booking.id } }),
-    prisma.passenger.createMany({
-      data: validPassengers.map((pax) => ({
-        bookingId: booking.id,
-        type: pax.type,
-        fullName: pax.fullName,
-      })),
-    }),
-    prisma.booking.update({
-      where: { id: booking.id },
+  const saved = await prisma.$transaction(async (tx) => {
+    const result = await tx.booking.updateMany({
+      where: {
+        id: booking.id,
+        updatedAt: booking.updatedAt,
+        ...editableBooking,
+      },
       data: {
         serviceDate,
         locationAddress: details.locationAddress || null,
@@ -295,10 +316,22 @@ export async function saveBookingDetails(
         contactPhone: details.contactPhone,
         notes: details.notes || null,
         bookingForSelf: details.bookingForSelf,
+        addonsCompletedAt: booking.addonsCompletedAt ?? new Date(),
         detailsCompletedAt: new Date(),
       },
-    }),
-  ]);
+    });
+    if (!result.count) return false;
+    await tx.passenger.deleteMany({ where: { bookingId: booking.id } });
+    await tx.passenger.createMany({
+      data: validPassengers.map((pax) => ({
+        bookingId: booking.id,
+        type: pax.type,
+        fullName: pax.fullName,
+      })),
+    });
+    return true;
+  });
+  if (!saved) return { error: "Booking changed. Refresh before continuing." };
 
   // Re-render the checkout page so it advances to the payment step.
   refresh();

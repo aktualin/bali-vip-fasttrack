@@ -1,4 +1,5 @@
 import { generateOrderId } from "@/lib/booking-code";
+import { addonCents, serviceCents, usdCents } from "@/lib/booking-pricing";
 import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import {
@@ -72,10 +73,6 @@ function error(message: string, status = 409) {
   return Response.json({ error: message }, { status });
 }
 
-function usdCents(row: Pick<PaymentRow, "amountUsd">) {
-  return Math.round(Number(row.amountUsd) * 100);
-}
-
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ code: string }> },
@@ -83,7 +80,11 @@ export async function POST(
   const { code } = await params;
   const booking = await prisma.booking.findUnique({
     where: { code: code.toUpperCase(), product: { ...catalogScope } },
-    include: { payments: { orderBy: { createdAt: "desc" } } },
+    include: {
+      product: { select: { category: true } },
+      addons: true,
+      payments: { orderBy: { createdAt: "desc" } },
+    },
   });
   if (!booking) return error("Booking unavailable.", 404);
   if (
@@ -107,11 +108,15 @@ export async function POST(
   const pending: PaymentRow | undefined = booking.payments.find(
     (p) => p.status === "PENDING",
   );
-  // A live attempt pins what the guest is charged (its USD snapshot); totals
-  // edited mid-attempt never silently change an already-shown price.
-  const chargeUsdCents = Math.round(
-    Number(pending?.amountUsd ?? booking.totalUsd) * 100,
-  );
+  const chargeUsdCents =
+    serviceCents(booking.product.category, booking, booking) +
+    addonCents(booking.addons);
+  if (
+    usdCents(booking.totalUsd) !== chargeUsdCents ||
+    (pending && usdCents(pending.amountUsd) !== chargeUsdCents)
+  ) {
+    return error("The booking total has changed. Refresh before paying.");
+  }
   const chargeIdr =
     provider === "XENDIT"
       ? pending?.provider === "XENDIT" && pending.amountIdr !== null
@@ -165,21 +170,36 @@ export async function POST(
   // Reserve the unique attempt before contacting the gateway. Concurrent
   // requests with the same booking snapshot cannot both create a live session.
   const orderId = generateOrderId(booking.code, booking.payments.length + 1);
-  const attempt = await prisma.payment
-    .create({
-      data: {
-        bookingId: booking.id,
-        provider,
-        orderId,
-        amountUsd: chargeUsdCents / 100,
-        amountIdr: chargeIdr,
-      },
+  const attempt = await prisma
+    .$transaction(async (tx) => {
+      // Claim the same booking version used to quote this payment before an
+      // edit in another tab can replace the selected add-ons.
+      const claimed = await tx.booking.updateMany({
+        where: {
+          id: booking.id,
+          updatedAt: booking.updatedAt,
+          status: "PENDING",
+          detailsCompletedAt: { not: null },
+          payments: { none: { status: { in: ["PENDING", "PAID"] } } },
+        },
+        data: { updatedAt: new Date() },
+      });
+      if (!claimed.count) return null;
+      return tx.payment.create({
+        data: {
+          bookingId: booking.id,
+          provider,
+          orderId,
+          amountUsd: chargeUsdCents / 100,
+          amountIdr: chargeIdr,
+        },
+      });
     })
     .catch((e) => {
       if (e.code === "P2002") return null;
       throw e;
     });
-  if (!attempt) return error("Payment is already starting. Please refresh.");
+  if (!attempt) return error("Booking or payment changed. Please refresh.");
 
   try {
     if (provider === "XENDIT") {
@@ -250,7 +270,7 @@ async function resumePaypal(pending: PaymentRow) {
     const order = await collectOrder({
       orderId: pending.orderId,
       sessionId: pending.sessionId,
-      amountUsdCents: usdCents(pending),
+      amountUsdCents: usdCents(pending.amountUsd),
     });
     if (!order) return error("Payment details could not be verified.");
     const captured = order.purchase_units[0]?.payments?.captures?.[0];
@@ -308,7 +328,7 @@ async function releasePaypal(pending: PaymentRow) {
     try {
       const order = await getOrder(pending.sessionId);
       if (
-        orderMatches(order, pending.orderId, usdCents(pending)) &&
+        orderMatches(order, pending.orderId, usdCents(pending.amountUsd)) &&
         order.status === "COMPLETED"
       )
         return (await settleOrder(order)) === "ok";

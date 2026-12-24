@@ -1,5 +1,7 @@
 "use client";
 
+import { categories as productCategories } from "@/lib/categories";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
@@ -40,15 +42,13 @@ const getEmptySnapshot = () => "";
  * tondest.com-style search card: category tabs (Airport Service / Car
  * Rental / Tour Package / Activities) above an airport + date & time +
  * passenger form that submits to /cari/airport-service. The airport picker
- * groups airports by country with a "List All" entry, like tondest. Only
- * Airport Service has a live form today; the other categories are not
- * launched yet and say so instead of dead-ending.
+ * groups airports by country with a "List All" entry, like tondest.
  */
 const categories = [
   { key: "airport", icon: "✈️", label: "Airport Service" },
-  { key: "car", icon: "🚗", label: "Car Rental" },
-  { key: "tour", icon: "🗺️", label: "Tour Package" },
-  { key: "activity", icon: "🎟️", label: "Activities" },
+  { key: "car", icon: "🚗", ...productCategories.CAR_RENTAL },
+  { key: "tour", icon: "🗺️", ...productCategories.TOUR_PACKAGE },
+  { key: "activity", icon: "🎟️", ...productCategories.ACTIVITY },
 ] as const;
 
 type CategoryKey = (typeof categories)[number]["key"];
@@ -290,15 +290,11 @@ export function SearchPanel({
             </button>
           </div>
         </form>
-      ) : (
-        <p
-          role="status"
-          className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800"
-        >
-          {activeCategory?.label} is coming soon — airport services are open
-          for booking now.
-        </p>
-      )}
+      ) : activeCategory && "directory" in activeCategory ? (
+        <Link className="primary-action mt-4 w-full" href={activeCategory.directory}>
+          Browse {activeCategory.label} →
+        </Link>
+      ) : null}
     </div>
   );
 }

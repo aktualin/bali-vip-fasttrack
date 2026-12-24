@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { TripList } from "@/components/site/trip-list";
 
-export default function RetiredCategoryPage() {
-  redirect("/cari/airport-service");
+export default function Page() {
+  return <TripList category="TOUR_PACKAGE" />;
 }

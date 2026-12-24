@@ -1,5 +1,6 @@
 import "server-only";
 
+import { activeAddons } from "@/lib/addon-catalog";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -15,6 +16,7 @@ export async function getBookingByCode(code: string) {
       payments: { orderBy: { createdAt: "desc" } },
       product: {
         select: {
+          category: true,
           slug: true,
           name: true,
           locationLabel: true,
@@ -22,10 +24,7 @@ export async function getBookingByCode(code: string) {
           airport: { select: { code: true, name: true } },
           // Active catalog add-ons drive the "Additional Service" step; the
           // request-time read (never cached) keeps it fresh after admin edits.
-          addons: {
-            where: { isActive: true },
-            orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-          },
+          addons: activeAddons,
         },
       },
     },
@@ -38,7 +37,7 @@ export async function getBookingByVoucherCode(code: string) {
     include: {
       passengers: { orderBy: { type: "asc" } },
       addons: { orderBy: { name: "asc" } },
-      product: { select: { name: true, locationLabel: true } },
+      product: { select: { category: true, locationLabel: true } },
     },
   });
 }

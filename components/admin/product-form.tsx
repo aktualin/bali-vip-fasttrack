@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import {
   saveProduct,
@@ -50,6 +50,7 @@ export function ProductForm({
   airports: ProductFormAirport[];
   values: ProductFormValues;
 }) {
+  const [category, setCategory] = useState(values.category);
   const action = saveProduct.bind(null, values.id);
   const [state, formAction, pending] = useActionState(action, initialState);
 
@@ -88,43 +89,54 @@ export function ProductForm({
             <span className={labelClass}>Category</span>
             <select
               name="category"
-              defaultValue={values.category}
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
               className={inputClass}
             >
               <option value="AIRPORT_SERVICE">Airport Service</option>
+              <option value="CAR_RENTAL">Car Rental</option>
+              <option value="TOUR_PACKAGE">Tour Package</option>
+              <option value="ACTIVITY">Activity</option>
             </select>
           </label>
-          <label className="block">
-            <span className={labelClass}>Service type</span>
-            <select
-              required
-              name="serviceType"
-              defaultValue={values.serviceType}
-              className={inputClass}
-            >
-              <option value="" disabled>
-                Select a service
-              </option>
-              <option value="FAST_TRACK">Fast Track</option>
-              <option value="MEET_GREET">Meet & Greet</option>
-              <option value="LOUNGE">Lounge</option>
-            </select>
-          </label>
-          <label className="block">
-            <span className={labelClass}>Airport</span>
-            <select
-              name="airportId"
-              defaultValue={values.airportId}
-              className={inputClass}
-            >
-              <option value="">— none —</option>
-              {airports.map((airport) => (
-                <option key={airport.id} value={airport.id}>
-                  {airport.code} — {airport.city}
-                </option>
-              ))}
-            </select>
-          </label>
+          {category === "AIRPORT_SERVICE" && (
+            <>
+              <label className="block">
+                <span className={labelClass}>Service type</span>
+                <select
+                  required
+                  name="serviceType"
+                  defaultValue={values.serviceType}
+                  className={inputClass}
+                >
+                  <option value="" disabled>
+                    Select a service
+                  </option>
+                  <option value="FAST_TRACK">Fast Track</option>
+                  <option value="MEET_GREET">Meet & Greet</option>
+                  <option value="LOUNGE">Lounge</option>
+                  <option value="TRANSFER">Airport transfer</option>
+                  <option value="BUNDLE">Bundle</option>
+                  <option value="EVOA">eVOA</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className={labelClass}>Airport</span>
+                <select
+                  name="airportId"
+                  defaultValue={values.airportId}
+                  className={inputClass}
+                >
+                  <option value="">— none —</option>
+                  {airports.map((airport) => (
+                    <option key={airport.id} value={airport.id}>
+                      {airport.code} — {airport.city}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           <label className="block">
             <span className={labelClass}>Country (filter tab)</span>
             <input
@@ -154,7 +166,9 @@ export function ProductForm({
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-4">
           <label className="block">
-            <span className={labelClass}>Adult (USD) *</span>
+            <span className={labelClass}>
+              {category === "CAR_RENTAL" ? "Car" : "Adult"} (USD) *
+            </span>
             <input
               name="priceAdultUsd"
               type="number"

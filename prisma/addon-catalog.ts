@@ -1,0 +1,324 @@
+import { sampleRental } from "../lib/categories";
+import type { PrismaClient } from "../lib/generated/prisma/client";
+
+const ADDONS: {
+  slug: string;
+  name: string;
+  description: string;
+  priceUsd: number;
+  pricing: "PER_BOOKING" | "PER_PERSON";
+  groupName: string | null;
+  maxQuantity: number;
+  sortOrder: number;
+}[] = [
+  {
+    slug: "vip-fasttrack-departure-with-lounge-dps",
+    name: "Buggy / golf car to gate",
+    description: "Drive straight from the lounge to the aircraft door.",
+    priceUsd: 12,
+    pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 5,
+    sortOrder: 0,
+  },
+  {
+    slug: "vip-fasttrack-departure-with-lounge-dps",
+    name: "Extra lounge guest pass",
+    description: "Bring one more companion into the lounge per pass.",
+    priceUsd: 18,
+    pricing: "PER_PERSON",
+    groupName: "Other Service",
+    maxQuantity: 10,
+    sortOrder: 1,
+  },
+  {
+    slug: "vip-fasttrack-departure-with-lounge-dps",
+    name: "Flower garland welcome",
+    description: "Traditional Balinese garland for each guest at meet-up.",
+    priceUsd: 9,
+    pricing: "PER_PERSON",
+    groupName: "Other Service",
+    maxQuantity: 10,
+    sortOrder: 2,
+  },
+  {
+    slug: "meet-greet-arrival-with-transfer-dps",
+    name: "Child car seat",
+    description: "Certified child seat fitted in the transfer vehicle.",
+    priceUsd: 5,
+    pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 5,
+    sortOrder: 0,
+  },
+  {
+    slug: "meet-greet-arrival-with-transfer-dps",
+    name: "Extra-luggage vehicle upgrade",
+    description: "Swap to a van for more than 4 large suitcases.",
+    priceUsd: 20,
+    pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 1,
+    sortOrder: 1,
+  },
+  {
+    slug: "meet-greet-arrival-with-transfer-dps",
+    name: "SIM card setup assist",
+    description: "Agent installs and activates an Indonesian eSIM/SIM.",
+    priceUsd: 7,
+    pricing: "PER_PERSON",
+    groupName: "Other Service",
+    maxQuantity: 10,
+    sortOrder: 2,
+  },
+  {
+    slug: "evoa-registration-assistance-dps",
+    name: "Express 24h processing",
+    description: "Priority queue with the immigration desk, 24h turnaround.",
+    priceUsd: 35,
+    pricing: "PER_PERSON",
+    groupName: "Other Service",
+    maxQuantity: 10,
+    sortOrder: 0,
+  },
+  {
+    slug: "evoa-registration-assistance-dps",
+    name: "Document pre-check by agent",
+    description: "Manual review of passport scans before submission.",
+    priceUsd: 10,
+    pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 1,
+    sortOrder: 1,
+  },
+];
+
+const zones: [string, number][] = [
+  ["Kuta · Tuban · Jimbaran", 13.5],
+  ["Legian · Seminyak", 14.85],
+  ["Canggu · Kerobokan · Denpasar", 18.9],
+  ["Nusa Dua · Uluwatu · Sanur", 16.2],
+  ["Mengwi · Ubud · Gianyar", 29.7],
+  ["Payangan · Kintamani", 40.5],
+  ["Karangasem · Buleleng · Tabanan", 45.9],
+];
+
+const trips = [
+  {
+    category: "CAR_RENTAL",
+    slug: sampleRental.slug,
+    name: "Bali Car Rental with Driver",
+    description:
+      "Explore South Bali with a private driver for up to eight hours. Select your pickup address at checkout.",
+    priceAdultUsd: 45,
+    priceChildUsd: 0,
+    photo: "transfer",
+    inclusions: [
+      "Driver and fuel",
+      `One private car for up to ${sampleRental.seats} guests`,
+    ],
+  },
+  {
+    category: "TOUR_PACKAGE",
+    slug: "ubud-day-tour",
+    name: "Ubud Day Tour",
+    description:
+      "Visit the rice terraces and temples around Ubud on a guided day trip with hotel pickup in South Bali.",
+    priceAdultUsd: 55,
+    priceChildUsd: 35,
+    photo: "bali",
+    inclusions: ["Hotel pickup", "Local guide"],
+  },
+] as const;
+
+// Can run separately on an existing catalog. Preserve operator prices, edits and deactivations.
+export async function ensureAddonCatalog(db: PrismaClient) {
+  for (const { photo, inclusions, ...trip } of trips) {
+    await db.product.upsert({
+      where: { slug: trip.slug },
+      update: {},
+      create: {
+        ...trip,
+        shortDescription: trip.description,
+        locationLabel: "Bali, Indonesia",
+        country: "Indonesia",
+        inclusions: [...inclusions],
+        images: {
+          create: { url: `/images/home/${photo}.webp`, alt: trip.name },
+        },
+      },
+    });
+  }
+
+  const products = await db.product.findMany({
+    select: { id: true, slug: true, addons: { select: { name: true } } },
+  });
+  const rows = [...ADDONS];
+  function add(
+    slug: string,
+    groupName: string,
+    name: string,
+    priceUsd: number,
+    description: string,
+    sortOrder: number,
+    maxQuantity = 10,
+  ) {
+    rows.push({
+      slug,
+      groupName,
+      name,
+      priceUsd,
+      description,
+      sortOrder,
+      maxQuantity,
+      pricing: "PER_BOOKING",
+    });
+  }
+  for (const slug of [
+    "fast-track-arrival-dps",
+    "fast-track-departure-dps",
+    "meet-greet-arrival-dps",
+    "meet-greet-departure-dps",
+    "meet-greet-lounge-departure-dps",
+    "vip-fasttrack-departure-with-lounge-dps",
+  ]) {
+    zones.forEach(([places, price], index) => {
+      add(
+        slug,
+        "Airport Transfer",
+        `Zone ${index + 1} : Car Capacity (1 - 3 pax)`,
+        price,
+        `${slug.includes("arrival") ? "Destination" : "Pickup"}: ${places}`,
+        index,
+      );
+    });
+    if (slug.includes("arrival")) {
+      add(
+        slug,
+        "Visa Service",
+        "Tourism Levy Tax",
+        10.8,
+        "Bali visitor levy assistance for one traveler.",
+        20,
+      );
+      add(
+        slug,
+        "Visa Service",
+        "eVOA Registration Service",
+        35.1,
+        "Electronic visa on arrival registration for one traveler.",
+        21,
+      );
+    }
+    if (slug.startsWith("fast-track")) {
+      add(
+        slug,
+        "Other Service",
+        "Police Escort",
+        135,
+        "Escort assistance for your transfer.",
+        30,
+      );
+      add(
+        slug,
+        "Other Service",
+        "Connecting Flight",
+        32.4,
+        "Assistance between terminals for a connecting flight.",
+        31,
+      );
+      add(
+        slug,
+        "Other Service",
+        slug.includes("departure") ? "Baby Seat Car" : "Baby Seat",
+        13.5,
+        "Child seat for the transfer vehicle.",
+        32,
+        7,
+      );
+    }
+  }
+  for (const [slug, city, price] of [
+    ["meet-greet-departure-international-cgk", "Jakarta", 25],
+    ["meet-greet-arrival-international-cgk", "Jakarta", 25],
+    ["fasttrack-arrival-assistance-han", "Hanoi", 20],
+    ["vip-fasttrack-lounge-departure-bkk", "Bangkok", 25],
+    ["meet-greet-arrival-domestic-lbj", "Labuan Bajo", 15],
+  ] as const) {
+    add(
+      slug,
+      "Airport Transfer",
+      `${city} · Private car (1 - 3 pax)`,
+      price,
+      `One-way transfer between the airport and central ${city}. Enter your hotel address in the next step.`,
+      0,
+    );
+    add(
+      slug,
+      "Other Service",
+      "Baby Seat",
+      5,
+      "Child seat for the transfer vehicle.",
+      10,
+      3,
+    );
+  }
+  for (const { slug } of trips) {
+    add(
+      slug,
+      "Transport",
+      "Airport pickup",
+      13.5,
+      "Start at Ngurah Rai Airport instead of your hotel.",
+      0,
+      1,
+    );
+    add(slug, "Transport", "Baby Seat", 5, "One child seat per unit.", 1, 2);
+    if (slug === sampleRental.slug) {
+      add(
+        slug,
+        "Other Service",
+        "Extra hour",
+        7,
+        "Extend the rental by one hour per unit.",
+        10,
+        4,
+      );
+    } else {
+      add(
+        slug,
+        "Other Service",
+        "Lunch",
+        12,
+        "One local lunch per guest selected.",
+        10,
+      );
+    }
+  }
+
+  const groups = new Map<string, { productId: string; name: string }>();
+  const services = [];
+  for (const { slug, ...row } of rows) {
+    const product = products.find((p) => p.slug === slug);
+    if (!product || product.addons.some((item) => item.name === row.name))
+      continue;
+    const productId = product.id;
+    if (row.groupName) {
+      groups.set(productId + ":" + row.groupName, {
+        productId,
+        name: row.groupName,
+      });
+    }
+    services.push({ productId, ...row });
+  }
+  if (services.length) {
+    await db.$transaction([
+      db.addonGroup.createMany({
+        data: [...groups.values()],
+        skipDuplicates: true,
+      }),
+      db.serviceAddon.createMany({ data: services }),
+    ]);
+  }
+  console.log(`Added ${services.length} catalog services`);
+}

@@ -15,6 +15,8 @@ export interface AdminAddonRow {
   priceUsd: number;
   pricing: "PER_BOOKING" | "PER_PERSON";
   groupName: string | null;
+  minQuantity: number;
+  selectMode: "MULTIPLE" | "SINGLE";
   maxQuantity: number;
   isActive: boolean;
   sortOrder: number;
@@ -97,6 +99,31 @@ function AddonForm({
         />
       </label>
       <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        {addon
+          ? "Selection rule for the entire group"
+          : "Selection rule for a new group"}
+        <select
+          name="selectMode"
+          defaultValue={addon?.selectMode ?? "MULTIPLE"}
+          className="field mt-1"
+        >
+          <option value="MULTIPLE">Multiple services</option>
+          <option value="SINGLE">Single service</option>
+        </select>
+      </label>
+      <label className="block text-xs font-medium text-zinc-600">
+        Min quantity when selected
+        <input
+          name="minQuantity"
+          type="number"
+          min="1"
+          max="99"
+          required
+          defaultValue={addon?.minQuantity ?? 1}
+          className="field mt-1"
+        />
+      </label>
+      <label className="block text-xs font-medium text-zinc-600">
         Max quantity
         <input
           name="maxQuantity"
@@ -142,21 +169,21 @@ function AddonForm({
 /** Per-product add-on CRUD for the admin panel (dynamic priced extras). */
 export function AddonManager({ productId, addons }: AddonManagerProps) {
   return (
-    <section className="space-y-3">
+    <section id="addons" className="space-y-3">
       <div>
         <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
           Add-ons ({addons.length})
         </h2>
         <p className="text-xs text-zinc-500">
-          Optional priced extras guests pick (with a Qty dropdown) in the
-          tondest-style “Additional Service” checkout step. Group names render
-          as collapsible sections; max quantity caps the Qty dropdown. Prices
-          are stored in USD and charged in IDR at the live rate.
+          Guests can add these services on the product page or at checkout. Per
+          passenger multiplies the selected quantity by all adults, children and
+          infants. Use per booking for a vehicle or a child seat. Prices are in
+          USD.
         </p>
       </div>
 
       {addons.map((addon) => (
-        <div key={addon.id} className="space-y-1">
+        <div key={`${addon.id}-${addon.selectMode}`} className="space-y-1">
           <AddonForm productId={productId} addon={addon} />
           <form
             action={async () => {

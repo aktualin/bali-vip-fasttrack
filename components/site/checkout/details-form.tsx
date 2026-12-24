@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 
 import {
   backToAddons,
@@ -18,6 +18,9 @@ export interface PassengerSlot {
 
 export interface DetailsFormInitial {
   airportLabel: string;
+  isAirport: boolean;
+  requirePickup: boolean;
+  arrival: boolean;
   locationAddress: string;
   airline: string;
   flightNumber: string;
@@ -56,8 +59,10 @@ export function DetailsForm({
   bookingCode,
   slots,
   initial,
+  summaryPanel,
 }: {
   bookingCode: string;
+  summaryPanel: ReactNode;
   slots: PassengerSlot[];
   initial: DetailsFormInitial;
 }) {
@@ -108,25 +113,23 @@ export function DetailsForm({
   function handleBack() {
     startBackTransition(async () => {
       await backToAddons(bookingCode);
+      window.scrollTo(0, 0);
     });
   }
 
   return (
-    <form action={formAction} className="space-y-5">
-      <section className="form-panel">
-        <h2 className="font-display text-xl font-semibold text-navy-900">
-          Your Booking
-        </h2>
-        <p className="mt-1 text-sm text-zinc-500">
+    <form action={formAction} className="checkout-grid">
+      <div className="min-w-0">
+        <h1>Your Booking</h1>
+        <p className="checkout-caption">
           Fill in your details and review your booking.
         </p>
-
-        <h3 className="mt-6 text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Other Details
-        </h3>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <h2>Other Details</h2>
+        <section className="checkout-card mt-2 grid gap-3 p-4 sm:grid-cols-2">
           <label className="block">
-            <span className={labelClass}>Airport</span>
+            <span className={labelClass}>
+              {initial.isAirport ? "Airport" : "Service area"}
+            </span>
             <input
               name="airport"
               value={initial.airportLabel}
@@ -135,35 +138,52 @@ export function DetailsForm({
             />
           </label>
           <label className="block">
-            <span className={labelClass}>Location / Address (optional)</span>
+            <span className={labelClass}>
+              {initial.requirePickup
+                ? "Pickup address"
+                : "Location / Address (optional)"}
+            </span>
             <input
               name="locationAddress"
+              required={initial.requirePickup}
               defaultValue={initial.locationAddress}
               placeholder="Hotel / destination"
               maxLength={200}
               className={inputClass}
             />
           </label>
-          <label className="block">
-            <span className={labelClass}>Airline (Departure)</span>
-            <input
-              name="airline"
-              required
-              defaultValue={initial.airline}
-              placeholder="Input airline"
-              className={inputClass}
-            />
-          </label>
-          <label className="block">
-            <span className={labelClass}>Flight Code (Departure)</span>
-            <input
-              name="flightNumber"
-              required
-              defaultValue={initial.flightNumber}
-              placeholder="code"
-              className={inputClass}
-            />
-          </label>
+          {initial.isAirport && (
+            <>
+              <label className="block">
+                <span className={labelClass}>
+                  Airline ({initial.arrival ? "Arrival" : "Departure"})
+                </span>
+                <input
+                  name="airline"
+                  minLength={2}
+                  maxLength={80}
+                  required
+                  defaultValue={initial.airline}
+                  placeholder="Input airline"
+                  className={inputClass}
+                />
+              </label>
+              <label className="block">
+                <span className={labelClass}>
+                  Flight Code ({initial.arrival ? "Arrival" : "Departure"})
+                </span>
+                <input
+                  name="flightNumber"
+                  minLength={2}
+                  required
+                  defaultValue={initial.flightNumber}
+                  placeholder="code"
+                  maxLength={12}
+                  className={inputClass}
+                />
+              </label>
+            </>
+          )}
           <label className="block">
             <span className={labelClass}>Date</span>
             <input
@@ -185,12 +205,10 @@ export function DetailsForm({
               className={inputClass}
             />
           </label>
-        </div>
+        </section>
 
-        <h3 className="mt-7 text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Contact
-        </h3>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <h2 className="mt-4">Contact</h2>
+        <section className="checkout-card mt-2 grid gap-3 p-4 sm:grid-cols-2">
           <label className="block">
             <span className={labelClass}>First Name</span>
             <input
@@ -206,6 +224,7 @@ export function DetailsForm({
             <span className={labelClass}>Last Name</span>
             <input
               name="contactLastName"
+              placeholder="last name"
               required
               value={contactLast}
               onChange={(event) => setContactLast(event.target.value)}
@@ -230,7 +249,8 @@ export function DetailsForm({
               <select
                 name="phoneCountryCode"
                 defaultValue={initial.phoneCountryCode}
-                className="field w-28 shrink-0"
+                className="field shrink-0"
+                style={{ width: "6.75rem" }}
                 aria-label="Phone country code"
               >
                 {PHONE_COUNTRY_CODES.map((entry) => (
@@ -241,7 +261,10 @@ export function DetailsForm({
               </select>
               <input
                 name="contactPhone"
+                aria-label="Phone"
                 type="tel"
+                minLength={6}
+                maxLength={24}
                 required
                 defaultValue={initial.contactPhone}
                 placeholder="8123456789"
@@ -254,49 +277,45 @@ export function DetailsForm({
             <span className={labelClass}>Notes (optional)</span>
             <textarea
               name="notes"
+              maxLength={500}
               rows={3}
               defaultValue={initial.notes}
               placeholder="Special requests / extra info…"
               className={inputClass}
             />
           </label>
-        </div>
+          <fieldset className="flex flex-wrap gap-5 rounded-lg bg-cyan-50 p-4 sm:col-span-2">
+            <legend className="sr-only">Who is traveling?</legend>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-900">
+              <input
+                type="radio"
+                name="bookingForSelf"
+                value="true"
+                checked={forSelf}
+                onChange={() => setForSelf(true)}
+                className="h-4 w-4 accent-blue-600"
+              />
+              I am the guest
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-900">
+              <input
+                type="radio"
+                name="bookingForSelf"
+                value="false"
+                checked={!forSelf}
+                onChange={() => setForSelf(false)}
+                className="h-4 w-4 accent-blue-600"
+              />
+              I&rsquo;m booking another person
+            </label>
+          </fieldset>
+        </section>
 
-        <fieldset className="mt-5 flex flex-wrap gap-5">
-          <legend className="sr-only">Who is traveling?</legend>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-900">
-            <input
-              type="radio"
-              name="bookingForSelf"
-              value="true"
-              checked={forSelf}
-              onChange={() => setForSelf(true)}
-              className="h-4 w-4 accent-blue-600"
-            />
-            I am the guest
-          </label>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-900">
-            <input
-              type="radio"
-              name="bookingForSelf"
-              value="false"
-              checked={!forSelf}
-              onChange={() => setForSelf(false)}
-              className="h-4 w-4 accent-blue-600"
-            />
-            I&rsquo;m booking another person
-          </label>
-        </fieldset>
-      </section>
-
-      <section className="form-panel">
-        <h2 className="font-display text-xl font-semibold text-navy-900">
-          Traveler Details
-        </h2>
-        <div className="mt-5 space-y-5">
+        <h2 className="mt-4">Traveler Details</h2>
+        <section className="checkout-card mt-2 space-y-5 p-4 pb-10">
           {slots.map((slot) => (
             <fieldset key={slot.index} className="min-w-0">
-              <legend className="mb-2 text-sm font-semibold text-blue-600">
+              <legend className="mb-2 font-bold">
                 Traveler-{slot.index + 1}
                 <span className="ml-2 text-xs font-normal text-slate-500">
                   {slot.label}
@@ -323,44 +342,42 @@ export function DetailsForm({
                     }))
                   }
                   autoComplete={
-                    slot.index === 0 && forSelf ? "name" : `section-pax${slot.index} name`
+                    slot.index === 0 && forSelf
+                      ? "name"
+                      : `section-pax${slot.index} name`
                   }
                   className={inputClass}
                 />
               </label>
             </fieldset>
           ))}
+        </section>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {initial.showBackToAddons && (
+            <button
+              type="button"
+              onClick={handleBack}
+              disabled={backPending}
+              className="mt-3 text-[13px] font-semibold text-slate-500 hover:text-blue-700"
+            >
+              {backPending ? "Loading…" : "← Back to Additional Service"}
+            </button>
+          )}
         </div>
-      </section>
-
-      {state.error && (
-        <p
-          role="alert"
-          className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600"
-        >
-          {state.error}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-3">
-        {initial.showBackToAddons && (
-          <button
-            type="button"
-            onClick={handleBack}
-            disabled={backPending}
-            className="rounded-full border border-ivory-300 px-5 py-3 text-sm font-semibold text-navy-900 transition hover:border-blue-300 hover:text-blue-700"
-          >
-            {backPending ? "Loading…" : "← Back to Additional Service"}
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={pending}
-          className="primary-action sm:w-auto"
-        >
-          {pending ? "Saving…" : "Continue to Payment"}
-        </button>
       </div>
+      <fieldset
+        disabled={pending || backPending}
+        className="min-w-0 lg:sticky lg:top-6"
+      >
+        {summaryPanel}
+        {pending && <p role="status">Saving…</p>}
+        {state.error && (
+          <p role="alert" className="mt-2 text-sm text-red-700">
+            {state.error}
+          </p>
+        )}
+      </fieldset>
     </form>
   );
 }

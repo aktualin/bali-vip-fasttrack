@@ -160,3 +160,51 @@
 button.field {
   display: flex;
 }
+
+/* Booking wizard */
+.checkout { color: #18212d; }
+.checkout-grid {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1024px) {
+  .checkout-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+}
+.checkout h1 { font-size: 26px; font-weight: 700; color: #151515; }
+.checkout h2 { font-weight: 700; letter-spacing: normal; }
+.checkout-caption { margin: 4px 0 16px; font-size: 13px; color: #657692; }
+.checkout-card {
+  border: 1px solid #edf1f7;
+  border-radius: 13px;
+  background: white;
+  box-shadow: 0 6px 22px #17253e0e;
+}
+.checkout-card .field-label {
+  font-size: 12px;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+.checkout-card .field {
+  font-weight: 550;
+  min-height: 41px;
+  padding: 9px 12px;
+  border-color: #dfe6f2;
+  border-radius: 8px;
+}
+.checkout-card input[readonly] { background: #f6f8fb; }
+@media (min-width: 768px) {
+  .checkout-card .field { font-size: 14px; }
+}
+.checkout-next {
+  background: #0daec4;
+  border-radius: 10px;
+  color: white;
+  font-weight: 700;
+  font-size: 15px;
+  width: 100%;
+  min-height: 51px;
+}
+.checkout-next:hover { background: #098ba0; }
+.checkout-next:disabled { opacity: .6; cursor: wait; }

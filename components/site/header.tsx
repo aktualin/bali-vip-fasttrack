@@ -29,14 +29,17 @@ export function SiteHeader() {
         <Brand />
         <nav
           aria-label="Main"
-          className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex"
+          className="hidden items-center gap-5 text-sm font-medium text-slate-600 lg:flex"
         >
           <Link href="/cari/airport-service">Airport services</Link>
+          <Link href="/car-rental">Car Rental</Link>
+          <Link href="/tour-package">Tour Package</Link>
+          <Link href="/activity">Activities</Link>
           <Link href="/page/about-us">About us</Link>
           <Link href="/page/faq">Help center</Link>
         </nav>
         <div className="flex items-center gap-6 text-sm font-medium">
-          <span className="hidden items-center gap-2 text-slate-600 lg:flex">
+          <span className="hidden items-center gap-2 text-slate-600 xl:flex">
             <svg
               width="17"
               height="17"

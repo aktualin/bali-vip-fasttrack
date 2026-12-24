@@ -114,7 +114,7 @@ export async function getAdminProduct(id: string) {
     include: {
       images: { orderBy: { order: "asc" } },
       airport: true,
-      addons: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+      addons: { include: { group: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
     },
   });
 }

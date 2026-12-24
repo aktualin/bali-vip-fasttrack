@@ -30,7 +30,6 @@ model AdminUser {
 // Catalog
 // ---------------------------------------------------------------------------
 
-// Multi-category from day one; only AIRPORT_SERVICE is populated in phase 1.
 enum Category {
   AIRPORT_SERVICE
   CAR_RENTAL
@@ -87,6 +86,7 @@ model Product {
   importantInfo    String[]     @default([])
   images           ProductImage[]
   addons           ServiceAddon[]
+  addonGroups      AddonGroup[]
   bookings         Booking[]
   isActive         Boolean      @default(true)
   isFeatured       Boolean      @default(false)
@@ -109,6 +109,22 @@ model ProductImage {
   @@map("product_images")
 }
 
+enum AddonSelectMode {
+  MULTIPLE
+  SINGLE
+}
+
+model AddonGroup {
+  productId  String
+  product    Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name       String
+  selectMode AddonSelectMode @default(MULTIPLE)
+  services   ServiceAddon[]
+
+  @@id([productId, name])
+  @@map("addon_groups")
+}
+
 // Optional extras a guest can tick on top of a service (dynamic, priced).
 // Managed per product in the admin panel; prices stored in USD like products.
 model ServiceAddon {
@@ -122,7 +138,9 @@ model ServiceAddon {
   // Collapsible group heading in the "Additional Service" checkout step
   // (tondest-style, e.g. "Other Service", "Airport Transfer").
   groupName   String?
-  // Upper bound for the Qty dropdown (0..maxQuantity) at checkout.
+  group       AddonGroup? @relation(fields: [productId, groupName], references: [productId, name], onDelete: NoAction)
+  // Zero always means unselected.
+  minQuantity Int          @default(1)
   maxQuantity Int          @default(10)
   isActive    Boolean      @default(true)
   sortOrder   Int          @default(0)
@@ -230,9 +248,10 @@ model BookingAddon {
   addon        ServiceAddon? @relation(fields: [addonId], references: [id], onDelete: SetNull)
   addonId      String?
   name         String // snapshot of ServiceAddon.name
+  groupName    String?
   pricing      AddonPricing // snapshot of how the price applied
   unitPriceUsd Decimal      @db.Decimal(10, 2) // snapshot of ServiceAddon.priceUsd
-  quantity     Int // user-chosen Qty (tondest-style dropdown); rows exist only for qty >= 1
+  quantity     Int // billable units = selected Qty × passenger count for PER_PERSON, selected Qty otherwise
 
   @@index([bookingId])
   @@map("booking_addons")

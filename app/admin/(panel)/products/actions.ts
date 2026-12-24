@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -19,12 +20,20 @@ const productSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and dashes")
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      "Use lowercase letters, numbers and dashes",
+    )
     .max(160)
     .optional()
     .or(z.literal("")),
-  category: z.literal("AIRPORT_SERVICE"),
-  serviceType: z.enum(serviceTypes),
+  category: z.enum([
+    "AIRPORT_SERVICE",
+    "CAR_RENTAL",
+    "TOUR_PACKAGE",
+    "ACTIVITY",
+  ]),
+  serviceType: z.enum(serviceTypes).optional(),
   badge: z.string().trim().max(40).optional().or(z.literal("")),
   airportId: z.string().trim().optional().or(z.literal("")),
   locationLabel: z.string().trim().min(3).max(200),
@@ -51,7 +60,9 @@ function lines(value: string): string[] {
 }
 
 /** "url|alt" per line → image rows */
-function imageRows(value: string): { url: string; alt: string | null; order: number }[] {
+function imageRows(
+  value: string,
+): { url: string; alt: string | null; order: number }[] {
   return lines(value).map((line, order) => {
     const [url, alt] = line.split("|").map((part) => part.trim());
     return { url, alt: alt || null, order };
@@ -74,7 +85,9 @@ export async function saveProduct(
 ): Promise<ProductFormState> {
   await requireAdmin();
 
-  const parsed = productSchema.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = productSchema.safeParse(
+    Object.fromEntries(formData.entries()),
+  );
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     return { error: `${first.path.join(".")}: ${first.message}` };
@@ -82,9 +95,9 @@ export async function saveProduct(
   const data = parsed.data;
 
   const slug = data.slug || slugify(data.name);
-  if (/transfer/i.test(slug) || /transfer/i.test(data.name)) {
-    return { error: "Only Fast Track, Meet & Greet and Lounge are available." };
-  }
+  const airport = data.category === "AIRPORT_SERVICE";
+  if (airport && !data.serviceType)
+    return { error: "Choose an airport service type." };
   const duplicate = await prisma.product.findUnique({ where: { slug } });
   if (duplicate && duplicate.id !== id) {
     return { error: `Slug "${slug}" is already used by another product.` };
@@ -93,10 +106,10 @@ export async function saveProduct(
   const productData = {
     slug,
     category: data.category,
-    serviceType: data.serviceType,
+    serviceType: airport ? data.serviceType : null,
     name: data.name,
     badge: data.badge || null,
-    airportId: data.airportId || null,
+    airportId: airport ? data.airportId || null : null,
     locationLabel: data.locationLabel,
     country: data.country,
     priceAdultUsd: data.priceAdultUsd,
@@ -115,8 +128,26 @@ export async function saveProduct(
   const images = imageRows(data.images);
 
   if (id) {
+    // The category determines booking rules and how the base rate is applied.
+    const current = await prisma.product.findUnique({
+      where: { id, ...serviceScope },
+      select: {
+        category: true,
+        slug: true,
+        _count: { select: { bookings: true } },
+      },
+    });
+    if (!current) return { error: "Product not found." };
+    if (current.category !== data.category && current._count.bookings > 0) {
+      return {
+        error: "A product with bookings must keep its original category.",
+      };
+    }
     await prisma.$transaction([
-      prisma.product.update({ where: { id, ...serviceScope }, data: productData }),
+      prisma.product.update({
+        where: { id, ...serviceScope },
+        data: productData,
+      }),
       prisma.productImage.deleteMany({ where: { productId: id } }),
       prisma.productImage.createMany({
         data: images.map((image) => ({ ...image, productId: id })),
@@ -124,12 +155,15 @@ export async function saveProduct(
     ]);
     updateTag(TAG_PRODUCTS);
     updateTag(`product:${slug}`);
+    if (current.slug !== slug) updateTag(`product:${current.slug}`);
     refresh();
     return { error: null };
   }
 
+  let created;
   try {
-    await prisma.product.create({
+    created = await prisma.product.create({
+      select: { id: true },
       data: { ...productData, images: { create: images } },
     });
   } catch (error) {
@@ -142,8 +176,8 @@ export async function saveProduct(
     throw error;
   }
   updateTag(TAG_PRODUCTS);
-  refresh();
-  return { error: null };
+  updateTag(`product:${slug}`);
+  redirect(`/admin/products/${created.id}#addons`);
 }
 
 const addonSchema = z.object({
@@ -152,6 +186,8 @@ const addonSchema = z.object({
   priceUsd: z.coerce.number().min(0).max(100000),
   pricing: z.enum(["PER_BOOKING", "PER_PERSON"]),
   groupName: z.string().trim().max(80).optional().or(z.literal("")),
+  minQuantity: z.coerce.number().int().min(1).max(99),
+  selectMode: z.enum(["MULTIPLE", "SINGLE"]),
   maxQuantity: z.coerce.number().int().min(1).max(99),
   sortOrder: z.coerce.number().int().min(0).max(9999),
 });
@@ -181,6 +217,9 @@ export async function saveAddon(
     return { error: `${first.path.join(".")}: ${first.message}` };
   }
   const data = parsed.data;
+  if (data.minQuantity > data.maxQuantity) {
+    return { error: "Minimum quantity cannot exceed maximum quantity." };
+  }
   const addonData = {
     productId: product.id,
     name: data.name,
@@ -188,23 +227,39 @@ export async function saveAddon(
     priceUsd: data.priceUsd,
     pricing: data.pricing,
     groupName: data.groupName || null,
+    minQuantity: data.minQuantity,
     maxQuantity: data.maxQuantity,
     sortOrder: data.sortOrder,
     isActive: formData.get("isActive") === "on",
   };
 
-  if (addonId) {
-    await prisma.serviceAddon.update({ where: { id: addonId }, data: addonData });
-  } else {
-    await prisma.serviceAddon.create({ data: addonData });
-  }
+  await prisma.$transaction(async (tx) => {
+    if (data.groupName) {
+      const group = { productId, name: data.groupName };
+      await tx.addonGroup.upsert({
+        where: { productId_name: group },
+        create: { ...group, selectMode: data.selectMode },
+        update: addonId ? { selectMode: data.selectMode } : {},
+      });
+    }
+    if (addonId) {
+      await tx.serviceAddon.update({
+        where: { id: addonId, productId },
+        data: addonData,
+      });
+    } else {
+      await tx.serviceAddon.create({ data: addonData });
+    }
+  });
   updateTag(TAG_PRODUCTS);
   updateTag(`product:${product.slug}`);
   refresh();
   return { error: null };
 }
 
-export async function deleteAddon(addonId: string): Promise<{ error: string | null }> {
+export async function deleteAddon(
+  addonId: string,
+): Promise<{ error: string | null }> {
   await requireAdmin();
   const addon = await prisma.serviceAddon.findUnique({
     where: { id: addonId },
@@ -236,7 +291,9 @@ export async function toggleProductActive(id: string): Promise<void> {
   refresh();
 }
 
-export async function deleteProduct(id: string): Promise<{ error: string | null }> {
+export async function deleteProduct(
+  id: string,
+): Promise<{ error: string | null }> {
   await requireAdmin();
   const bookingCount = await prisma.booking.count({ where: { productId: id } });
   if (bookingCount > 0) {
@@ -245,8 +302,12 @@ export async function deleteProduct(id: string): Promise<{ error: string | null 
         "This product has bookings and cannot be deleted. Deactivate it instead.",
     };
   }
-  await prisma.product.delete({ where: { id } });
+  const product = await prisma.product.delete({
+    where: { id },
+    select: { slug: true },
+  });
   updateTag(TAG_PRODUCTS);
+  updateTag(`product:${product.slug}`);
   refresh();
   return { error: null };
 }

@@ -1,0 +1,221 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { addonSelectionSchema, quoteBooking } from "../lib/addon-selection";
+import { activeAddons, addonOption } from "../lib/addon-catalog";
+import {
+  addonCents,
+  passengerCount,
+  priceAddons,
+  restoreSelection,
+  serviceCents,
+} from "../lib/booking-pricing";
+import { bookingCapacity, sampleRental } from "../lib/categories";
+import { Prisma } from "../lib/generated/prisma/client";
+
+const counts = { adults: 2, children: 1, infants: 1 };
+const rates = { priceAdultUsd: 22.4, priceChildUsd: 11, priceInfantUsd: 0 };
+const passengers = passengerCount(counts);
+const pickup = {
+  id: "pickup",
+  productId: "activity",
+  name: "Hotel pickup",
+  description: null,
+  priceUsd: new Prisma.Decimal("4.25"),
+  pricing: "PER_PERSON",
+  groupName: "Transport",
+  group: { name: "Transport", productId: "activity", selectMode: "MULTIPLE" },
+  minQuantity: 1,
+  maxQuantity: 5,
+  isActive: true,
+  sortOrder: 0,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+} as const;
+
+const seat = {
+  ...pickup,
+  id: "seat",
+  name: "Baby seat",
+  priceUsd: new Prisma.Decimal("5.10"),
+  pricing: "PER_BOOKING",
+} as const;
+const options = [pickup, seat].map(addonOption);
+const product = { category: "ACTIVITY" as const, addons: [pickup, seat] };
+const chosen = [
+  { addonId: "pickup", quantity: 2 },
+  { addonId: "seat", quantity: 1 },
+];
+
+test("the server uses catalog prices and bills every guest including infants exactly once", () => {
+  const parsed = addonSelectionSchema.parse(
+    chosen.map((item) => ({ ...item, priceUsd: 0, pricing: "PER_BOOKING" })),
+  );
+  assert.deepEqual(parsed, chosen);
+  const result = quoteBooking(product, rates, counts, parsed);
+  assert.ok("rows" in result);
+  assert.equal(passengers, 4);
+  assert.equal(result.totalUsd, 94.9);
+  assert.deepEqual(
+    result.rows.map((row) => [
+      row.name,
+      row.groupName,
+      row.quantity,
+      row.unitPriceUsd,
+    ]),
+    [
+      ["Hotel pickup", "Transport", 8, 4.25],
+      ["Baby seat", "Transport", 1, 5.1],
+    ],
+  );
+  assert.equal(addonCents(result.rows), 3910);
+  const restored = restoreSelection(options, result.rows, passengers);
+  assert.deepEqual(restored, { selection: chosen, changed: false });
+  assert.deepEqual(
+    quoteBooking(product, rates, counts, restored.selection),
+    result,
+  );
+});
+
+test("only the base price is per car, extras keep their own billing mode", () => {
+  for (const category of [
+    "AIRPORT_SERVICE",
+    "TOUR_PACKAGE",
+    "ACTIVITY",
+  ] as const) {
+    assert.equal(serviceCents(category, rates, counts), 5580);
+  }
+  const result = quoteBooking(
+    { ...product, category: "CAR_RENTAL" },
+    rates,
+    counts,
+    chosen,
+  );
+  assert.ok("rows" in result);
+  assert.equal(result.totalUsd, 61.5);
+  assert.equal(addonCents(result.rows), 3910);
+});
+
+test("no extras and explicit zero preserve the base total even for a group with a minimum", () => {
+  const base = { rows: [], totalUsd: 55.8 };
+  assert.deepEqual(quoteBooking(product, rates, counts, []), base);
+  assert.deepEqual(
+    quoteBooking(
+      { ...product, addons: [{ ...pickup, minQuantity: 2 }] },
+      rates,
+      counts,
+      [{ addonId: "pickup", quantity: 0 }],
+    ),
+    base,
+  );
+});
+
+test("only active product rows are eligible, and ids must be unique", () => {
+  assert.equal(activeAddons.where.isActive, true);
+  for (const items of [
+    [{ addonId: "other-product", quantity: 1 }],
+    [chosen[0], chosen[0]],
+  ]) {
+    assert.ok("error" in quoteBooking(product, rates, counts, items));
+  }
+  assert.ok(
+    "error" in quoteBooking({ ...product, addons: [] }, rates, counts, chosen),
+  );
+});
+
+test("enforce minimum, maximum, integer quantities, and request limits", () => {
+  for (const quantity of [-1, 1, 2.5, 6]) {
+    const request = [{ addonId: "pickup", quantity }];
+    assert.ok(
+      "error" in
+        priceAddons([{ ...options[0], minQuantity: 2 }], request, passengers),
+    );
+  }
+  for (const quantity of [-1, 1.5, 100, "2"]) {
+    assert.equal(
+      addonSelectionSchema.safeParse([{ addonId: "pickup", quantity }]).success,
+      false,
+    );
+  }
+  assert.equal(
+    addonSelectionSchema.safeParse(Array(51).fill(chosen[0])).success,
+    false,
+  );
+});
+
+test("single-choice groups reject a second option and permit multiple units of one option", () => {
+  const single = options.map((option) => ({
+    ...option,
+    selectMode: "SINGLE" as const,
+  }));
+  assert.ok("error" in priceAddons(single, chosen, passengers));
+  assert.ok("rows" in priceAddons(single, [chosen[0]], passengers));
+  assert.ok(
+    "rows" in
+      priceAddons(
+        [single[0], { ...single[1], groupName: "Other" }],
+        chosen,
+        passengers,
+      ),
+  );
+});
+
+test("editing shows new rates and drops unavailable or incompatible options without changing old charges", () => {
+  const quote = priceAddons(options, chosen, passengers);
+  assert.ok("rows" in quote);
+  const [line] = quote.rows;
+  const revised = [{ ...options[0], priceUsd: 6 }];
+  assert.deepEqual(restoreSelection(revised, [line], passengers), {
+    changed: true,
+    selection: [chosen[0]],
+  });
+  for (const stale of [
+    { ...line, addonId: null },
+    { ...line, quantity: 7 },
+    { ...line, pricing: "PER_BOOKING" as const },
+  ]) {
+    assert.deepEqual(restoreSelection(options, [stale], passengers), {
+      changed: true,
+      selection: [],
+    });
+  }
+  assert.equal(addonCents(quote.rows), 3910);
+});
+
+test("price in integer cents before multiplying and reject totals outside the storage range", () => {
+  assert.equal(
+    serviceCents(
+      "TOUR_PACKAGE",
+      { ...rates, priceAdultUsd: 0.29, priceChildUsd: 0.11 },
+      counts,
+    ),
+    69,
+  );
+  assert.ok(
+    "error" in
+      quoteBooking(
+        product,
+        { ...rates, priceAdultUsd: 50_000_000 },
+        counts,
+        [],
+      ),
+  );
+});
+
+test("example rental capacity never applies to other cars or optional airport transfers", () => {
+  assert.equal(
+    bookingCapacity({ category: "CAR_RENTAL", slug: sampleRental.slug }),
+    3,
+  );
+  assert.equal(
+    bookingCapacity({ category: "CAR_RENTAL", slug: "another-car" }),
+    undefined,
+  );
+  assert.equal(
+    bookingCapacity({
+      category: "AIRPORT_SERVICE",
+      slug: "fast-track-arrival-dps",
+    }),
+    undefined,
+  );
+});

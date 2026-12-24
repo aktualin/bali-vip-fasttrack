@@ -1,3 +1,5 @@
+import { AddonBreakdown } from "@/components/site/checkout/addon-breakdown";
+import { passengerCount } from "@/lib/booking-pricing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -58,7 +60,7 @@ async function BookingDetail({ params }: Props) {
               <div>
                 <dt className="text-xs text-zinc-400">Product</dt>
                 <dd className="font-medium text-zinc-900 dark:text-zinc-100">
-                  {booking.product.name}
+                  {booking.productName}
                 </dd>
               </div>
               <div>
@@ -86,18 +88,14 @@ async function BookingDetail({ params }: Props) {
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-zinc-400">Add-ons</dt>
                   <dd className="font-medium text-zinc-900 dark:text-zinc-100">
-                    <ul className="mt-1 space-y-0.5">
-                      {booking.addons.map((addon) => (
-                        <li key={addon.id}>
-                          {addon.name} — {formatUsd(Number(addon.unitPriceUsd))}{" "}
-                          × {addon.quantity} ={" "}
-                          {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
-                        </li>
-                      ))}
-                    </ul>
+                    <AddonBreakdown items={booking.addons} passengers={passengerCount(booking)} />
                   </dd>
                 </div>
               )}
+              <div className="sm:col-span-2 flex justify-between border-t border-zinc-100 pt-3 font-bold">
+                <dt>Booking total</dt>
+                <dd>{formatUsd(Number(booking.totalUsd))}</dd>
+              </div>
               {booking.notes && (
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-zinc-400">Notes</dt>

@@ -252,7 +252,7 @@ export function PaymentStep({
         <button
           type="button"
           onClick={handleBack}
-          disabled={backPending}
+          disabled={backPending || hasPendingPayment || opening}
           className="rounded-full border border-ivory-300 px-5 py-3 text-sm font-semibold text-navy-900 transition hover:border-blue-300 hover:text-blue-700"
         >
           {backPending ? "Loading…" : "← Back"}
