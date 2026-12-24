@@ -69,9 +69,9 @@ Unit suite: `npm test` (`tsx --test tests/*.test.ts` — node:test, pure logic, 
 - User-facing listings scroll down via `components/site/infinite-scroll.tsx` (PER_PAGE=12, `?page=N` deep links); admin lists keep numbered AdminPagination.
 
 ### Add-ons (dynamic priced extras)
-- `ServiceAddon` (per product: name, description, priceUsd, pricing `PER_BOOKING`|`PER_PERSON`, isActive, sortOrder) managed in admin on the product edit page (`components/admin/addon-manager.tsx`, actions in `app/admin/(panel)/products/actions.ts`). Every mutation calls `updateTag(TAG_PRODUCTS)` + `updateTag("product:<slug>")` or the public page keeps stale add-ons.
-- `createBooking` re-prices add-ons server-side (PER_PERSON × passenger count) and stores `BookingAddon` **snapshots** (name/unitPriceUsd/pricing/quantity, `onDelete: SetNull`) so catalog edits never rewrite booking history. Unknown/inactive addon ids in the payload are rejected, not dropped.
-- Surfaced in: booking panel checkboxes, checkout sidebar, admin booking detail, voucher.
+- `ServiceAddon` (per product: name, description, priceUsd, pricing `PER_BOOKING`|`PER_PERSON`, isActive, sortOrder) managed in admin on the product edit page (`components/admin/addon-manager.tsx`, actions in `app/admin/(panel)/products/actions.ts`). Every mutation calls `updateTag(TAG_PRODUCTS)` + `updateTag("product:<slug>")` or cached public pages keep stale product data.
+- Add-ons are attached ONLY at checkout step 1 ("Additional Service"): `saveAddonSelection` (`app/(site)/booking/[code]/actions.ts`) re-prices server-side (PER_PERSON × passenger count) via `quoteBooking` and stores `BookingAddon` **snapshots** (name/unitPriceUsd/pricing/quantity, `onDelete: SetNull`) so catalog edits never rewrite booking history. Unknown/inactive addon ids in the payload are rejected, not dropped. `createBooking` takes NO add-ons — bookings start base-price-only with `addonsCompletedAt` null so step 1 always shows for products that have add-ons.
+- Surfaced in: checkout step-1 picker (the only place guests choose add-ons), checkout summary sidebar, admin booking detail, voucher. The product-page booking panel deliberately has NO add-on picker — it duplicated step 1 (removed 2026-12-25).
 
 ### Booking pipeline
 - Money is always recomputed server-side from DB prices in integer cents (`app/(site)/airport/actions.ts createBooking`); client totals are display-only.

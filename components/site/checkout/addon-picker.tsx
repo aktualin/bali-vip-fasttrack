@@ -10,14 +10,12 @@ export function AddonPicker({
   selection,
   onChange,
   pending,
-  compact = false,
 }: {
   addons: AddonOption[];
   passengers: number;
   selection: AddonSelectionItem[];
   onChange: (items: AddonSelectionItem[]) => void;
   pending: boolean;
-  compact?: boolean;
 }) {
   const quantities = new Map(
     selection.map((item) => [item.addonId, item.quantity]),
@@ -34,13 +32,7 @@ export function AddonPicker({
     : groups.keys().next().value;
 
   return (
-    <div
-      className={
-        compact
-          ? "mt-2 max-h-80 overflow-auto rounded-xl border border-slate-200"
-          : "checkout-card overflow-hidden"
-      }
-    >
+    <div className="checkout-card overflow-hidden">
       {[...groups]
         .sort(([a], [b]) => Number(b === firstGroup) - Number(a === firstGroup))
         .map(([name, services], index) => {
@@ -49,12 +41,10 @@ export function AddonPicker({
           return (
             <details
               key={name ?? ""}
-              open={(!compact && index === 0) || count > 0}
+              open={index === 0 || count > 0}
               className="group"
             >
-              <summary
-                className={`flex cursor-pointer items-center gap-2 border-b border-slate-100 bg-[#f6f8fb] font-bold text-slate-700 ${compact ? "px-3 py-3 text-sm" : "px-4 py-4 text-[15px] sm:px-[22px]"}`}
-              >
+              <summary className="flex cursor-pointer items-center gap-2 border-b border-slate-100 bg-[#f6f8fb] px-4 py-4 text-[15px] font-bold text-slate-700 sm:px-[22px]">
                 <span className="mr-auto">
                   {name ?? "Other Service"}{" "}
                   <small className="font-medium text-slate-500">
@@ -78,7 +68,6 @@ export function AddonPicker({
                   key={row.id}
                   addon={row}
                   quantity={quantities.get(row.id) ?? 0}
-                  compact={compact}
                   passengers={passengers}
                   disabled={pending}
                   onChange={(value) => {
@@ -103,14 +92,12 @@ export function AddonPicker({
 
 function AddonRow({
   addon,
-  compact,
   passengers,
   quantity,
   onChange,
   disabled,
 }: {
   addon: AddonOption;
-  compact: boolean;
   passengers: number;
   quantity: number;
   onChange: (value: number) => void;
@@ -118,16 +105,14 @@ function AddonRow({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div
-      className={`border-b border-slate-100 ${compact ? "p-3" : "px-4 py-4 sm:px-[22px]"}`}
-    >
+    <div className="border-b border-slate-100 px-4 py-4 sm:px-[22px]">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
           disabled={!addon.description}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className={`flex min-w-0 w-full items-center gap-3 text-left ${compact ? "" : "sm:flex-1"}`}
+          className="flex min-w-0 w-full items-center gap-3 text-left sm:flex-1"
         >
           <span className="mr-auto min-w-0 break-words text-sm font-bold">
             {addon.name}
@@ -154,9 +139,7 @@ function AddonRow({
             </span>
           )}
         </button>
-        <div
-          className={`ml-auto flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-500 ${compact ? "" : "sm:ml-3"}`}
-        >
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-500 sm:ml-3">
           {addon.pricing === "PER_PERSON"
             ? `Qty each (× ${passengers})`
             : "Qty"}
