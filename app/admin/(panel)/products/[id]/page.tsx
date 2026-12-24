@@ -69,6 +69,8 @@ async function EditProductForm({ params }: Props) {
     priceUsd: Number(addon.priceUsd),
     pricing: addon.pricing,
     groupName: addon.groupName,
+    selectMode: addon.group?.selectMode ?? "MULTIPLE" as const,
+    minQuantity: addon.minQuantity,
     maxQuantity: addon.maxQuantity,
     isActive: addon.isActive,
     sortOrder: addon.sortOrder,

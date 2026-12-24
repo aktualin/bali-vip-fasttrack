@@ -1,6 +1,6 @@
 # Bali VIP Fasttrack
 
-Marketplace layanan VIP bandara (fast track, meet & greet, lounge) — dibangun dengan Next.js 16 (App Router), Prisma 7 + PostgreSQL, dan
+Marketplace layanan VIP bandara (fast track, meet & greet, lounge), sewa mobil, dan paket tur — dibangun dengan Next.js 16 (App Router), Prisma 7 + PostgreSQL, dan
 NextAuth v5 **khusus admin**. Alur pengunjung: cari layanan → detail produk →
 booking (tanpa login) → bayar via Xendit → terima voucher → cek status
 booking. Pengunjung publik **tidak pernah login**; hanya admin yang punya akun.
@@ -31,7 +31,7 @@ createdb -h localhost -U postgres bali_vip_fast_track
 npm install                 # deps + prisma generate (postinstall)
 cp .env.example .env        # isi semua nilai
 npm run db:migrate          # buat tabel
-npm run db:seed             # admin awal + 8 bandara + 10 produk + 3 booking contoh
+npm run db:seed             # admin awal + 8 bandara + katalog dan add-on + 3 booking contoh
 npm run dev                 # http://localhost:3000
 ```
 
@@ -59,12 +59,16 @@ Di dashboard Xendit, arahkan Payment Session Completed dan Payment Session Expir
 
 1. **`/`** — hero + pencarian (bandara, tanggal, penumpang) + katalog
 2. **`/cari/airport-service?airport=DPS&date=...`** — hasil pencarian
-3. **`/airport/<slug>`** — detail layanan + panel booking (tanggal, counter
-   Adult/Child/Infant, total live). Total **selalu dihitung ulang di server**.
-4. **`/booking/<KODE>`** — checkout 3 langkah:
-   - **Details**: nama penumpang (sesuai dokumen), flight, kontak
-   - **Payment**: halaman pembayaran Xendit
-   - **Confirmation**: status + kode booking
+3. Pilih produk lewat `/airport/<slug>`, `/car-rental/<slug>`, `/tour-package/<slug>`, atau `/activity/<slug>`.
+   Tentukan tanggal, waktu, jumlah tamu, dan add-on opsional. Tarif dasar contoh
+   sewa mobil berlaku untuk satu mobil. Layanan bandara, tur, dan aktivitas
+   memakai tarif per penumpang. Antar-jemput sebagai add-on masuk ke pesanan
+   produk yang dipilih. Sewa mobil terpisah memiliki halaman dan pesanan sendiri.
+4. Di `/booking/<KODE>` pengunjung mengikuti empat tahap.
+   - **Additional Service** menampilkan add-on opsional jika tersedia. Server menghitung ulang total.
+   - **Booking Form** meminta nama tamu, kontak, dan data penerbangan untuk layanan bandara atau alamat penjemputan untuk sewa mobil dan tur.
+   - **Payment** membuka pembayaran Xendit.
+   - **Result** menampilkan status dan kode booking.
 5. Server memverifikasi token webhook, ID sesi, referensi, mata uang, dan jumlah pembayaran Xendit → booking jadi
    `PAYMENT_PAID`
 6. Admin mengonfirmasi → status `CONFIRMED` + **voucher terbit otomatis**
@@ -89,8 +93,10 @@ Status booking: `PENDING → PAYMENT_PAID → CONFIRMED → COMPLETED`
 | Script | Fungsi |
 | --- | --- |
 | `npm run dev` / `build` / `start` / `lint` | dev / build produksi (+prisma generate) / serve / eslint |
+| `npm test` | uji perhitungan, validasi, serta pemulihan pilihan add-on |
 | `npm run db:migrate` | `prisma migrate dev` |
 | `npm run db:deploy` | `prisma migrate deploy` (produksi) |
+| `npm run db:addons` | Tambah contoh sewa mobil, tur, dan add-on dengan harga aktif |
 | `npm run db:seed` | seed admin + katalog + booking contoh |
 | `npm run db:generate` | regenerate Prisma Client |
 | `npm run db:studio` | Prisma Studio (GUI DB) |
@@ -124,3 +130,28 @@ prisma7.config.ts     # config CLI Prisma 7 (URL datasource + seed)
 - Harga disimpan dalam **USD** dan Xendit menagih dalam IDR
   (`USD_TO_IDR_RATE`).
 - `.env` jangan di-commit; `.env.example` adalah templat.
+
+## Add-on saat checkout
+
+Untuk database yang sudah berisi produk, jalankan `npm run db:deploy` dan
+`npm run db:generate`. Bila membutuhkan katalog contoh, `npm run db:addons`
+menambahkan produk dan layanan dengan **harga contoh aktif** tanpa menjalankan
+seed admin atau booking. Periksa harga sebelum membuka penjualan.
+
+Atur harga, grup, dan batas jumlah di **Admin → Products → Edit → Add-ons**.
+Setiap grup berlaku untuk satu produk. Mode `SINGLE` membatasi pilihan ke satu
+jenis layanan dalam grup. Mode `MULTIPLE` mengizinkan beberapa jenis sekaligus.
+Memilih jumlah nol menghapus layanan dari pesanan. Tabel `booking_addons`
+menyimpan grup, nama, jumlah unit tertagih, jenis harga, dan harga satuan saat
+checkout agar perubahan katalog tidak memengaruhi riwayat pesanan.
+
+Panel pemesanan mengirim `addons` berupa daftar `{addonId, quantity}`. Server
+memeriksa pilihan terhadap add-on aktif milik produk dan menghitung dalam sen USD.
+Untuk `PER_BOOKING`, jumlah unit sama dengan jumlah pilihan. Untuk `PER_PERSON`,
+server mengalikan jumlah pilihan dengan total dewasa, anak, dan bayi. Misalnya,
+jumlah 2 untuk 3 orang menghasilkan 6 unit di `BookingAddon.quantity`. Voucher,
+admin, dan pembayaran menggunakan unit tersebut tanpa mengalikannya lagi.
+
+Untuk membuat layanan berkelompok melalui skrip, buat baris `AddonGroup` dahulu
+dengan pasangan `productId` dan `name` yang sesuai. Form admin melakukannya
+otomatis. Contoh ada di `prisma/addon-catalog.ts`.

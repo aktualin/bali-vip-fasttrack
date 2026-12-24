@@ -1,36 +1,42 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 
-export const serviceTypes = ["FAST_TRACK", "MEET_GREET", "LOUNGE"] as const;
+export const serviceTypes = [
+  "FAST_TRACK",
+  "MEET_GREET",
+  "LOUNGE",
+  "BUNDLE",
+  "EVOA",
+  "TRANSFER",
+] as const;
 
-// Some older packages were filed under MEET_GREET despite including a car.
-// Keep them available to booking history only.
-const notLegacyTransfer = {
-  NOT: [
-    { slug: { contains: "transfer", mode: "insensitive" } },
-    { name: { contains: "transfer", mode: "insensitive" } },
-  ],
-} satisfies Prisma.ProductWhereInput;
-
-/**
- * Full public catalog (tondest-style directory): every active airport
- * service of any service type, at every airport. Prices are validated
- * separately (database price or local test fixture) because test-rate
- * products carry a 0 price in the database.
- */
-export const catalogScope = {
+// Preserve the original retired bundles without filtering products by words in
+// their name. A standalone transfer can have its own catalog entry and extras.
+const airportScope = {
   category: "AIRPORT_SERVICE",
-  isActive: true,
-  ...notLegacyTransfer,
+  slug: {
+    notIn: [
+      "meet-greet-arrival-with-transfer-dps",
+      "meet-greet-departure-with-transfer-dps",
+      "airport-transfer-meet-greet-lounge-dps",
+    ],
+  },
 } satisfies Prisma.ProductWhereInput;
 
-/** Active airport services with a published database price. */
+const trips = {
+  category: { in: ["CAR_RENTAL", "TOUR_PACKAGE", "ACTIVITY"] },
+} satisfies Prisma.ProductWhereInput;
+
+export const catalogScope = {
+  isActive: true,
+  OR: [airportScope, trips],
+} satisfies Prisma.ProductWhereInput;
+
 export const bookableService = {
   ...catalogScope,
   priceAdultUsd: { gt: 0 },
 } satisfies Prisma.ProductWhereInput;
 
-/** Admin product list: the three core service types. */
+// Admins can edit unpublished products and configure their add-ons.
 export const serviceScope = {
-  ...catalogScope,
-  serviceType: { in: [...serviceTypes] },
+  OR: [{ category: "AIRPORT_SERVICE" }, trips],
 } satisfies Prisma.ProductWhereInput;

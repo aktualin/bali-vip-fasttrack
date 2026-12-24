@@ -3,21 +3,26 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { AddonsStep } from "@/components/site/checkout/addons-step";
+import { categories } from "@/lib/categories";
+import { addonOption } from "@/lib/addon-catalog";
 import {
-  AddonsStep,
-  type AddonOptionDTO,
-  type CheckoutSummaryDTO,
-} from "@/components/site/checkout/addons-step";
+  passengerCount,
+  restoreSelection,
+  serviceCents,
+  usdCents,
+  addonCents,
+} from "@/lib/booking-pricing";
 import {
   DetailsForm,
   type DetailsFormInitial,
   type PassengerSlot,
 } from "@/components/site/checkout/details-form";
 import { PaymentStep } from "@/components/site/checkout/payment-step";
+import { ServiceSummary } from "@/components/site/checkout/summary";
 import { Stepper } from "@/components/site/checkout/stepper";
 import { StatusBadge } from "@/components/site/status-badge";
 import { getBookingByCode } from "@/lib/bookings";
-import { formatDateTime, formatUsd, passengerBreakdown } from "@/lib/format";
 import { checkoutOrigin } from "@/lib/payments/xendit";
 import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 
@@ -32,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default function BookingPage(props: Props) {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <div className="checkout bg-[#f4f6f8] px-4 pt-4 pb-14">
       <Suspense fallback={<CheckoutSkeleton />}>
         <Checkout params={props.params} />
       </Suspense>
@@ -48,14 +53,6 @@ function baliDateParts(date: Date): { date: string; time: string } {
   return { date: shifted.slice(0, 10), time: shifted.slice(11, 16) };
 }
 
-function paxSubtotalUsd(booking: BookingRow): number {
-  return (
-    booking.adults * Number(booking.priceAdultUsd) +
-    booking.children * Number(booking.priceChildUsd) +
-    booking.infants * Number(booking.priceInfantUsd)
-  );
-}
-
 function airportLabel(booking: BookingRow): string {
   const { airport, locationLabel } = booking.product;
   return airport ? `${airport.code} — ${airport.name}` : locationLabel;
@@ -67,17 +64,22 @@ async function Checkout({ params }: Props) {
   if (!booking) notFound();
 
   const latestPayment = booking.payments[0];
-  const paymentPaid =
-    booking.status !== "PENDING" && booking.status !== "CANCELLED";
-  const hasAddons = booking.product.addons.length > 0;
+  const options = booking.product.addons.map(addonOption);
+  const hasAddons = options.length > 0 || booking.addons.length > 0;
+  const passengers = passengerCount(booking);
 
   // Step resolution (tondest wizard): Additional Service → Booking Form →
   // Payment → Result. Products without active add-ons skip step 1.
   let step: 1 | 2 | 3 | 4 = 4;
-  if (booking.status === "CANCELLED") step = 4;
-  else if (hasAddons && !booking.addonsCompletedAt) step = 1;
+  if (booking.status !== "PENDING") step = 4;
+  else if (
+    hasAddons &&
+    !booking.addonsCompletedAt &&
+    !booking.detailsCompletedAt
+  )
+    step = 1;
   else if (!booking.detailsCompletedAt) step = 2;
-  else if (!paymentPaid) step = 3;
+  else step = 3;
 
   const slots: PassengerSlot[] = [];
   let index = 0;
@@ -88,22 +90,51 @@ async function Checkout({ params }: Props) {
   for (let i = 0; i < booking.infants; i++)
     slots.push({ index: index++, type: "INFANT", label: `Infant ${i + 1}` });
 
+  const category = booking.product.category;
+  const { label, path, directory } = categories[category];
+  const parts = baliDateParts(booking.serviceDate);
+  const day = booking.serviceDate.toLocaleDateString("en-GB", {
+    timeZone: "Asia/Makassar",
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  const summary = {
+    productName: booking.productName,
+    location: airportLabel(booking),
+    dateTime: `${day} · ${parts.time}`,
+    passengers: `${category === "CAR_RENTAL" ? "1 car · " : ""}Adult: ${booking.adults} · Child: ${booking.children} · Infant: ${booking.infants}`,
+    passengerCount: passengers,
+    flight: booking.flightNumber
+      ? [booking.airline, booking.flightNumber].filter(Boolean).join(" ")
+      : null,
+    subtotalCents:
+      step === 1
+        ? serviceCents(category, booking, booking)
+        : usdCents(booking.totalUsd) - addonCents(booking.addons),
+  };
+
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-slate-500">
-            Booking code
-          </p>
-          <h1 className="font-mono text-2xl font-bold tracking-tight text-navy-900">
-            {booking.code}
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <StatusBadge value={booking.status} />
-          <Stepper current={step} />
-        </div>
-      </div>
+    <div
+      className={
+        step === 1 ? "mx-auto max-w-[980px]" : "mx-auto max-w-[1136px]"
+      }
+    >
+      <nav
+        aria-label="Breadcrumb"
+        className="mb-6 flex flex-wrap items-center gap-1 text-[13px] text-slate-500"
+      >
+        <Link href="/">Home</Link> ›<Link href={directory}>{label}</Link> ›
+        <Link href={`${path}/${booking.product.slug}`}>
+          {booking.productName}
+        </Link>{" "}
+        ›<strong>Booking</strong>
+        <span className="ml-auto flex items-center gap-2">
+          {booking.code} <StatusBadge value={booking.status} />
+        </span>
+      </nav>
+      <Stepper current={step} />
 
       {booking.testRates && (
         <p className="mt-3 text-xs text-amber-900">
@@ -112,61 +143,45 @@ async function Checkout({ params }: Props) {
       )}
 
       <div className="mt-6">
-        {booking.status === "CANCELLED" ? (
-          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-            <div className="min-w-0">
-              <CancelledNotice code={booking.code} />
-            </div>
-            <BookingSummary booking={booking} step={step} />
-          </div>
-        ) : step === 1 ? (
+        {step === 1 ? (
           <AddonsStep
             bookingCode={booking.code}
-            addons={booking.product.addons.map(
-              (addon): AddonOptionDTO => ({
-                id: addon.id,
-                name: addon.name,
-                description: addon.description,
-                priceUsd: Number(addon.priceUsd),
-                groupName: addon.groupName,
-                maxQuantity: addon.maxQuantity,
-              }),
-            )}
-            initialQuantities={Object.fromEntries(
-              booking.addons
-                .filter((row) => row.addonId)
-                .map((row) => [row.addonId as string, row.quantity]),
-            )}
-            summary={
-              {
-                productName: booking.productName,
-                airportLabel: airportLabel(booking),
-                dateTimeLabel: formatDateTime(booking.serviceDate),
-                passengerLabel: passengerBreakdown(
-                  booking.adults,
-                  booking.children,
-                  booking.infants,
-                ),
-                subtotalUsd: paxSubtotalUsd(booking),
-              } satisfies CheckoutSummaryDTO
+            addons={options}
+            initial={restoreSelection(options, booking.addons, passengers)}
+            summary={summary}
+          />
+        ) : step === 2 ? (
+          <DetailsForm
+            bookingCode={booking.code}
+            slots={slots}
+            initial={detailsInitial(booking, slots, hasAddons)}
+            summaryPanel={
+              <ServiceSummary summary={summary} items={booking.addons}>
+                <button className="checkout-next" type="submit">
+                  Continue to Payment
+                </button>
+              </ServiceSummary>
             }
           />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+          <div className="checkout-grid">
             <div className="min-w-0">
-              {step === 2 ? (
-                <DetailsForm
-                  bookingCode={booking.code}
-                  slots={slots}
-                  initial={detailsInitial(booking, slots, hasAddons)}
-                />
+              {booking.status === "CANCELLED" ? (
+                <CancelledNotice code={booking.code} />
               ) : step === 3 ? (
                 <PaymentStepWrapper booking={booking} />
               ) : (
                 <Confirmation booking={booking} />
               )}
             </div>
-            <BookingSummary booking={booking} step={step} latestPayment={latestPayment} />
+            <ServiceSummary summary={summary} items={booking.addons}>
+              {latestPayment && (
+                <div className="checkout-card flex items-center justify-between px-4 py-3">
+                  <span className="text-sm text-slate-600">Payment</span>
+                  <StatusBadge value={latestPayment.status} kind="payment" />
+                </div>
+              )}
+            </ServiceSummary>
           </div>
         )}
       </div>
@@ -186,7 +201,8 @@ function detailsInitial(
     CHILD: [],
     INFANT: [],
   };
-  for (const pax of booking.passengers) namesByType[pax.type].push(pax.fullName);
+  for (const pax of booking.passengers)
+    namesByType[pax.type].push(pax.fullName);
   const seen: Record<PassengerSlot["type"], number> = {
     ADULT: 0,
     CHILD: 0,
@@ -201,6 +217,11 @@ function detailsInitial(
   const parts = baliDateParts(booking.serviceDate);
   return {
     airportLabel: airportLabel(booking),
+    isAirport: booking.product.category === "AIRPORT_SERVICE",
+    requirePickup:
+      booking.product.category === "CAR_RENTAL" ||
+      booking.product.category === "TOUR_PACKAGE",
+    arrival: /arrival/i.test(booking.product.slug),
     locationAddress: booking.locationAddress ?? "",
     airline: booking.airline ?? "",
     flightNumber: booking.flightNumber ?? "",
@@ -217,90 +238,6 @@ function detailsInitial(
     minAdvanceHours: booking.product.minAdvanceHours,
     showBackToAddons: hasAddons,
   };
-}
-
-/** Right sidebar for steps 2–4 ("Service Details", tondest-style). */
-function BookingSummary({
-  booking,
-  step,
-  latestPayment,
-}: {
-  booking: BookingRow;
-  step: number;
-  latestPayment?: BookingRow["payments"][number];
-}) {
-  const subtotal = paxSubtotalUsd(booking);
-  return (
-    <aside className="form-panel h-fit lg:sticky lg:top-6">
-      <h2 className="text-lg font-semibold text-navy-900">Service Details</h2>
-      <p className="mt-4 border-t border-slate-100 pt-4 text-sm font-semibold text-navy-900">
-        {booking.productName}
-      </p>
-      <p className="mt-1 text-sm text-slate-600">
-        📍 {airportLabel(booking)}
-      </p>
-      <dl className="mt-4 space-y-2.5 text-sm">
-        <div className="flex justify-between gap-3">
-          <dt className="text-slate-600">Date & time</dt>
-          <dd className="text-right font-medium text-navy-900">
-            {formatDateTime(booking.serviceDate)}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-slate-600">Passengers</dt>
-          <dd className="text-right font-medium text-navy-900">
-            {passengerBreakdown(
-              booking.adults,
-              booking.children,
-              booking.infants,
-            )}
-          </dd>
-        </div>
-        {booking.flightNumber && (
-          <div className="flex justify-between gap-3">
-            <dt className="text-slate-600">Flight</dt>
-            <dd className="text-right font-medium text-navy-900">
-              {booking.airline} {booking.flightNumber}
-            </dd>
-          </div>
-        )}
-        {booking.addons.map((addon) => (
-          <div key={addon.id} className="flex justify-between gap-3">
-            <dt className="text-slate-600">
-              {addon.name}
-              <span className="block text-[11px] text-slate-500">
-                {formatUsd(Number(addon.unitPriceUsd))} × {addon.quantity}
-              </span>
-            </dt>
-            <dd className="text-right font-medium text-navy-900">
-              {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
-            </dd>
-          </div>
-        ))}
-        <div className="flex justify-between gap-3 border-t border-ivory-200 pt-2.5">
-          <dt className="text-slate-600">Sub Total</dt>
-          <dd className="font-medium text-navy-900">{formatUsd(subtotal)}</dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="font-medium text-slate-600">Total</dt>
-          <dd className="font-display text-lg font-semibold text-blue-600">
-            {formatUsd(Number(booking.totalUsd))}
-          </dd>
-        </div>
-      </dl>
-      {step === 3 && (
-        <p className="mt-3 text-xs text-slate-500">
-          Full payment — no deposit.
-        </p>
-      )}
-      {latestPayment && step >= 3 && (
-        <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-3">
-          <span className="text-xs text-slate-500">Payment</span>
-          <StatusBadge value={latestPayment.status} kind="payment" />
-        </div>
-      )}
-    </aside>
-  );
 }
 
 async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
@@ -332,10 +269,10 @@ function Confirmation({ booking }: { booking: BookingRow }) {
       </h2>
       <p className="mt-2 text-sm leading-6 text-navy-900/60">
         Your booking{" "}
-        <span className="font-mono font-semibold">{booking.code}</span> is now
-        waiting for our operations team to confirm. This usually takes less than
-        2 hours (24/7). Once confirmed, your voucher becomes available on the
-        booking status page.
+        <span className="font-mono font-semibold">{booking.code}</span>{" "}
+        {booking.voucherCode
+          ? "has been confirmed. You can view or print your voucher below."
+          : "is awaiting confirmation from our operations team. Your voucher will appear on the booking status page once confirmed."}
       </p>
 
       {booking.voucherCode ? (

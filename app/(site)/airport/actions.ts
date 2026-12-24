@@ -3,6 +3,10 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { activeAddons } from "@/lib/addon-catalog";
+import { addonSelectionSchema, quoteBooking } from "@/lib/addon-selection";
+import { passengerCount, type AddonSelectionItem } from "@/lib/booking-pricing";
+import { bookingCapacity } from "@/lib/categories";
 import { generateBookingCode } from "@/lib/booking-code";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +20,9 @@ export interface CreateBookingInput {
   adults: number;
   children: number;
   infants: number;
+  addons?: AddonSelectionItem[];
+  /** Compatibility for the original checkbox panel. */
+  addonIds?: string[];
 }
 
 export interface CreateBookingResult {
@@ -28,6 +35,8 @@ const createBookingSchema = z.object({
   adults: z.number().int().min(1).max(50),
   children: z.number().int().min(0).max(50),
   infants: z.number().int().min(0).max(50),
+  addons: addonSelectionSchema.optional(),
+  addonIds: z.array(z.string().min(1)).max(50).optional(),
 });
 
 /**
@@ -58,9 +67,15 @@ export async function createBooking(
 
   const product = await prisma.product.findFirst({
     where: { id: productId, ...catalogScope },
+    include: { addons: activeAddons },
   });
   if (!product) {
     return { error: "This service is no longer available." };
+  }
+
+  const capacity = bookingCapacity(product);
+  if (capacity && passengerCount(parsed.data) > capacity) {
+    return { error: `This car accommodates up to ${capacity} guests.` };
   }
 
   const rates = ratesFor(product);
@@ -74,14 +89,15 @@ export async function createBooking(
     };
   }
 
-  // Money math in integer cents to avoid float drift. Add-ons are NOT
-  // selected here — tondest-style, they are chosen (with quantities) in the
-  // first checkout step and re-priced server-side by `saveAddonSelection`.
-  const cents =
-    adults * Math.round(Number(rates.priceAdultUsd) * 100) +
-    children * Math.round(Number(rates.priceChildUsd) * 100) +
-    infants * Math.round(Number(rates.priceInfantUsd) * 100);
-  const totalUsd = cents / 100;
+  if (parsed.data.addons && parsed.data.addonIds) {
+    return { error: "Please submit one add-on selection." };
+  }
+  const selection =
+    parsed.data.addons ??
+    parsed.data.addonIds?.map((addonId) => ({ addonId, quantity: 1 })) ??
+    [];
+  const quote = quoteBooking(product, rates, parsed.data, selection);
+  if ("error" in quote) return { error: quote.error };
 
   // Booking codes are unique by constraint; retry a few times on collision.
   let booking = null;
@@ -97,7 +113,9 @@ export async function createBooking(
           adults,
           children,
           infants,
-          totalUsd,
+          totalUsd: quote.totalUsd,
+          // Leave the first step open so guests can review/change the extras.
+          addons: { create: quote.rows },
         },
         select: { code: true },
       });

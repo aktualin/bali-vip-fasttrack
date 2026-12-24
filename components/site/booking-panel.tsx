@@ -3,11 +3,23 @@
 import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { createBooking } from "@/app/(site)/airport/actions";
+import type { Category } from "@/lib/generated/prisma/enums";
+import {
+  passengerCount,
+  priceAddons,
+  serviceCents,
+  type AddonOption,
+  type AddonSelectionItem,
+} from "@/lib/booking-pricing";
+import { AddonPicker } from "./checkout/addon-picker";
 import { formatUsd } from "@/lib/format";
 
 import { PassengerFields, type PassengerCounts } from "./passenger-counter";
 
 interface BookingPanelProps {
+  category: Category;
+  capacity?: number;
+  addons: AddonOption[];
   testRates: boolean;
   productId: string;
   priceAdultUsd: number;
@@ -25,6 +37,9 @@ interface BookingPanelProps {
 const noopSubscribe = () => () => {};
 
 export function BookingPanel({
+  category,
+  capacity,
+  addons,
   testRates,
   productId,
   priceAdultUsd,
@@ -45,11 +60,23 @@ export function BookingPanel({
   });
   const [error, setError] = useState<string | null>(null);
 
-  // Add-ons moved to the tondest-style "Additional Service" checkout step.
-  const total =
-    counts.adults * priceAdultUsd +
-    counts.children * priceChildUsd +
-    counts.infants * priceInfantUsd;
+  const [selection, setSelection] = useState<AddonSelectionItem[]>([]);
+  const rental = category === "CAR_RENTAL";
+  const passengers = passengerCount(counts);
+  const overCapacity = capacity !== undefined && passengers > capacity;
+  const baseCents = serviceCents(
+    category,
+    { priceAdultUsd, priceChildUsd, priceInfantUsd },
+    counts,
+  );
+  const extras = priceAddons(addons, selection, passengers);
+  const total = (baseCents + ("cents" in extras ? extras.cents : 0)) / 100;
+  const dateLabel =
+    category === "AIRPORT_SERVICE"
+      ? "Flight"
+      : category === "ACTIVITY"
+        ? "Activity"
+        : "Pickup";
 
   // Current time must not be read during render (cacheComponents prerender).
   // useSyncExternalStore keeps Date.now() client-only: the static shell gets
@@ -70,7 +97,7 @@ export function BookingPanel({
   function handleBook() {
     setError(null);
     if (!date) {
-      setError("Please select the flight date & time.");
+      setError("Please select the service date & time.");
       return;
     }
     if (dateTooSoon) {
@@ -84,6 +111,7 @@ export function BookingPanel({
         adults: counts.adults,
         children: counts.children,
         infants: counts.infants,
+        addons: selection,
       });
       // On success the action redirects; we only get here on error.
       if (result?.error) setError(result.error);
@@ -91,7 +119,7 @@ export function BookingPanel({
   }
 
   return (
-    <aside className="form-panel h-fit lg:sticky lg:top-6">
+    <aside className="form-panel h-fit min-w-0 lg:sticky lg:top-6">
       {testRates && (
         <p className="mb-4 text-xs font-medium text-amber-800">
           Test rates · Local preview only
@@ -104,11 +132,11 @@ export function BookingPanel({
             {formatUsd(priceAdultUsd)}
             <span className="font-sans text-sm font-normal text-slate-500">
               {" "}
-              / adult
+              / {rental ? "car" : "adult"}
             </span>
           </p>
         </div>
-        {priceChildUsd > 0 && (
+        {!rental && priceChildUsd > 0 && (
           <p className="text-xs text-slate-500">
             Child {formatUsd(priceChildUsd)}
           </p>
@@ -117,7 +145,7 @@ export function BookingPanel({
 
       <div className="mt-4">
         <label className="block">
-          <span className="field-label">Flight date & time (Bali)</span>
+          <span className="field-label">{dateLabel} date & time (Bali)</span>
           <input
             type="datetime-local"
             value={date}
@@ -134,11 +162,68 @@ export function BookingPanel({
       <div className="mt-6">
         <span className="field-label">Passengers</span>
         <PassengerFields counts={counts} onChange={setCounts} />
+        {overCapacity && (
+          <p role="alert" className="mt-2 text-sm text-red-700">
+            This car accommodates up to {capacity} guests.
+          </p>
+        )}
       </div>
+
+      {addons.length > 0 && (
+        <section className="mt-4 border-t border-ivory-200 pt-4">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <h2 className="font-semibold">
+              Add-ons{" "}
+              <span className="font-normal text-slate-500">(optional)</span>
+            </h2>
+            {selection.length > 0 && (
+              <button
+                className="text-xs font-semibold text-blue-600"
+                type="button"
+                onClick={() => setSelection([])}
+                disabled={pending}
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+          <AddonPicker
+            addons={addons}
+            passengers={passengers}
+            selection={selection}
+            pending={pending}
+            onChange={(items) => {
+              setSelection(items);
+              setError(null);
+            }}
+            compact
+          />
+          {"error" in extras && (
+            <p role="alert" className="mt-2 text-sm text-red-700">
+              {extras.error}
+            </p>
+          )}
+          {"cents" in extras && selection.length > 0 && (
+            <dl className="mt-3 space-y-2 text-sm text-slate-600">
+              <div className="flex justify-between">
+                <dt>Service</dt>
+                <dd>{formatUsd(baseCents / 100)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>Add-ons ({selection.length})</dt>
+                <dd>{formatUsd(extras.cents / 100)}</dd>
+              </div>
+            </dl>
+          )}
+        </section>
+      )}
 
       <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-4">
         <span className="text-sm font-medium text-slate-600">Total</span>
-        <span className="font-display text-xl font-semibold text-blue-600">
+        <span
+          aria-live="polite"
+          className="font-display text-xl font-semibold text-blue-600"
+        >
           {formatUsd(total)}
         </span>
       </div>
@@ -157,7 +242,7 @@ export function BookingPanel({
       <button
         type="button"
         onClick={handleBook}
-        disabled={pending || !date}
+        disabled={pending || !date || overCapacity || "error" in extras}
         className="primary-action mt-5 w-full disabled:cursor-not-allowed disabled:opacity-50"
       >
         {pending

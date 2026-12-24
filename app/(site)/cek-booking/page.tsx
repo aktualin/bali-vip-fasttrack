@@ -1,3 +1,5 @@
+import { AddonBreakdown } from "@/components/site/checkout/addon-breakdown";
+import { passengerCount } from "@/lib/booking-pricing";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -143,6 +145,12 @@ async function Lookup({ searchParams }: Props) {
             </div>
           </div>
 
+          {booking.addons.length > 0 && (
+            <div className="border-t border-zinc-100 px-5 py-4 text-sm">
+              <h3 className="mb-2 font-semibold">Additional Details</h3>
+              <AddonBreakdown items={booking.addons} passengers={passengerCount(booking)} />
+            </div>
+          )}
           {booking.passengers.length > 0 && (
             <div className="border-t border-zinc-100 px-5 py-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">

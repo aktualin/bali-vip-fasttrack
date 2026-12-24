@@ -1,9 +1,12 @@
 import "server-only";
+import { activeAddons, addonOption } from "./addon-catalog";
 import { ratesFor } from "./rates";
 
 import { cacheLife, cacheTag } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
+import type { Category } from "@/lib/generated/prisma/enums";
+import type { TripCategory } from "@/lib/categories";
 import { catalogScope } from "@/lib/service-scope";
 
 /**
@@ -92,16 +95,26 @@ export async function getProductsByAirportCode(airportCode?: string) {
   return listServices({ airportCode });
 }
 
+export async function getTrips(category: TripCategory) {
+  "use cache";
+  cacheTag(TAG_PRODUCTS);
+  cacheLife("hours");
+  return listServices({ category });
+}
+
 async function listServices({
+  category = "AIRPORT_SERVICE",
   country,
   airportCode,
 }: {
+  category?: Category;
   country?: string;
   airportCode?: string;
 }) {
   const products = await prisma.product.findMany({
     where: {
       ...catalogScope,
+      category,
       ...(country ? { country } : {}),
       ...(airportCode ? { airport: { code: airportCode } } : {}),
     },
@@ -123,20 +136,17 @@ async function listServices({
     .filter((product) => product.priceAdultUsd > 0);
 }
 
-export async function getProductBySlug(slug: string) {
+export async function getProductBySlug(slug: string, category: Category) {
   "use cache";
   cacheTag(TAG_PRODUCTS, `product:${slug}`);
   cacheLife("hours");
 
   const product = await prisma.product.findFirst({
-    where: { ...catalogScope, AND: { slug } },
+    where: { ...catalogScope, slug, category },
     include: {
       images: { orderBy: { order: "asc" } },
       airport: true,
-      addons: {
-        where: { isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      },
+      addons: activeAddons,
     },
   });
   if (!product) return null;
@@ -148,21 +158,15 @@ export async function getProductBySlug(slug: string) {
       item.replace(/^Airport transfer \(.*\)$/i, "Airport transportation"),
     ),
     images: product.images.map(displayImage),
-    addons: product.addons.map((addon) => ({
-      ...addon,
-      priceUsd: Number(addon.priceUsd),
-    })),
+    addons: product.addons.map(addonOption),
   };
 }
 
 /** Active add-ons for a product id (booking panel + server-side pricing). */
 export async function getActiveAddons(productId: string) {
   const addons = await prisma.serviceAddon.findMany({
-    where: { productId, isActive: true, product: catalogScope },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    ...activeAddons,
+    where: { productId, ...activeAddons.where, product: catalogScope },
   });
-  return addons.map((addon) => ({
-    ...addon,
-    priceUsd: Number(addon.priceUsd),
-  }));
+  return addons.map(addonOption);
 }

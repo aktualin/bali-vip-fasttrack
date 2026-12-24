@@ -1,3 +1,4 @@
+import { addonCents, serviceCents, usdCents } from "@/lib/booking-pricing";
 import { generateOrderId } from "@/lib/booking-code";
 import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 import {
@@ -21,7 +22,11 @@ export async function POST(
   const { code } = await params;
   const booking = await prisma.booking.findUnique({
     where: { code: code.toUpperCase(), product: { ...catalogScope } },
-    include: { payments: { orderBy: { createdAt: "desc" } } },
+    include: {
+      product: { select: { category: true } },
+      addons: true,
+      payments: { orderBy: { createdAt: "desc" } },
+    },
   });
   if (!booking) return error("Booking unavailable.", 404);
   if (
@@ -35,6 +40,16 @@ export async function POST(
     return error("Online payment is temporarily unavailable.", 503);
 
   const pending = booking.payments.find((p) => p.status === "PENDING");
+  // Check the immutable service and add-on prices, even if the catalog changed.
+  const snapshotCents =
+    serviceCents(booking.product.category, booking, booking) +
+    addonCents(booking.addons);
+  if (
+    usdCents(booking.totalUsd) !== snapshotCents ||
+    (pending && usdCents(pending.amountUsd) !== snapshotCents)
+  ) {
+    return error("The booking total has changed. Refresh before paying.");
+  }
   const body = await request.json().catch(() => null);
   const amount =
     pending?.amountIdr ??
@@ -68,21 +83,36 @@ export async function POST(
   // Reserve the unique attempt before contacting Xendit. Concurrent requests
   // with the same booking snapshot cannot both create a hosted session.
   const orderId = generateOrderId(booking.code, booking.payments.length + 1);
-  const attempt = await prisma.payment
-    .create({
-      data: {
-        bookingId: booking.id,
-        provider: "XENDIT",
-        orderId,
-        amountUsd: booking.totalUsd,
-        amountIdr: amount,
-      },
+  const attempt = await prisma
+    .$transaction(async (tx) => {
+      // Claim the same booking version used to quote this payment before an
+      // edit in another tab can replace the selected add-ons.
+      const claimed = await tx.booking.updateMany({
+        where: {
+          id: booking.id,
+          updatedAt: booking.updatedAt,
+          status: "PENDING",
+          detailsCompletedAt: { not: null },
+          payments: { none: { status: { in: ["PENDING", "PAID"] } } },
+        },
+        data: { updatedAt: new Date() },
+      });
+      if (!claimed.count) return null;
+      return tx.payment.create({
+        data: {
+          bookingId: booking.id,
+          provider: "XENDIT",
+          orderId,
+          amountUsd: booking.totalUsd,
+          amountIdr: amount,
+        },
+      });
     })
     .catch((e) => {
       if (e.code === "P2002") return null;
       throw e;
     });
-  if (!attempt) return error("Payment is already starting. Please refresh.");
+  if (!attempt) return error("Booking or payment changed. Please refresh.");
   try {
     const session = await createSession(orderId, amount, booking);
     if (session.reference_id !== orderId || session.amount !== amount)
