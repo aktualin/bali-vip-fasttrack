@@ -66,6 +66,9 @@ export function ServiceDirectory({
   const [type, setType] = useState("All");
   const [airport, setAirport] = useState(initial.airport || "All");
   const [sort, setSort] = useState<"low" | "high">("low");
+  // Mobile-only: facets sit behind a "Filters" toggle so results come first
+  // on narrow screens; the aside is always visible from `lg` up.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // Scroll-down pagination: how many rows are rendered so far. `?page=N`
   // deep links seed N chunks so shared URLs show the same list depth.
   const [shown, setShown] = useState(initial.page * PER_PAGE);
@@ -171,6 +174,21 @@ export function ServiceDirectory({
     syncUrl(PER_PAGE);
   };
 
+  const activeFilterCount =
+    (type !== "All" ? 1 : 0) + (airport !== "All" ? 1 : 0);
+
+  /** Selecting a facet applies it and collapses the mobile panel. */
+  const applyType = (label: string) => {
+    setType(label);
+    resetToFirstChunk();
+    setFiltersOpen(false);
+  };
+  const applyAirport = (code: string) => {
+    setAirport(code);
+    resetToFirstChunk();
+    setFiltersOpen(false);
+  };
+
   const tripParams = useMemo(() => {
     const params = new URLSearchParams();
     if (initial.date) params.set("date", initial.date);
@@ -247,17 +265,71 @@ export function ServiceDirectory({
         </span>
       </label>
 
+      <div className="mt-4 flex items-center gap-4 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((open) => !open)}
+          aria-expanded={filtersOpen}
+          aria-controls="directory-filters"
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-ivory-300 bg-white px-4 py-2.5 text-sm font-semibold text-navy-900 transition hover:border-blue-300"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <path d="M4 6h16M7 12h10M10 18h4" />
+          </svg>
+          Filters
+          {activeFilterCount > 0 && (
+            <span className="grid size-5 place-items-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
+              {activeFilterCount}
+            </span>
+          )}
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            className={`transition ${filtersOpen ? "rotate-180" : ""}`}
+            aria-hidden
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        {activeFilterCount > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setType("All");
+              setAirport("All");
+              resetToFirstChunk();
+            }}
+            className="cursor-pointer text-sm font-semibold text-blue-600"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
       <div className="mt-6 grid gap-6 lg:grid-cols-[248px_1fr]">
-        <aside className="space-y-5">
+        <aside
+          id="directory-filters"
+          className={`space-y-5 ${filtersOpen ? "block" : "hidden"} lg:block`}
+        >
           <FacetCard title="Service Type">
             <FacetButton
               label="All"
               count={typeFacet.length}
               active={type === "All"}
-              onClick={() => {
-                setType("All");
-                resetToFirstChunk();
-              }}
+              onClick={() => applyType("All")}
             />
             {types.map((label) => (
               <FacetButton
@@ -265,10 +337,7 @@ export function ServiceDirectory({
                 label={label}
                 count={typeCounts.get(label) ?? 0}
                 active={type === label}
-                onClick={() => {
-                  setType(label);
-                  resetToFirstChunk();
-                }}
+                onClick={() => applyType(label)}
               />
             ))}
           </FacetCard>
@@ -278,10 +347,7 @@ export function ServiceDirectory({
               label="All airports"
               count={airportFacet.length}
               active={airport === "All"}
-              onClick={() => {
-                setAirport("All");
-                resetToFirstChunk();
-              }}
+              onClick={() => applyAirport("All")}
             />
             {airports.map((option) => (
               <FacetButton
@@ -289,10 +355,7 @@ export function ServiceDirectory({
                 label={`${option.code} · ${option.city}`}
                 count={airportCounts.get(option.code) ?? 0}
                 active={airport === option.code}
-                onClick={() => {
-                  setAirport(option.code);
-                  resetToFirstChunk();
-                }}
+                onClick={() => applyAirport(option.code)}
               />
             ))}
           </FacetCard>
