@@ -1,6 +1,8 @@
 import "server-only";
 
+import type { ActivityCardDTO } from "@/components/site/activity-directory";
 import { getProductBySlug } from "@/lib/catalog";
+import { PER_PAGE } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 
 const scope = { category: "ACTIVITY", isActive: true } as const;
@@ -86,13 +88,11 @@ export async function listActivities(params: ActivityParams) {
       : undefined,
   };
 
-  const total = await prisma.product.count({ where });
-  const size = 12;
-  const page = Math.min(
-    Math.ceil(total / size) || 1,
-    Math.max(1, Math.floor(Number(field("page"))) || 1),
-  );
-  const products = await prisma.product.findMany({
+  // Scroll-down pagination: fetch the WHOLE filtered list in one
+  // deterministic order; the client directory renders `rows.slice(0, shown)`
+  // and appends one PER_PAGE chunk per scroll (components/site/
+  // activity-directory.tsx + infinite-scroll.tsx). No skip/take here.
+  const rows = await prisma.product.findMany({
     where,
     select: {
       name: true,
@@ -117,9 +117,30 @@ export async function listActivities(params: ActivityParams) {
       { name: "asc" },
       { slug: "asc" },
     ],
-    skip: (page - 1) * size,
-    take: size,
   });
+  const total = rows.length;
+
+  // `?page=N` only seeds the initial scroll depth (N chunks SSR'd for deep
+  // links); clamp it so an out-of-range page reveals the whole list.
+  const page = Math.min(
+    Math.ceil(total / PER_PAGE) || 1,
+    Math.max(1, Math.floor(Number(field("page"))) || 1),
+  );
+
+  // Plain DTOs: Prisma Decimal cannot cross the RSC boundary into the
+  // client directory component (pattern: lib/product-dto.ts).
+  const products: ActivityCardDTO[] = rows.map((row) => ({
+    name: row.name,
+    slug: row.slug,
+    badge: row.badge,
+    country: row.country,
+    locationLabel: row.locationLabel,
+    shortDescription: row.shortDescription,
+    priceAdultUsd: Number(row.priceAdultUsd),
+    image: row.images[0]
+      ? { url: row.images[0].url, alt: row.images[0].alt }
+      : null,
+  }));
 
   return {
     filters: { q, category, country, max, sort },
@@ -128,6 +149,5 @@ export async function listActivities(params: ActivityParams) {
     products,
     total,
     page,
-    hasNext: page * size < total,
   };
 }
