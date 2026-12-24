@@ -6,6 +6,7 @@ import {
   type DirectoryInitial,
 } from "@/components/site/service-directory";
 import { getAirportServiceProducts } from "@/lib/catalog";
+import { parsePage } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Airport Service" };
 
@@ -44,6 +45,7 @@ async function Directory({ searchParams }: Props) {
     adults: int(sp.adults, 1) || 1,
     children: int(sp.children, 0),
     infants: int(sp.infants, 0),
+    page: parsePage(sp.page),
   };
   return <ServiceDirectory products={products} initial={initial} />;
 }

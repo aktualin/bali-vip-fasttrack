@@ -1,26 +1,37 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AdminPagination } from "@/components/admin/pagination";
 import { ProductRowActions } from "@/components/admin/product-row-actions";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminProducts } from "@/lib/admin-data";
 import { formatUsd, humanizeEnum } from "@/lib/format";
+import { PER_PAGE, parsePage } from "@/lib/pagination";
 
-export default function AdminProductsPage() {
+interface Props {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default function AdminProductsPage(props: Props) {
   return (
     <Suspense
       fallback={
         <p className="text-sm text-zinc-500">Loading products…</p>
       }
     >
-      <ProductsList />
+      <ProductsList searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function ProductsList() {
+async function ProductsList({ searchParams }: Props) {
   await requireAdmin();
-  const products = await getAdminProducts();
+  const params = await searchParams;
+  const page = parsePage(params.page);
+  const { items: products, total } = await getAdminProducts({
+    page,
+    perPage: PER_PAGE,
+  });
 
   return (
     <div className="space-y-6">
@@ -101,6 +112,14 @@ async function ProductsList() {
           </tbody>
         </table>
       </div>
+
+      <AdminPagination
+        page={page}
+        perPage={PER_PAGE}
+        total={total}
+        pathname="/admin/products"
+        unitLabel="products"
+      />
     </div>
   );
 }

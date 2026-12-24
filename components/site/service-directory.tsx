@@ -4,7 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { ListPagination } from "@/components/site/list-pagination";
 import { formatUsd } from "@/lib/format";
+import { getPageCount, PER_PAGE } from "@/lib/pagination";
 
 export interface DirectoryProduct {
   id: string;
@@ -27,6 +29,7 @@ export interface DirectoryInitial {
   adults: number;
   children: number;
   infants: number;
+  page: number;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -63,6 +66,7 @@ export function ServiceDirectory({
   const [type, setType] = useState("All");
   const [airport, setAirport] = useState(initial.airport || "All");
   const [sort, setSort] = useState<"low" | "high">("low");
+  const [page, setPage] = useState(initial.page);
 
   const searched = useMemo(() => {
     const terms = query
@@ -130,6 +134,26 @@ export function ServiceDirectory({
     );
   }, [typeFacet, type, sort]);
 
+  const pages = getPageCount(visible.length, PER_PAGE);
+  const currentPage = Math.min(page, pages);
+  const paged = useMemo(
+    () => visible.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE),
+    [visible, currentPage],
+  );
+
+  /**
+   * Mirror the page into the URL so paged views are shareable. Only ever
+   * called from event handlers (window access + history write) — never
+   * during render.
+   */
+  const goToPage = (next: number) => {
+    setPage(next);
+    const url = new URL(window.location.href);
+    if (next > 1) url.searchParams.set("page", String(next));
+    else url.searchParams.delete("page");
+    window.history.replaceState(null, "", url);
+  };
+
   const tripParams = useMemo(() => {
     const params = new URLSearchParams();
     if (initial.date) params.set("date", initial.date);
@@ -196,7 +220,10 @@ export function ServiceDirectory({
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              goToPage(1);
+            }}
             placeholder="Search service, airport, city…"
             className="field pl-10"
           />
@@ -210,7 +237,10 @@ export function ServiceDirectory({
               label="All"
               count={typeFacet.length}
               active={type === "All"}
-              onClick={() => setType("All")}
+              onClick={() => {
+                setType("All");
+                goToPage(1);
+              }}
             />
             {types.map((label) => (
               <FacetButton
@@ -218,7 +248,10 @@ export function ServiceDirectory({
                 label={label}
                 count={typeCounts.get(label) ?? 0}
                 active={type === label}
-                onClick={() => setType(label)}
+                onClick={() => {
+                  setType(label);
+                  goToPage(1);
+                }}
               />
             ))}
           </FacetCard>
@@ -228,7 +261,10 @@ export function ServiceDirectory({
               label="All airports"
               count={airportFacet.length}
               active={airport === "All"}
-              onClick={() => setAirport("All")}
+              onClick={() => {
+                setAirport("All");
+                goToPage(1);
+              }}
             />
             {airports.map((option) => (
               <FacetButton
@@ -236,7 +272,10 @@ export function ServiceDirectory({
                 label={`${option.code} · ${option.city}`}
                 count={airportCounts.get(option.code) ?? 0}
                 active={airport === option.code}
-                onClick={() => setAirport(option.code)}
+                onClick={() => {
+                  setAirport(option.code);
+                  goToPage(1);
+                }}
               />
             ))}
           </FacetCard>
@@ -254,9 +293,10 @@ export function ServiceDirectory({
               <span className="sr-only">Sort services</span>
               <select
                 value={sort}
-                onChange={(event) =>
-                  setSort(event.target.value === "high" ? "high" : "low")
-                }
+                onChange={(event) => {
+                  setSort(event.target.value === "high" ? "high" : "low");
+                  goToPage(1);
+                }}
                 className="field h-10 w-40 py-0"
               >
                 <option value="low">Lowest price</option>
@@ -271,7 +311,7 @@ export function ServiceDirectory({
             </p>
           ) : (
             <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {visible.map((product) => (
+              {paged.map((product) => (
                 <DirectoryCard
                   key={product.id}
                   product={product}
@@ -280,6 +320,14 @@ export function ServiceDirectory({
               ))}
             </div>
           )}
+
+          <ListPagination
+            page={currentPage}
+            perPage={PER_PAGE}
+            total={visible.length}
+            onPageChange={goToPage}
+            unitLabel="services"
+          />
         </div>
       </div>
     </div>
