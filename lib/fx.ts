@@ -3,12 +3,14 @@ import "server-only";
 /**
  * Live USD → IDR conversion.
  *
- * Prices are stored and displayed in USD, but Indonesian gateways (Midtrans)
- * charge integer IDR, so every charge is converted at the current market
- * rate. Rates come from free, key-less public APIs:
+ * Prices are stored and displayed in USD (the database is USD-only), but
+ * Xendit charges integer IDR, so its charge is converted at the current
+ * market rate at charge time — the IDR figure is never stored. (PayPal
+ * charges USD natively and never goes through this module.) Rates come from
+ * free, key-less public APIs:
  *
- *   1. https://open.er-api.com/v6/latest/USD   (daily, exchangerate-api.com)
- *   2. https://api.frankfurter.dev/v1/latest   (ECB reference rates)
+ *   1. https://api.frankfurter.dev/v1/latest   (ECB reference rates)
+ *   2. https://open.er-api.com/v6/latest/USD   (daily, exchangerate-api.com)
  *
  * If both are unreachable (offline dev, API down) we degrade gracefully to
  * the USD_TO_IDR_RATE env var, then to a hard-coded last resort — a payment
@@ -75,7 +77,9 @@ async function fromFrankfurter(signal: AbortSignal): Promise<FxRate | null> {
 }
 
 async function fetchLive(): Promise<FxRate | null> {
-  for (const source of [fromErApi, fromFrankfurter]) {
+  // Frankfurter (ECB reference rates) is the primary source; er-api is the
+  // fallback when the ECB feed is unreachable.
+  for (const source of [fromFrankfurter, fromErApi]) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
     try {

@@ -270,24 +270,9 @@ export function orderMatches(
   );
 }
 
-/**
- * Bring a live attempt to its authoritative state: fetch the order, capture
- * it when the guest already approved, return the result for settleOrder.
- * Null means the order is not the recorded charge (mismatch — never settle).
- * Shared by the checkout resume path and the PayPal return route so both
- * collect through one code path.
- */
-export async function collectOrder(payment: {
-  orderId: string;
-  sessionId: string;
-  amountUsdCents: number;
-}) {
-  const order = await getOrder(payment.sessionId);
-  if (!orderMatches(order, payment.orderId, payment.amountUsdCents))
-    return null;
-  if (order.status === "APPROVED") return captureOrder(order, payment.orderId);
-  return order;
-}
+// The collect pipeline (claim → read → capture-if-approved → settle) lives
+// in ./settle.ts as collectAndSettle, so the checkout resume path and the
+// PayPal return route share one durable code path.
 
 /** Guest approval URL, host-validated like Xendit's checkout link. */
 export function approveLink(order: Order) {

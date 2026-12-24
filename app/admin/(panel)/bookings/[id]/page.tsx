@@ -153,9 +153,6 @@ async function BookingDetail({ params }: Props) {
                     <span className="flex items-center gap-2">
                       <span className="font-medium text-zinc-900 dark:text-zinc-100">
                         {formatUsd(Number(payment.amountUsd))}
-                        {payment.amountIdr != null
-                          ? ` (≈ IDR ${payment.amountIdr.toLocaleString("en-US")})`
-                          : ""}
                       </span>
                       <StatusBadge value={payment.status} kind="payment" />
                     </span>
