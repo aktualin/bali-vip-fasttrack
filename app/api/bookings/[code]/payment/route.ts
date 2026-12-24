@@ -8,7 +8,7 @@ import {
 } from "@/lib/payments/xendit";
 import { settleSession } from "@/lib/payments/settle";
 import { prisma } from "@/lib/prisma";
-import { visibleService } from "@/lib/service-scope";
+import { catalogScope } from "@/lib/service-scope";
 
 function error(message: string, status = 409) {
   return Response.json({ error: message }, { status });
@@ -20,7 +20,7 @@ export async function POST(
 ) {
   const { code } = await params;
   const booking = await prisma.booking.findUnique({
-    where: { code: code.toUpperCase(), product: { ...visibleService } },
+    where: { code: code.toUpperCase(), product: { ...catalogScope } },
     include: { payments: { orderBy: { createdAt: "desc" } } },
   });
   if (!booking) return error("Booking unavailable.", 404);

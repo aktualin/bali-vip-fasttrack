@@ -7,7 +7,7 @@ import { generateBookingCode } from "@/lib/booking-code";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ratesFor } from "@/lib/rates";
-import { visibleService } from "@/lib/service-scope";
+import { catalogScope } from "@/lib/service-scope";
 
 export interface CreateBookingInput {
   productId: string;
@@ -57,7 +57,7 @@ export async function createBooking(
   }
 
   const product = await prisma.product.findFirst({
-    where: { id: productId, ...visibleService },
+    where: { id: productId, ...catalogScope },
   });
   if (!product) {
     return { error: "This service is no longer available." };

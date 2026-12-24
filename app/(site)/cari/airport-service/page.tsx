@@ -1,15 +1,49 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BaliServices } from "@/components/home/bali-services";
 
-export const metadata = { title: "Bali Airport Services" };
+import {
+  ServiceDirectory,
+  type DirectoryInitial,
+} from "@/components/site/service-directory";
+import { getAirportServiceProducts } from "@/lib/catalog";
 
-export default function AirportServicesPage() {
+export const metadata: Metadata = { title: "Airport Service" };
+
+interface Props {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default function AirportServicesPage(props: Props) {
   return (
-    <main>
-      <h1 className="sr-only">Bali Airport Services</h1>
-      <Suspense fallback={<p className="p-8">Finding services…</p>}>
-        <BaliServices />
+    <main className="mx-auto max-w-[1232px] px-4 py-10 sm:px-6 lg:px-7">
+      <Suspense fallback={<p className="py-8 text-slate-500">Finding services…</p>}>
+        <Directory searchParams={props.searchParams} />
       </Suspense>
     </main>
   );
+}
+
+function str(value: string | string[] | undefined): string {
+  return typeof value === "string" ? value : "";
+}
+
+function int(value: string | string[] | undefined, fallback: number): number {
+  const parsed = Number.parseInt(str(value), 10);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 20
+    ? parsed
+    : fallback;
+}
+
+async function Directory({ searchParams }: Props) {
+  const sp = await searchParams;
+  const products = await getAirportServiceProducts();
+  const initial: DirectoryInitial = {
+    q: str(sp.q),
+    airport: str(sp.airport),
+    date: str(sp.date),
+    adults: int(sp.adults, 1) || 1,
+    children: int(sp.children, 0),
+    infants: int(sp.infants, 0),
+  };
+  return <ServiceDirectory products={products} initial={initial} />;
 }

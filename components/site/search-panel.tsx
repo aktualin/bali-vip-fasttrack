@@ -9,10 +9,11 @@ import {
   type PassengerCounts,
 } from "./passenger-counter";
 
-interface AirportOption {
+export interface AirportOption {
   code: string;
   name: string;
   city: string;
+  country: string;
 }
 
 export interface SearchDefaults {
@@ -38,9 +39,10 @@ const getEmptySnapshot = () => "";
 /**
  * tondest.com-style search card: category tabs (Airport Service / Car
  * Rental / Tour Package / Activities) above an airport + date & time +
- * passenger form that submits to /cari/airport-service. Only Airport
- * Service has a live form today; the other categories are not launched
- * yet and say so instead of dead-ending.
+ * passenger form that submits to /cari/airport-service. The airport picker
+ * groups airports by country with a "List All" entry, like tondest. Only
+ * Airport Service has a live form today; the other categories are not
+ * launched yet and say so instead of dead-ending.
  */
 const categories = [
   { key: "airport", icon: "✈️", label: "Airport Service" },
@@ -60,9 +62,8 @@ export function SearchPanel({
 }) {
   const router = useRouter();
   const [category, setCategory] = useState<CategoryKey>("airport");
-  const [airport, setAirport] = useState(
-    defaults?.airport ?? (airports.length === 1 ? airports[0].code : ""),
-  );
+  const [airport, setAirport] = useState(defaults?.airport ?? "");
+  const [airportOpen, setAirportOpen] = useState(false);
   const [dateTime, setDateTime] = useState(defaults?.date ?? "");
   const [counts, setCounts] = useState<PassengerCounts>({
     adults: defaults?.adults ?? 1,
@@ -90,6 +91,16 @@ export function SearchPanel({
     getTomorrowSnapshot,
     getEmptySnapshot,
   );
+
+  const selected = airports.find((option) => option.code === airport);
+
+  // Airports grouped by country, countries in first-seen order.
+  const groups: { country: string; items: AirportOption[] }[] = [];
+  for (const option of airports) {
+    const last = groups[groups.length - 1];
+    if (last && last.country === option.country) last.items.push(option);
+    else groups.push({ country: option.country, items: [option] });
+  }
 
   const activeCategory = categories.find((item) => item.key === category);
 
@@ -121,24 +132,95 @@ export function SearchPanel({
 
       {category === "airport" ? (
         <form onSubmit={handleSubmit} className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className="block">
+          <div
+            className="relative"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget))
+                setAirportOpen(false);
+            }}
+          >
             <span className="field-label">Airport :</span>
-            <select
-              value={airport}
-              onChange={(event) => setAirport(event.target.value)}
-              className="field"
+            <button
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={airportOpen}
+              onClick={() => setAirportOpen((open) => !open)}
+              className="field flex items-center justify-between gap-2 text-left"
             >
-              <option value="">Select airport</option>
-              {airports.map((option) => (
-                <option key={option.code} value={option.code}>
-                  {option.code} · {option.city} ·{" "}
-                  {option.name
-                    .replace("I Gusti ", "")
-                    .replace(" International Airport", "")}
-                </option>
-              ))}
-            </select>
-          </label>
+              <span className={selected ? "" : "text-slate-400"}>
+                {selected
+                  ? `${selected.code} · ${selected.city} · ${selected.name
+                      .replace("I Gusti ", "")
+                      .replace(" International Airport", "")}`
+                  : "Select airport"}
+              </span>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                className={airportOpen ? "rotate-180" : ""}
+                aria-hidden
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            {airportOpen && (
+              <div
+                role="listbox"
+                aria-label="Airport"
+                className="absolute inset-x-0 z-30 mt-2 max-h-80 overflow-auto rounded-xl border border-ivory-200 bg-white py-1 shadow-lg"
+              >
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={airport === ""}
+                  onClick={() => {
+                    setAirport("");
+                    setAirportOpen(false);
+                  }}
+                  className={`block w-full px-3 py-2.5 text-center text-sm font-semibold ${
+                    airport === ""
+                      ? "bg-blue-50 text-blue-700"
+                      : "text-navy-900 hover:bg-ivory-50"
+                  }`}
+                >
+                  List All
+                </button>
+                {groups.map((group) => (
+                  <div key={group.country}>
+                    <p className="bg-ivory-100 px-3 py-1.5 text-xs font-semibold text-slate-500">
+                      {group.country}
+                    </p>
+                    {group.items.map((option) => (
+                      <button
+                        key={option.code}
+                        type="button"
+                        role="option"
+                        aria-selected={airport === option.code}
+                        onClick={() => {
+                          setAirport(option.code);
+                          setAirportOpen(false);
+                        }}
+                        className={`block w-full px-3 py-2 text-left transition hover:bg-ivory-50 ${
+                          airport === option.code ? "bg-blue-50/60" : ""
+                        }`}
+                      >
+                        <span className="block text-sm font-semibold text-navy-900">
+                          {option.country}, {option.city}
+                        </span>
+                        <span className="block text-xs text-slate-500">
+                          {option.code} - {option.name}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <label className="block">
             <span className="field-label">Date & Time :</span>
@@ -190,7 +272,7 @@ export function SearchPanel({
           <div className="flex sm:col-span-3 sm:justify-end">
             <button
               type="submit"
-              className="primary-action flex items-center justify-center gap-2 w-full sm:w-auto"
+              className="primary-action flex w-full items-center justify-center gap-2 sm:w-auto"
             >
               <svg
                 width="17"

@@ -1,26 +1,36 @@
-import { packages } from "./bali-services";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
 export const serviceTypes = ["FAST_TRACK", "MEET_GREET", "LOUNGE"] as const;
 
 // Some older packages were filed under MEET_GREET despite including a car.
 // Keep them available to booking history only.
-export const serviceScope = {
-  category: "AIRPORT_SERVICE",
-  serviceType: { in: [...serviceTypes] },
+const notLegacyTransfer = {
   NOT: [
     { slug: { contains: "transfer", mode: "insensitive" } },
     { name: { contains: "transfer", mode: "insensitive" } },
   ],
 } satisfies Prisma.ProductWhereInput;
 
-export const visibleService = {
-  ...serviceScope,
-  slug: { in: packages.map((p) => p.option.slug) },
+/**
+ * Full public catalog (tondest-style directory): every active airport
+ * service of any service type, at every airport. Prices are validated
+ * separately (database price or local test fixture) because test-rate
+ * products carry a 0 price in the database.
+ */
+export const catalogScope = {
+  category: "AIRPORT_SERVICE",
   isActive: true,
+  ...notLegacyTransfer,
 } satisfies Prisma.ProductWhereInput;
 
+/** Active airport services with a published database price. */
 export const bookableService = {
-  ...visibleService,
+  ...catalogScope,
   priceAdultUsd: { gt: 0 },
+} satisfies Prisma.ProductWhereInput;
+
+/** Admin product list: the three core service types. */
+export const serviceScope = {
+  ...catalogScope,
+  serviceType: { in: [...serviceTypes] },
 } satisfies Prisma.ProductWhereInput;

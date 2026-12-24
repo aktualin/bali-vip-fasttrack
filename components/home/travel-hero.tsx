@@ -1,9 +1,9 @@
-"use client";
-
 import Link from "next/link";
 
-import { SearchPanel } from "@/components/site/search-panel";
-import { baliAirport } from "@/lib/bali-services";
+import {
+  SearchPanel,
+  type AirportOption,
+} from "@/components/site/search-panel";
 import { IslandSketch } from "./island-sketch";
 import { ServiceIcon } from "./service-icon";
 import styles from "./travel-hero.module.css";
@@ -14,7 +14,7 @@ const categories = [
   { icon: "lounge", name: "Lounge", query: "Lounge" },
 ] as const;
 
-export function TravelHero() {
+export function TravelHero({ airports }: { airports: AirportOption[] }) {
   return (
     <section className={styles.hero}>
       <div className={styles.panorama}>
@@ -38,10 +38,7 @@ export function TravelHero() {
           Ngurah Rai International Airport (DPS)
         </p>
         <div className={styles.finder}>
-          <SearchPanel
-            airports={[baliAirport]}
-            defaults={{ airport: baliAirport.code }}
-          />
+          <SearchPanel airports={airports} />
         </div>
         <nav className={styles.categories} aria-label="Travel services">
           {categories.map((category) => (

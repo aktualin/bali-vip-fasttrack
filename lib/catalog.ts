@@ -4,7 +4,7 @@ import { ratesFor } from "./rates";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
-import { bookableService, visibleService } from "@/lib/service-scope";
+import { catalogScope } from "@/lib/service-scope";
 
 /**
  * Catalog data access layer.
@@ -48,6 +48,8 @@ const productCardSelect = {
   country: true,
   locationLabel: true,
   priceAdultUsd: true,
+  priceChildUsd: true,
+  priceInfantUsd: true,
   minAdvanceHours: true,
   isFeatured: true,
   sortOrder: true,
@@ -56,7 +58,7 @@ const productCardSelect = {
     take: 1,
     select: { url: true, alt: true },
   },
-  airport: { select: { code: true, city: true } },
+  airport: { select: { code: true, city: true, name: true } },
 } as const;
 
 export type ProductCard = Awaited<
@@ -99,19 +101,26 @@ async function listServices({
 }) {
   const products = await prisma.product.findMany({
     where: {
-      ...bookableService,
+      ...catalogScope,
       ...(country ? { country } : {}),
       ...(airportCode ? { airport: { code: airportCode } } : {}),
     },
     orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
     select: productCardSelect,
   });
-  // Serialize prices before crossing the Next.js cache boundary.
-  return products.map((product) => ({
-    ...product,
-    priceAdultUsd: Number(product.priceAdultUsd),
-    images: product.images.map(displayImage),
-  }));
+  // Serialize prices before crossing the Next.js cache boundary and
+  // apply the effective rates (database price, or the local test fixture).
+  // Only services with a usable adult price are listed.
+  return products
+    .map((product) => {
+      const rates = ratesFor(product);
+      return {
+        ...product,
+        ...rates,
+        images: product.images.map(displayImage),
+      };
+    })
+    .filter((product) => product.priceAdultUsd > 0);
 }
 
 export async function getProductBySlug(slug: string) {
@@ -120,7 +129,7 @@ export async function getProductBySlug(slug: string) {
   cacheLife("hours");
 
   const product = await prisma.product.findFirst({
-    where: { ...visibleService, AND: { slug } },
+    where: { ...catalogScope, AND: { slug } },
     include: {
       images: { orderBy: { order: "asc" } },
       airport: true,
@@ -149,7 +158,7 @@ export async function getProductBySlug(slug: string) {
 /** Active add-ons for a product id (booking panel + server-side pricing). */
 export async function getActiveAddons(productId: string) {
   const addons = await prisma.serviceAddon.findMany({
-    where: { productId, isActive: true, product: bookableService },
+    where: { productId, isActive: true, product: catalogScope },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });
   return addons.map((addon) => ({
