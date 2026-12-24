@@ -6,6 +6,7 @@ import {
   ProductForm,
   type ProductFormValues,
 } from "@/components/admin/product-form";
+import { TourManager, type AdminTourData } from "@/components/admin/tour-manager";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminProduct } from "@/lib/admin-data";
 import { prisma } from "@/lib/prisma";
@@ -74,12 +75,50 @@ async function EditProductForm({ params }: Props) {
     sortOrder: addon.sortOrder,
   }));
 
+  // Tour extension — only TOUR_PACKAGE products get the editor. Plain DTOs:
+  // Prisma Decimal (tier prices) cannot cross the RSC boundary.
+  const tour: AdminTourData | null =
+    product.category === "TOUR_PACKAGE"
+      ? {
+          info: product.tourInfo
+            ? {
+                destination: product.tourInfo.destination,
+                durationDays: product.tourInfo.durationDays,
+                nights: product.tourInfo.nights,
+                packageTag: product.tourInfo.packageTag,
+                highlights: product.tourInfo.highlights,
+                termsAndConditions: product.tourInfo.termsAndConditions,
+              }
+            : null,
+          stops:
+            product.tourInfo?.stops.map((stop) => ({
+              id: stop.id,
+              day: stop.day,
+              name: stop.name,
+              description: stop.description,
+              tags: stop.tags,
+              sortOrder: stop.sortOrder,
+            })) ?? [],
+          tiers:
+            product.tourInfo?.tiers.map((tier) => ({
+              id: tier.id,
+              pax: tier.pax,
+              pricePerPaxUsd: Number(tier.pricePerPaxUsd),
+            })) ?? [],
+        }
+      : null;
+
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
         Edit product
       </h1>
       <ProductForm airports={airports} values={values} />
+      {tour && (
+        <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+          <TourManager productId={product.id} tour={tour} />
+        </div>
+      )}
       <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
         <AddonManager productId={product.id} addons={addonRows} />
       </div>

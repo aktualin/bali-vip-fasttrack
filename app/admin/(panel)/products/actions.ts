@@ -304,3 +304,227 @@ export async function deleteProduct(
   refresh();
   return { error: null };
 }
+
+/* ------------------------------------------------------------------------ */
+/* Tour-package extension (TourPackageInfo / TourItineraryStop / TourPriceTier) */
+/* ------------------------------------------------------------------------ */
+
+export interface TourFormState {
+  error: string | null;
+}
+
+/**
+ * The product being edited must exist inside the admin scope AND be a
+ * TOUR_PACKAGE — the tour editor never renders for other categories and the
+ * actions re-check server-side (proxy vs. real authorization rule).
+ */
+async function findTourProduct(productId: string) {
+  const product = await prisma.product.findUnique({
+    where: { id: productId, ...serviceScope },
+    select: { id: true, slug: true, category: true },
+  });
+  if (!product) return null;
+  if (product.category !== "TOUR_PACKAGE") return null;
+  return product;
+}
+
+function invalidateTourCache(slug: string) {
+  updateTag(TAG_PRODUCTS);
+  updateTag(`product:${slug}`);
+}
+
+const tourInfoSchema = z.object({
+  destination: z.string().trim().min(2, "Destination is too short").max(120),
+  durationDays: z.coerce.number().int().min(1).max(60),
+  nights: z.coerce.number().int().min(0).max(60),
+  packageTag: z.string().trim().max(40).optional().or(z.literal("")),
+  // One highlight per line (emoji prefixes allowed), same convention as
+  // inclusions/exclusions on the product form.
+  highlights: z.string(),
+  termsAndConditions: z
+    .string()
+    .trim()
+    .max(5000)
+    .optional()
+    .or(z.literal("")),
+});
+
+/** Upsert the 1-1 TourPackageInfo row of a TOUR_PACKAGE product. */
+export async function saveTourInfo(
+  productId: string,
+  _prevState: TourFormState,
+  formData: FormData,
+): Promise<TourFormState> {
+  await requireAdmin();
+  const product = await findTourProduct(productId);
+  if (!product) return { error: "Tour product not found." };
+
+  const parsed = tourInfoSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return { error: `${first.path.join(".")}: ${first.message}` };
+  }
+  const data = parsed.data;
+  const infoData = {
+    destination: data.destination,
+    durationDays: data.durationDays,
+    nights: data.nights,
+    packageTag: data.packageTag || null,
+    highlights: lines(data.highlights),
+    termsAndConditions: data.termsAndConditions || null,
+  };
+
+  await prisma.tourPackageInfo.upsert({
+    where: { productId: product.id },
+    create: { productId: product.id, ...infoData },
+    update: infoData,
+  });
+  invalidateTourCache(product.slug);
+  refresh();
+  return { error: null };
+}
+
+const tourStopSchema = z.object({
+  day: z.coerce.number().int().min(1).max(60),
+  name: z.string().trim().min(2, "Name is too short").max(140),
+  description: z.string().trim().max(600).optional().or(z.literal("")),
+  // One tag per line, e.g. "Admission Ticket Included".
+  tags: z.string(),
+  sortOrder: z.coerce.number().int().min(0).max(9999),
+});
+
+/** Create or update an itinerary stop (stopId undefined = new). */
+export async function saveTourStop(
+  productId: string,
+  stopId: string | undefined,
+  _prevState: TourFormState,
+  formData: FormData,
+): Promise<TourFormState> {
+  await requireAdmin();
+  const product = await findTourProduct(productId);
+  if (!product) return { error: "Tour product not found." };
+
+  const info = await prisma.tourPackageInfo.findUnique({
+    where: { productId: product.id },
+    select: { productId: true },
+  });
+  if (!info) return { error: "Save the tour details first." };
+
+  const parsed = tourStopSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return { error: `${first.path.join(".")}: ${first.message}` };
+  }
+  const data = parsed.data;
+  const stopData = {
+    tourInfoId: product.id,
+    day: data.day,
+    name: data.name,
+    description: data.description || null,
+    tags: lines(data.tags),
+    sortOrder: data.sortOrder,
+  };
+
+  if (stopId) {
+    // Scoped by tourInfoId so a stop of another product can never be hit.
+    await prisma.tourItineraryStop.update({
+      where: { id: stopId, tourInfoId: product.id },
+      data: stopData,
+    });
+  } else {
+    await prisma.tourItineraryStop.create({ data: stopData });
+  }
+  invalidateTourCache(product.slug);
+  refresh();
+  return { error: null };
+}
+
+export async function deleteTourStop(
+  stopId: string,
+): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const stop = await prisma.tourItineraryStop.findUnique({
+    where: { id: stopId },
+    include: { tour: { include: { product: { select: { slug: true } } } } },
+  });
+  if (!stop) return { error: "Itinerary stop not found." };
+  await prisma.tourItineraryStop.delete({ where: { id: stopId } });
+  invalidateTourCache(stop.tour.product.slug);
+  refresh();
+  return { error: null };
+}
+
+const tourTierSchema = z.object({
+  pax: z.coerce.number().int().min(1).max(100),
+  pricePerPaxUsd: z.coerce.number().positive().max(100000),
+});
+
+/**
+ * Create or update a group-size price tier (tierId undefined = new).
+ * Empty tier table = flat product pricing (see lib/tour-catalog.ts).
+ */
+export async function saveTourTier(
+  productId: string,
+  tierId: string | undefined,
+  _prevState: TourFormState,
+  formData: FormData,
+): Promise<TourFormState> {
+  await requireAdmin();
+  const product = await findTourProduct(productId);
+  if (!product) return { error: "Tour product not found." };
+
+  const info = await prisma.tourPackageInfo.findUnique({
+    where: { productId: product.id },
+    select: { productId: true },
+  });
+  if (!info) return { error: "Save the tour details first." };
+
+  const parsed = tourTierSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return { error: `${first.path.join(".")}: ${first.message}` };
+  }
+  const data = parsed.data;
+  const tierData = {
+    tourInfoId: product.id,
+    pax: data.pax,
+    pricePerPaxUsd: data.pricePerPaxUsd,
+  };
+
+  try {
+    if (tierId) {
+      await prisma.tourPriceTier.update({
+        where: { id: tierId, tourInfoId: product.id },
+        data: tierData,
+      });
+    } else {
+      await prisma.tourPriceTier.create({ data: tierData });
+    }
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return { error: `A tier for ${data.pax} pax already exists.` };
+    }
+    throw error;
+  }
+  invalidateTourCache(product.slug);
+  refresh();
+  return { error: null };
+}
+
+export async function deleteTourTier(
+  tierId: string,
+): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const tier = await prisma.tourPriceTier.findUnique({
+    where: { id: tierId },
+    include: { tour: { include: { product: { select: { slug: true } } } } },
+  });
+  if (!tier) return { error: "Price tier not found." };
+  await prisma.tourPriceTier.delete({ where: { id: tierId } });
+  invalidateTourCache(tier.tour.product.slug);
+  refresh();
+  return { error: null };
+}
