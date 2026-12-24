@@ -11,6 +11,7 @@ import {
   collectAndSettle,
   releaseAttempt,
   settleSession,
+  supersedeStaleRate,
   type LedgerRow,
 } from "@/lib/payments/settle";
 import {
@@ -145,10 +146,11 @@ export async function POST(
     if (pending.provider === provider) {
       const resumed =
         provider === "XENDIT"
-          ? await resumeXendit(pending)
+          ? await resumeXendit(pending, chargeIdr!)
           : await resumePaypal(pending);
       if (resumed) return resumed;
-      // null: a stale husk was closed — fall through to a fresh attempt.
+      // null: a stale husk or a stale-rate session was closed — fall through
+      // to a fresh attempt at the current quote.
     } else {
       // Method switch: releaseAttempt makes the old attempt provably inert
       // (or settles it) before a second chargeable checkout may open.
@@ -247,9 +249,13 @@ export async function POST(
 
 /**
  * Same provider, card: re-open the live session, settle a finished one, or
- * close a stale session-less husk (null → caller creates a fresh attempt).
+ * close a stale session-less husk / stale-rate session (null → caller
+ * creates a fresh attempt at the current quote).
  */
-async function resumeXendit(pending: LedgerRow): Promise<Response | null> {
+async function resumeXendit(
+  pending: LedgerRow,
+  quoteIdr: number,
+): Promise<Response | null> {
   if (!pending.sessionId) {
     const released = await releaseAttempt(pending);
     if (released === "busy") return error(BUSY);
@@ -265,10 +271,25 @@ async function resumeXendit(pending: LedgerRow): Promise<Response | null> {
       session.reference_id !== pending.orderId
     )
       return error("Payment details could not be verified.");
-    if (session.status === "ACTIVE")
-      // The session amount is whatever was verified when it was created;
-      // a drifted rate only affects NEW attempts, never a live one.
-      return Response.json({ redirectUrl: checkoutLink(session) });
+    if (session.status === "ACTIVE") {
+      if (session.amount === quoteIdr)
+        return Response.json({ redirectUrl: checkoutLink(session) });
+      // Stale rate: the page now quotes a different IDR than this live
+      // session would charge. Never send the guest to pay a figure the page
+      // no longer shows — kill the old link first (confirmed cancel, same
+      // fail-closed discipline as a method switch), then fall through so the
+      // caller recreates the attempt at the current quote. A settle that
+      // raced in (webhook/other tab) wins: supersede is conditional and the
+      // caller re-checks the booking before creating anything.
+      const canceled = await cancelSession(pending.sessionId);
+      if (canceled.status !== "CANCELED")
+        return error(
+          "Could not refresh your payment link. Please try again.",
+          502,
+        );
+      await supersedeStaleRate(pending.id);
+      return null;
+    }
     if ((await settleSession(session)) !== "ok")
       return error("Payment status is being verified.");
     return Response.json({ refresh: true });
