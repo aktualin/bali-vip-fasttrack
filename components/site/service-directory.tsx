@@ -4,9 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { ListPagination } from "@/components/site/list-pagination";
+import { InfiniteScroll } from "@/components/site/infinite-scroll";
 import { formatUsd } from "@/lib/format";
-import { getPageCount, PER_PAGE } from "@/lib/pagination";
+import { PER_PAGE } from "@/lib/pagination";
 
 export interface DirectoryProduct {
   id: string;
@@ -66,7 +66,9 @@ export function ServiceDirectory({
   const [type, setType] = useState("All");
   const [airport, setAirport] = useState(initial.airport || "All");
   const [sort, setSort] = useState<"low" | "high">("low");
-  const [page, setPage] = useState(initial.page);
+  // Scroll-down pagination: how many rows are rendered so far. `?page=N`
+  // deep links seed N chunks so shared URLs show the same list depth.
+  const [shown, setShown] = useState(initial.page * PER_PAGE);
 
   const searched = useMemo(() => {
     const terms = query
@@ -134,24 +136,39 @@ export function ServiceDirectory({
     );
   }, [typeFacet, type, sort]);
 
-  const pages = getPageCount(visible.length, PER_PAGE);
-  const currentPage = Math.min(page, pages);
+  const shownCount = Math.min(shown, visible.length);
+  const hasMore = shownCount < visible.length;
   const paged = useMemo(
-    () => visible.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE),
-    [visible, currentPage],
+    () => visible.slice(0, shownCount),
+    [visible, shownCount],
   );
 
   /**
-   * Mirror the page into the URL so paged views are shareable. Only ever
-   * called from event handlers (window access + history write) — never
-   * during render.
+   * Mirror scroll progress into the URL (`?page=` = chunks revealed) so
+   * deep links stay shareable. Only ever called from event handlers /
+   * observer callbacks (window access + history write) — never during
+   * render.
    */
-  const goToPage = (next: number) => {
-    setPage(next);
+  const syncUrl = (count: number) => {
     const url = new URL(window.location.href);
-    if (next > 1) url.searchParams.set("page", String(next));
+    const chunk = Math.ceil(count / PER_PAGE);
+    if (chunk > 1) url.searchParams.set("page", String(chunk));
     else url.searchParams.delete("page");
     window.history.replaceState(null, "", url);
+  };
+
+  /** Append the next chunk (IntersectionObserver callback). */
+  const loadMore = () => {
+    const next = Math.min(shown + PER_PAGE, visible.length);
+    if (next <= shown) return;
+    setShown(next);
+    syncUrl(next);
+  };
+
+  /** Filter/sort/search changes start over at the first chunk. */
+  const resetToFirstChunk = () => {
+    setShown(PER_PAGE);
+    syncUrl(PER_PAGE);
   };
 
   const tripParams = useMemo(() => {
@@ -222,7 +239,7 @@ export function ServiceDirectory({
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              goToPage(1);
+              resetToFirstChunk();
             }}
             placeholder="Search service, airport, city…"
             className="field pl-10"
@@ -239,7 +256,7 @@ export function ServiceDirectory({
               active={type === "All"}
               onClick={() => {
                 setType("All");
-                goToPage(1);
+                resetToFirstChunk();
               }}
             />
             {types.map((label) => (
@@ -250,7 +267,7 @@ export function ServiceDirectory({
                 active={type === label}
                 onClick={() => {
                   setType(label);
-                  goToPage(1);
+                  resetToFirstChunk();
                 }}
               />
             ))}
@@ -263,7 +280,7 @@ export function ServiceDirectory({
               active={airport === "All"}
               onClick={() => {
                 setAirport("All");
-                goToPage(1);
+                resetToFirstChunk();
               }}
             />
             {airports.map((option) => (
@@ -274,7 +291,7 @@ export function ServiceDirectory({
                 active={airport === option.code}
                 onClick={() => {
                   setAirport(option.code);
-                  goToPage(1);
+                  resetToFirstChunk();
                 }}
               />
             ))}
@@ -295,7 +312,7 @@ export function ServiceDirectory({
                 value={sort}
                 onChange={(event) => {
                   setSort(event.target.value === "high" ? "high" : "low");
-                  goToPage(1);
+                  resetToFirstChunk();
                 }}
                 className="field h-10 w-40 py-0"
               >
@@ -321,11 +338,11 @@ export function ServiceDirectory({
             </div>
           )}
 
-          <ListPagination
-            page={currentPage}
-            perPage={PER_PAGE}
+          <InfiniteScroll
+            hasMore={hasMore}
+            shownCount={shownCount}
+            onLoadMore={loadMore}
             total={visible.length}
-            onPageChange={goToPage}
             unitLabel="services"
           />
         </div>
