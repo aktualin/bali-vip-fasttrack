@@ -139,9 +139,7 @@ model ServiceAddon {
   // (tondest-style, e.g. "Other Service", "Airport Transfer").
   groupName   String?
   group       AddonGroup? @relation(fields: [productId, groupName], references: [productId, name], onDelete: NoAction)
-  // Zero always means unselected.
-  minQuantity Int          @default(1)
-  maxQuantity Int          @default(10)
+  // Quantity is unlimited — guests step it with −/+ buttons. Zero means unselected.
   isActive    Boolean      @default(true)
   sortOrder   Int          @default(0)
   createdAt   DateTime     @default(now())
@@ -267,7 +265,7 @@ model Payment {
   snapToken       String?
   status          PaymentStatus   @default(PENDING)
   amountUsd       Decimal         @db.Decimal(10, 2)
-  amountIdr       Int? // what the gateway actually charges
+  // Money is stored USD-only; IDR is computed at charge time via lib/fx.
   rawNotification Json?
   paidAt          DateTime?
   createdAt       DateTime        @default(now())

@@ -15,9 +15,7 @@ export interface AdminAddonRow {
   priceUsd: number;
   pricing: "PER_BOOKING" | "PER_PERSON";
   groupName: string | null;
-  minQuantity: number;
   selectMode: "MULTIPLE" | "SINGLE";
-  maxQuantity: number;
   isActive: boolean;
   sortOrder: number;
 }
@@ -111,30 +109,6 @@ function AddonForm({
           <option value="SINGLE">Single service</option>
         </select>
       </label>
-      <label className="block text-xs font-medium text-zinc-600">
-        Min quantity when selected
-        <input
-          name="minQuantity"
-          type="number"
-          min="1"
-          max="99"
-          required
-          defaultValue={addon?.minQuantity ?? 1}
-          className="field mt-1"
-        />
-      </label>
-      <label className="block text-xs font-medium text-zinc-600">
-        Max quantity
-        <input
-          name="maxQuantity"
-          type="number"
-          min="1"
-          max="99"
-          required
-          defaultValue={addon?.maxQuantity ?? 10}
-          className={`mt-1 w-24 ${inputClass}`}
-        />
-      </label>
       <div className="flex flex-wrap items-end gap-4 sm:col-span-2">
         <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
           Order
@@ -175,10 +149,10 @@ export function AddonManager({ productId, addons }: AddonManagerProps) {
           Add-ons ({addons.length})
         </h2>
         <p className="text-xs text-zinc-500">
-          Guests can add these services on the product page or at checkout. Per
-          passenger multiplies the selected quantity by all adults, children and
-          infants. Use per booking for a vehicle or a child seat. Prices are in
-          USD.
+          Guests can add these services on the product page or at checkout,
+          with unlimited quantities via −/+ buttons. Per passenger multiplies
+          the chosen quantity by all adults, children and infants. Use per
+          booking for a vehicle or a child seat. Prices are in USD.
         </p>
       </div>
 

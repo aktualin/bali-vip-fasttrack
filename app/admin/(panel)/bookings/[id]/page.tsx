@@ -10,6 +10,7 @@ import { allowedStatuses } from "../actions";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminBooking } from "@/lib/admin-data";
 import { formatDateTime, formatUsd } from "@/lib/format";
+import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -32,6 +33,10 @@ async function BookingDetail({ params }: Props) {
   if (!booking) notFound();
 
   const allowed = await allowedStatuses(booking.status);
+  // Money is stored USD-only; the ≈ IDR figure is a runtime estimate.
+  const idrRate = booking.payments.length
+    ? (await getUsdIdrRate()).rate
+    : null;
 
   return (
     <div className="space-y-6">
@@ -153,8 +158,8 @@ async function BookingDetail({ params }: Props) {
                     <span className="flex items-center gap-2">
                       <span className="font-medium text-zinc-900 dark:text-zinc-100">
                         {formatUsd(Number(payment.amountUsd))}
-                        {payment.amountIdr != null
-                          ? ` (≈ IDR ${payment.amountIdr.toLocaleString("en-US")})`
+                        {idrRate != null
+                          ? ` (≈ IDR ${usdToIdr(Number(payment.amountUsd), idrRate).toLocaleString("en-US")})`
                           : ""}
                       </span>
                       <StatusBadge value={payment.status} kind="payment" />

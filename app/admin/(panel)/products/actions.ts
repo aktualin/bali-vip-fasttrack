@@ -186,9 +186,7 @@ const addonSchema = z.object({
   priceUsd: z.coerce.number().min(0).max(100000),
   pricing: z.enum(["PER_BOOKING", "PER_PERSON"]),
   groupName: z.string().trim().max(80).optional().or(z.literal("")),
-  minQuantity: z.coerce.number().int().min(1).max(99),
   selectMode: z.enum(["MULTIPLE", "SINGLE"]),
-  maxQuantity: z.coerce.number().int().min(1).max(99),
   sortOrder: z.coerce.number().int().min(0).max(9999),
 });
 
@@ -217,9 +215,6 @@ export async function saveAddon(
     return { error: `${first.path.join(".")}: ${first.message}` };
   }
   const data = parsed.data;
-  if (data.minQuantity > data.maxQuantity) {
-    return { error: "Minimum quantity cannot exceed maximum quantity." };
-  }
   const addonData = {
     productId: product.id,
     name: data.name,
@@ -227,8 +222,6 @@ export async function saveAddon(
     priceUsd: data.priceUsd,
     pricing: data.pricing,
     groupName: data.groupName || null,
-    minQuantity: data.minQuantity,
-    maxQuantity: data.maxQuantity,
     sortOrder: data.sortOrder,
     isActive: formData.get("isActive") === "on",
   };

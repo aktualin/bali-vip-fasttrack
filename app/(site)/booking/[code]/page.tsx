@@ -245,8 +245,8 @@ async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
   const pending = booking.payments.find(
     (p) => p.status === "PENDING" && p.provider === "XENDIT",
   );
-  const amount =
-    pending?.amountIdr ?? usdToIdr(totalUsd, (await getUsdIdrRate()).rate);
+  // Runtime IDR estimate — money is stored USD-only.
+  const amount = usdToIdr(totalUsd, (await getUsdIdrRate()).rate);
   return (
     <PaymentStep
       bookingCode={booking.code}

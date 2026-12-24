@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { settleMockPayment } from "./actions";
 import { formatIdr, formatUsd } from "@/lib/format";
+import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 import { mockPaymentsAllowed } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
@@ -43,7 +44,11 @@ async function MockPayContent({ params }: Props) {
   });
   if (!payment || payment.provider !== "MOCK") notFound();
 
-  const amountIdr = payment.amountIdr ?? 0;
+  // Runtime IDR estimate — money is stored USD-only.
+  const amountIdr = usdToIdr(
+    Number(payment.amountUsd),
+    (await getUsdIdrRate()).rate,
+  );
   const settlePaid = settleMockPayment.bind(null, orderId, "PAID");
   const settleFailed = settleMockPayment.bind(null, orderId, "FAILED");
 

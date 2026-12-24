@@ -11,14 +11,15 @@ export async function settleSession(session: Session) {
       bookingId: true,
       provider: true,
       sessionId: true,
-      amountIdr: true,
     },
   });
   if (!payment || payment.provider !== "XENDIT") return "unknown";
   if (!payment.sessionId) return "retry";
+  // Identity is the integrity guard: the session id is secret and bound to the
+  // unique orderId. The IDR amount is not stored (USD-only money), so a rate
+  // move since quoting must never reject a payment Xendit already completed.
   if (
     payment.sessionId !== session.payment_session_id ||
-    payment.amountIdr !== session.amount ||
     session.status === "ACTIVE" ||
     (session.status === "COMPLETED" && !session.payment_id)
   )

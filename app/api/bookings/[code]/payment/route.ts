@@ -51,9 +51,11 @@ export async function POST(
     return error("The booking total has changed. Refresh before paying.");
   }
   const body = await request.json().catch(() => null);
-  const amount =
-    pending?.amountIdr ??
-    usdToIdr(Number(booking.totalUsd), (await getUsdIdrRate()).rate);
+  // IDR is runtime-only (USD money in the DB): quote it from the fx module.
+  const amount = usdToIdr(
+    Number(booking.totalUsd),
+    (await getUsdIdrRate()).rate,
+  );
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 2147483647)
     return error("Invalid payment amount.");
   if (body?.amountIdr !== amount)
@@ -66,12 +68,28 @@ export async function POST(
       const session = await getSession(pending.sessionId);
       if (
         session.payment_session_id !== pending.sessionId ||
-        session.reference_id !== pending.orderId ||
-        session.amount !== amount
+        session.reference_id !== pending.orderId
       )
         return error("Payment details could not be verified.");
-      if (session.status === "ACTIVE")
+      if (session.status === "ACTIVE") {
+        if (session.amount !== amount) {
+          // The rate moved after this session was quoted. Fail the stale
+          // session so the next request creates one at today's IDR amount;
+          // never send the guest to pay a number the page no longer shows.
+          await prisma.payment.updateMany({
+            where: {
+              id: pending.id,
+              status: "PENDING",
+              sessionId: pending.sessionId,
+            },
+            data: { status: "FAILED" },
+          });
+          return error(
+            "The exchange rate was updated. Please try again to review the new total.",
+          );
+        }
         return Response.json({ redirectUrl: checkoutLink(session) });
+      }
       if ((await settleSession(session)) !== "ok")
         return error("Payment status is being verified.");
       return Response.json({ refresh: true });
@@ -104,7 +122,6 @@ export async function POST(
           provider: "XENDIT",
           orderId,
           amountUsd: booking.totalUsd,
-          amountIdr: amount,
         },
       });
     })

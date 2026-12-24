@@ -8,7 +8,6 @@ const ADDONS: {
   priceUsd: number;
   pricing: "PER_BOOKING" | "PER_PERSON";
   groupName: string | null;
-  maxQuantity: number;
   sortOrder: number;
 }[] = [
   {
@@ -18,7 +17,6 @@ const ADDONS: {
     priceUsd: 12,
     pricing: "PER_BOOKING",
     groupName: "Other Service",
-    maxQuantity: 5,
     sortOrder: 0,
   },
   {
@@ -28,7 +26,6 @@ const ADDONS: {
     priceUsd: 18,
     pricing: "PER_PERSON",
     groupName: "Other Service",
-    maxQuantity: 10,
     sortOrder: 1,
   },
   {
@@ -38,7 +35,6 @@ const ADDONS: {
     priceUsd: 9,
     pricing: "PER_PERSON",
     groupName: "Other Service",
-    maxQuantity: 10,
     sortOrder: 2,
   },
   {
@@ -48,7 +44,6 @@ const ADDONS: {
     priceUsd: 5,
     pricing: "PER_BOOKING",
     groupName: "Other Service",
-    maxQuantity: 5,
     sortOrder: 0,
   },
   {
@@ -58,7 +53,6 @@ const ADDONS: {
     priceUsd: 20,
     pricing: "PER_BOOKING",
     groupName: "Other Service",
-    maxQuantity: 1,
     sortOrder: 1,
   },
   {
@@ -68,7 +62,6 @@ const ADDONS: {
     priceUsd: 7,
     pricing: "PER_PERSON",
     groupName: "Other Service",
-    maxQuantity: 10,
     sortOrder: 2,
   },
   {
@@ -78,7 +71,6 @@ const ADDONS: {
     priceUsd: 35,
     pricing: "PER_PERSON",
     groupName: "Other Service",
-    maxQuantity: 10,
     sortOrder: 0,
   },
   {
@@ -88,7 +80,6 @@ const ADDONS: {
     priceUsd: 10,
     pricing: "PER_BOOKING",
     groupName: "Other Service",
-    maxQuantity: 1,
     sortOrder: 1,
   },
 ];
@@ -161,7 +152,6 @@ export async function ensureAddonCatalog(db: PrismaClient) {
     priceUsd: number,
     description: string,
     sortOrder: number,
-    maxQuantity = 10,
   ) {
     rows.push({
       slug,
@@ -170,7 +160,6 @@ export async function ensureAddonCatalog(db: PrismaClient) {
       priceUsd,
       description,
       sortOrder,
-      maxQuantity,
       pricing: "PER_BOOKING",
     });
   }
@@ -234,7 +223,6 @@ export async function ensureAddonCatalog(db: PrismaClient) {
         13.5,
         "Child seat for the transfer vehicle.",
         32,
-        7,
       );
     }
   }
@@ -260,7 +248,6 @@ export async function ensureAddonCatalog(db: PrismaClient) {
       5,
       "Child seat for the transfer vehicle.",
       10,
-      3,
     );
   }
   for (const { slug } of trips) {
@@ -271,9 +258,8 @@ export async function ensureAddonCatalog(db: PrismaClient) {
       13.5,
       "Start at Ngurah Rai Airport instead of your hotel.",
       0,
-      1,
     );
-    add(slug, "Transport", "Baby Seat", 5, "One child seat per unit.", 1, 2);
+    add(slug, "Transport", "Baby Seat", 5, "One child seat per unit.", 1);
     if (slug === sampleRental.slug) {
       add(
         slug,
@@ -282,7 +268,6 @@ export async function ensureAddonCatalog(db: PrismaClient) {
         7,
         "Extend the rental by one hour per unit.",
         10,
-        4,
       );
     } else {
       add(

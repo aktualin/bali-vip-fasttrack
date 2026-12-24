@@ -10,11 +10,13 @@ import {
 } from "./booking-pricing";
 import type { Prisma } from "./generated/prisma/client";
 
+// Quantities are unlimited for guests; the cap is only a payload sanity bound
+// (the total-cents range check in quoteBooking rejects absurd money amounts).
 export const addonSelectionSchema = z
   .array(
     z.object({
       addonId: z.string().min(1),
-      quantity: z.number().int().min(0).max(99),
+      quantity: z.number().int().min(0).max(10_000),
     }),
   )
   .max(50);
