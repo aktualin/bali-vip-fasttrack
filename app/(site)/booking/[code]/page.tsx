@@ -309,16 +309,15 @@ async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
   // The one live attempt of the unified workflow, whichever gateway opened it.
   // A live attempt pins the charge (its USD snapshot) exactly like the
   // payment API does, so the shown totals always match the server guard.
+  // The database is USD-only: the IDR figure is derived here at render time
+  // for display/Xendit and re-derived by the API at charge time.
   const pending = booking.payments.find(
     (p) =>
       p.status === "PENDING" &&
       (p.provider === "XENDIT" || p.provider === "PAYPAL"),
   );
   const chargeUsd = Number(pending?.amountUsd ?? booking.totalUsd);
-  const chargeIdr =
-    pending?.provider === "XENDIT" && pending.amountIdr !== null
-      ? pending.amountIdr
-      : usdToIdr(chargeUsd, (await getUsdIdrRate()).rate);
+  const chargeIdr = usdToIdr(chargeUsd, (await getUsdIdrRate()).rate);
   return (
     <PaymentStep
       bookingCode={booking.code}

@@ -509,11 +509,6 @@ async function seedSampleBookings() {
             amountUsd:
               Number(dpsFastTrack.priceAdultUsd) * 2 +
               Number(dpsFastTrack.priceChildUsd),
-            amountIdr: Math.round(
-              (Number(dpsFastTrack.priceAdultUsd) * 2 +
-                Number(dpsFastTrack.priceChildUsd)) *
-                Number(process.env.USD_TO_IDR_RATE ?? 16500),
-            ),
             paidAt: new Date(),
           },
         ],
@@ -557,10 +552,6 @@ async function seedSampleBookings() {
             orderId: "BVF-SAMPLE02-1",
             status: "PAID",
             amountUsd: Number(arrivalTransfer.priceAdultUsd),
-            amountIdr: Math.round(
-              Number(arrivalTransfer.priceAdultUsd) *
-                Number(process.env.USD_TO_IDR_RATE ?? 16500),
-            ),
             paidAt: new Date(),
           },
         ],

@@ -238,17 +238,19 @@ model BookingAddon {
   @@map("booking_addons")
 }
 
+// Money in the database is USD-only (house rule). IDR is derived at charge
+// time by lib/fx.ts for gateways that cannot charge USD (Xendit) and never
+// stored — PayPal charges the USD amount natively.
 model Payment {
   id              String          @id @default(cuid())
   booking         Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   bookingId       String
   provider        PaymentProvider @default(MIDTRANS)
   orderId         String          @unique // sent to the gateway, e.g. BVF-<code>-<n>
-  sessionId       String?         @unique
+  sessionId       String?         @unique // gateway session/order id (Xendit session, PayPal order)
   snapToken       String?
   status          PaymentStatus   @default(PENDING)
   amountUsd       Decimal         @db.Decimal(10, 2)
-  amountIdr       Int? // what the gateway actually charges
   rawNotification Json?
   paidAt          DateTime?
   createdAt       DateTime        @default(now())

@@ -1,18 +1,19 @@
-import { collectOrder } from "@/lib/payments/paypal";
-import { settleOrder } from "@/lib/payments/settle";
+import { collectAndSettle } from "@/lib/payments/settle";
 import { prisma } from "@/lib/prisma";
 
 /**
  * PayPal return_url landing (GET, browser redirect back from approval with
- * ?token=<orderId>&PayerID=...). Captures the approved order server-side and
- * always answers with a redirect to the booking page — the page renders the
- * outcome (paid / waiting / still payable) and its poll picks up late settles.
+ * ?token=<orderId>&PayerID=...). Collects the approved order through the
+ * shared claim → read → capture → settle path and always answers with a
+ * redirect to the booking page — the page renders the outcome (paid /
+ * waiting / still payable) and its poll picks up late settles.
  *
  * No-double-pay guard: capture only happens while THIS attempt is the live
  * one (PENDING) AND the booking is still payable — never after any provider
- * settled a payment. The capture itself is idempotent at the gateway
- * (deterministic PayPal-Request-Id), so double-clicks or a racing duplicate
- * redirect still produce exactly one charge.
+ * settled a payment. collectAndSettle adds the durable layer: a capture
+ * claim that is mutually exclusive with method-switch closing, and a
+ * deterministic PayPal-Request-Id so even racing duplicates produce exactly
+ * one charge.
  */
 export async function GET(
   request: Request,
@@ -20,7 +21,10 @@ export async function GET(
 ) {
   const { code } = await params;
   const bookingCode = code.toUpperCase();
-  const back = new URL("/booking/" + encodeURIComponent(bookingCode), request.url);
+  const back = new URL(
+    "/booking/" + encodeURIComponent(bookingCode),
+    request.url,
+  );
   const token = new URL(request.url).searchParams.get("token");
   if (!token) return Response.redirect(back, 303);
 
@@ -56,15 +60,18 @@ export async function GET(
     return Response.redirect(back, 303);
 
   try {
-    const order = await collectOrder({
+    // Every outcome (redirect-worthy, settled, waiting, busy, mismatch,
+    // unreachable) lands the guest on the booking page, whose render + poll
+    // show the true state; the ledger converges via webhook when needed.
+    await collectAndSettle({
+      id: payment.id,
       orderId: payment.orderId,
       sessionId: token,
       amountUsdCents: Math.round(Number(payment.amountUsd) * 100),
     });
-    if (order) await settleOrder(order);
   } catch {
-    // A dropped connection after capture still converges: the deterministic
-    // PayPal-Request-Id makes any later collect a no-op charge-wise, and the
+    // Even a dropped connection after capture converges: the deterministic
+    // PayPal-Request-Id makes any later collect charge-free, and the
     // PAYMENT.CAPTURE.COMPLETED webhook settles the ledger. Never blind-retry.
   }
   return Response.redirect(back, 303);
