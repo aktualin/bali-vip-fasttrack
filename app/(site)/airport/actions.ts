@@ -3,9 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { activeAddons } from "@/lib/addon-catalog";
-import { addonSelectionSchema, quoteBooking } from "@/lib/addon-selection";
-import { passengerCount, type AddonSelectionItem } from "@/lib/booking-pricing";
+import { passengerCount, serviceCents } from "@/lib/booking-pricing";
 import { bookingCapacity } from "@/lib/categories";
 import { generateBookingCode } from "@/lib/booking-code";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -20,9 +18,6 @@ export interface CreateBookingInput {
   adults: number;
   children: number;
   infants: number;
-  addons?: AddonSelectionItem[];
-  /** Compatibility for the original checkbox panel. */
-  addonIds?: string[];
 }
 
 export interface CreateBookingResult {
@@ -35,15 +30,15 @@ const createBookingSchema = z.object({
   adults: z.number().int().min(1).max(50),
   children: z.number().int().min(0).max(50),
   infants: z.number().int().min(0).max(50),
-  addons: addonSelectionSchema.optional(),
-  addonIds: z.array(z.string().min(1)).max(50).optional(),
 });
 
 /**
  * Create a PENDING booking from the product page.
  *
  * The total is ALWAYS recomputed here from database prices — any total sent
- * by the client is ignored. Redirects to the checkout on success.
+ * by the client is ignored. Bookings are created base-price only: add-ons
+ * are chosen on checkout step 1 ("Additional Service", `saveAddonSelection`),
+ * which re-prices and snapshots them. Redirects to the checkout on success.
  */
 export async function createBooking(
   input: CreateBookingInput,
@@ -67,7 +62,6 @@ export async function createBooking(
 
   const product = await prisma.product.findFirst({
     where: { id: productId, ...catalogScope },
-    include: { addons: activeAddons },
   });
   if (!product) {
     return { error: "This service is no longer available." };
@@ -89,15 +83,16 @@ export async function createBooking(
     };
   }
 
-  if (parsed.data.addons && parsed.data.addonIds) {
-    return { error: "Please submit one add-on selection." };
+  // Base-price quote in integer cents (same sanity bounds as quoteBooking,
+  // which prices add-on edits at checkout step 1).
+  const totalCents = serviceCents(product.category, rates, parsed.data);
+  if (
+    !Number.isSafeInteger(totalCents) ||
+    totalCents < 1 ||
+    totalCents > 9_999_999_999
+  ) {
+    return { error: "Please check the booking quantities and prices." };
   }
-  const selection =
-    parsed.data.addons ??
-    parsed.data.addonIds?.map((addonId) => ({ addonId, quantity: 1 })) ??
-    [];
-  const quote = quoteBooking(product, rates, parsed.data, selection);
-  if ("error" in quote) return { error: quote.error };
 
   // Booking codes are unique by constraint; retry a few times on collision.
   let booking = null;
@@ -113,9 +108,9 @@ export async function createBooking(
           adults,
           children,
           infants,
-          totalUsd: quote.totalUsd,
-          // Leave the first step open so guests can review/change the extras.
-          addons: { create: quote.rows },
+          totalUsd: totalCents / 100,
+          // No add-on rows and addonsCompletedAt left null: checkout step 1
+          // ("Additional Service") stays open so guests pick extras there.
         },
         select: { code: true },
       });

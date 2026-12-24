@@ -147,8 +147,10 @@ Memilih jumlah nol menghapus layanan dari pesanan. Tabel `booking_addons`
 menyimpan grup, nama, jumlah unit tertagih, jenis harga, dan harga satuan saat
 checkout agar perubahan katalog tidak memengaruhi riwayat pesanan.
 
-Panel pemesanan mengirim `addons` berupa daftar `{addonId, quantity}`. Server
-memeriksa pilihan terhadap add-on aktif milik produk dan menghitung dalam sen USD.
+Panel pemesanan di halaman produk hanya memilih tanggal & penumpang — add-on
+dipilih di langkah pertama checkout ("Additional Service"), yang mengirim
+`addons` berupa daftar `{addonId, quantity}`. Server memeriksa pilihan terhadap
+add-on aktif milik produk dan menghitung dalam sen USD.
 Untuk `PER_BOOKING`, jumlah unit sama dengan jumlah pilihan. Untuk `PER_PERSON`,
 server mengalikan jumlah pilihan dengan total dewasa, anak, dan bayi. Misalnya,
 jumlah 2 untuk 3 orang menghasilkan 6 unit di `BookingAddon.quantity`. Voucher,

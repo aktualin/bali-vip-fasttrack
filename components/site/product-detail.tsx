@@ -198,7 +198,6 @@ async function ProductContent({
         {product.priceAdultUsd > 0 ? (
           <BookingPanel
             category={category}
-            addons={product.addons}
             capacity={bookingCapacity(product)}
             testRates={product.testRates}
             productId={product.id}

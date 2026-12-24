@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 
 const scope = { category: "ACTIVITY", isActive: true } as const;
 
-// Only the shared checkout catalog can supply bookable rates and extras.
+// Only the shared checkout catalog can supply bookable rates.
 // Keep published activities readable when checkout scope excludes them.
 const lookup: (
   slug: string,
@@ -22,7 +22,6 @@ export async function getActivity(slug: string) {
       ...product,
       checkout: {
         category: scope.category,
-        addons: product.addons,
         testRates: product.testRates,
       },
     };

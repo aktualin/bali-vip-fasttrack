@@ -4,14 +4,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { createBooking } from "@/app/(site)/airport/actions";
 import type { Category } from "@/lib/generated/prisma/enums";
-import {
-  passengerCount,
-  priceAddons,
-  serviceCents,
-  type AddonOption,
-  type AddonSelectionItem,
-} from "@/lib/booking-pricing";
-import { AddonPicker } from "./checkout/addon-picker";
+import { passengerCount, serviceCents } from "@/lib/booking-pricing";
 import { formatUsd } from "@/lib/format";
 
 import { PassengerFields, type PassengerCounts } from "./passenger-counter";
@@ -19,7 +12,6 @@ import { PassengerFields, type PassengerCounts } from "./passenger-counter";
 interface BookingPanelProps {
   category: Category;
   capacity?: number;
-  addons: AddonOption[];
   testRates: boolean;
   productId: string;
   priceAdultUsd: number;
@@ -36,10 +28,15 @@ interface BookingPanelProps {
 
 const noopSubscribe = () => () => {};
 
+/**
+ * Product-page booking sidebar: date/time + passengers only, then "Book Now"
+ * creates the base-price booking. Add-ons are deliberately NOT offered here —
+ * guests pick them on checkout step 1 ("Additional Service"), the same place
+ * they can review and change them later.
+ */
 export function BookingPanel({
   category,
   capacity,
-  addons,
   testRates,
   productId,
   priceAdultUsd,
@@ -60,7 +57,6 @@ export function BookingPanel({
   });
   const [error, setError] = useState<string | null>(null);
 
-  const [selection, setSelection] = useState<AddonSelectionItem[]>([]);
   const rental = category === "CAR_RENTAL";
   const passengers = passengerCount(counts);
   const overCapacity = capacity !== undefined && passengers > capacity;
@@ -69,8 +65,7 @@ export function BookingPanel({
     { priceAdultUsd, priceChildUsd, priceInfantUsd },
     counts,
   );
-  const extras = priceAddons(addons, selection, passengers);
-  const total = (baseCents + ("cents" in extras ? extras.cents : 0)) / 100;
+  const total = baseCents / 100;
   const dateLabel =
     category === "AIRPORT_SERVICE"
       ? "Flight"
@@ -111,7 +106,6 @@ export function BookingPanel({
         adults: counts.adults,
         children: counts.children,
         infants: counts.infants,
-        addons: selection,
       });
       // On success the action redirects; we only get here on error.
       if (result?.error) setError(result.error);
@@ -169,55 +163,6 @@ export function BookingPanel({
         )}
       </div>
 
-      {addons.length > 0 && (
-        <section className="mt-4 border-t border-ivory-200 pt-4">
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <h2 className="font-semibold">
-              Add-ons{" "}
-              <span className="font-normal text-slate-500">(optional)</span>
-            </h2>
-            {selection.length > 0 && (
-              <button
-                className="text-xs font-semibold text-blue-600"
-                type="button"
-                onClick={() => setSelection([])}
-                disabled={pending}
-              >
-                Clear all
-              </button>
-            )}
-          </div>
-          <AddonPicker
-            addons={addons}
-            passengers={passengers}
-            selection={selection}
-            pending={pending}
-            onChange={(items) => {
-              setSelection(items);
-              setError(null);
-            }}
-            compact
-          />
-          {"error" in extras && (
-            <p role="alert" className="mt-2 text-sm text-red-700">
-              {extras.error}
-            </p>
-          )}
-          {"cents" in extras && selection.length > 0 && (
-            <dl className="mt-3 space-y-2 text-sm text-slate-600">
-              <div className="flex justify-between">
-                <dt>Service</dt>
-                <dd>{formatUsd(baseCents / 100)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>Add-ons ({selection.length})</dt>
-                <dd>{formatUsd(extras.cents / 100)}</dd>
-              </div>
-            </dl>
-          )}
-        </section>
-      )}
-
       <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-4">
         <span className="text-sm font-medium text-slate-600">Total</span>
         <span
@@ -242,7 +187,7 @@ export function BookingPanel({
       <button
         type="button"
         onClick={handleBook}
-        disabled={pending || !date || overCapacity || "error" in extras}
+        disabled={pending || !date || overCapacity}
         className="primary-action mt-5 w-full disabled:cursor-not-allowed disabled:opacity-50"
       >
         {pending
