@@ -154,33 +154,40 @@ function AddonRow({
             </span>
           )}
         </button>
-        <label
+        <div
           className={`ml-auto flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-500 ${compact ? "" : "sm:ml-3"}`}
         >
           {addon.pricing === "PER_PERSON"
             ? `Qty each (× ${passengers})`
             : "Qty"}
-          <select
-            aria-label={`Quantity for ${addon.name}${addon.pricing === "PER_PERSON" ? " per passenger" : ""}`}
-            value={quantity}
-            disabled={disabled}
-            onChange={(event) => onChange(Number(event.target.value))}
-            className="h-[34px] w-[66px] rounded-lg border border-slate-300 bg-white text-center text-sm"
-          >
-            <option value={0}>0</option>
-            {Array.from(
-              { length: addon.maxQuantity - addon.minQuantity + 1 },
-              (_, i) => {
-                const n = i + addon.minQuantity;
-                return (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                );
-              },
-            )}
-          </select>
-        </label>
+          {/* Unlimited stepper: no select, no per-addon cap. Zero = unselected. */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={`Decrease quantity for ${addon.name}${addon.pricing === "PER_PERSON" ? " per passenger" : ""}`}
+              disabled={disabled || quantity === 0}
+              onClick={() => onChange(Math.max(0, quantity - 1))}
+              className="grid size-[30px] place-items-center rounded-lg border border-slate-300 bg-white text-base leading-none text-slate-600 transition hover:border-cyan-500 hover:text-cyan-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span aria-hidden>−</span>
+            </button>
+            <span
+              aria-live="polite"
+              className="w-9 text-center text-sm font-bold text-[#152251]"
+            >
+              {quantity}
+            </span>
+            <button
+              type="button"
+              aria-label={`Increase quantity for ${addon.name}${addon.pricing === "PER_PERSON" ? " per passenger" : ""}`}
+              disabled={disabled}
+              onClick={() => onChange(quantity + 1)}
+              className="grid size-[30px] place-items-center rounded-lg border border-slate-300 bg-white text-base leading-none text-slate-600 transition hover:border-cyan-500 hover:text-cyan-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span aria-hidden>+</span>
+            </button>
+          </div>
+        </div>
       </div>
       {open && (
         <p className="mt-3 rounded-lg bg-slate-50 px-4 py-3 text-[13px] text-slate-600">

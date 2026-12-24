@@ -26,8 +26,6 @@ export interface AddonOption {
   selectMode: AddonSelectMode;
   pricing: AddonPricing;
   priceUsd: number;
-  minQuantity: number;
-  maxQuantity: number;
 }
 
 /** Quantities in requests are chosen quantities, before the passenger multiplier. */
@@ -98,13 +96,9 @@ export function priceAddons(
     if (seen.has(addonId)) return { error: "Duplicate service selection." };
     seen.add(addonId);
     if (quantity === 0) continue;
-    if (
-      !Number.isInteger(quantity) ||
-      quantity < option.minQuantity ||
-      quantity > option.maxQuantity
-    ) {
+    if (!Number.isInteger(quantity) || quantity < 1) {
       return {
-        error: `Choose between ${option.minQuantity} and ${option.maxQuantity} for “${option.name}”.`,
+        error: `Choose a whole number of 1 or more for “${option.name}”.`,
       };
     }
     if (option.selectMode === "SINGLE" && option.groupName) {
@@ -140,8 +134,7 @@ export function restoreSelection(
       !option ||
       row.pricing !== option.pricing ||
       !Number.isInteger(quantity) ||
-      quantity < option.minQuantity ||
-      quantity > option.maxQuantity
+      quantity < 1
     ) {
       changed = true;
       continue;

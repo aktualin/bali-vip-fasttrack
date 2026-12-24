@@ -24,7 +24,5 @@ export function addonOption(
     selectMode: row.group?.selectMode ?? "MULTIPLE",
     pricing: row.pricing,
     priceUsd: Number(row.priceUsd),
-    minQuantity: row.minQuantity,
-    maxQuantity: row.maxQuantity,
   };
 }

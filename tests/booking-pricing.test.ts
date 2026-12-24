@@ -25,8 +25,6 @@ const pickup = {
   pricing: "PER_PERSON",
   groupName: "Transport",
   group: { name: "Transport", productId: "activity", selectMode: "MULTIPLE" },
-  minQuantity: 1,
-  maxQuantity: 5,
   isActive: true,
   sortOrder: 0,
   createdAt: new Date(0),
@@ -96,18 +94,28 @@ test("only the base price is per car, extras keep their own billing mode", () =>
   assert.equal(addonCents(result.rows), 3910);
 });
 
-test("no extras and explicit zero preserve the base total even for a group with a minimum", () => {
+test("no extras and explicit zero preserve the base total", () => {
   const base = { rows: [], totalUsd: 55.8 };
   assert.deepEqual(quoteBooking(product, rates, counts, []), base);
   assert.deepEqual(
-    quoteBooking(
-      { ...product, addons: [{ ...pickup, minQuantity: 2 }] },
-      rates,
-      counts,
-      [{ addonId: "pickup", quantity: 0 }],
-    ),
+    quoteBooking(product, rates, counts, [{ addonId: "pickup", quantity: 0 }]),
     base,
   );
+});
+
+test("quantities are unlimited: stepper values beyond any old cap price exactly", () => {
+  const result = priceAddons(
+    options,
+    [{ addonId: "pickup", quantity: 40 }],
+    passengers,
+  );
+  assert.ok("rows" in result);
+  assert.equal(result.rows[0].quantity, 160); // 40 chosen × 4 guests, PER_PERSON
+  assert.equal(result.cents, 68_000);
+  assert.deepEqual(restoreSelection(options, result.rows, passengers), {
+    selection: [{ addonId: "pickup", quantity: 40 }],
+    changed: false,
+  });
 });
 
 test("only active product rows are eligible, and ids must be unique", () => {
@@ -123,15 +131,12 @@ test("only active product rows are eligible, and ids must be unique", () => {
   );
 });
 
-test("enforce minimum, maximum, integer quantities, and request limits", () => {
-  for (const quantity of [-1, 1, 2.5, 6]) {
+test("enforce whole-number quantities and request limits", () => {
+  for (const quantity of [-1, -40, 2.5]) {
     const request = [{ addonId: "pickup", quantity }];
-    assert.ok(
-      "error" in
-        priceAddons([{ ...options[0], minQuantity: 2 }], request, passengers),
-    );
+    assert.ok("error" in priceAddons(options, request, passengers));
   }
-  for (const quantity of [-1, 1.5, 100, "2"]) {
+  for (const quantity of [-1, 1.5, 10_001, "2"]) {
     assert.equal(
       addonSelectionSchema.safeParse([{ addonId: "pickup", quantity }]).success,
       false,
