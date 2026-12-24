@@ -24,15 +24,15 @@ interface Props {
 export default function CekBookingPage(props: Props) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <nav className="text-xs text-zinc-400" aria-label="Breadcrumb">
-        <Link href="/" className="hover:text-sky-600">
+      <nav className="text-xs text-slate-500" aria-label="Breadcrumb">
+        <Link href="/" className="hover:text-blue-600">
           Home
         </Link>
         <span className="px-1">/</span>
         <span className="text-zinc-600">My Booking</span>
       </nav>
 
-      <h1 className="mt-2 text-3xl font-bold tracking-tight text-zinc-950">
+      <h1 className="mt-2 text-3xl font-bold tracking-tight text-navy-900">
         Check your booking
       </h1>
       <p className="mt-1 text-sm text-zinc-500">
@@ -63,7 +63,7 @@ async function Lookup({ searchParams }: Props) {
           className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
         >
           No booking found for code <span className="font-mono font-semibold">{code}</span>.
-          Check the code from your confirmation email or WhatsApp message.
+          Check the code shown at checkout.
         </p>
       )}
 
@@ -71,10 +71,10 @@ async function Lookup({ searchParams }: Props) {
         <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 bg-zinc-50 px-5 py-4">
             <div>
-              <p className="text-xs uppercase tracking-widest text-zinc-400">
+              <p className="text-xs uppercase tracking-widest text-slate-500">
                 Booking code
               </p>
-              <p className="font-mono text-lg font-bold text-zinc-950">
+              <p className="font-mono text-lg font-bold text-navy-900">
                 {booking.code}
               </p>
             </div>
@@ -83,16 +83,16 @@ async function Lookup({ searchParams }: Props) {
 
           <div className="grid gap-x-8 gap-y-4 px-5 py-5 text-sm sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Service
               </p>
-              <p className="mt-0.5 font-semibold text-zinc-950">
+              <p className="mt-0.5 font-semibold text-navy-900">
                 {booking.productName}
               </p>
               <p className="text-zinc-500">{booking.product.locationLabel}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Date & time
               </p>
               <p className="mt-0.5 font-medium text-zinc-900">
@@ -100,7 +100,7 @@ async function Lookup({ searchParams }: Props) {
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Passengers
               </p>
               <p className="mt-0.5 font-medium text-zinc-900">
@@ -113,7 +113,7 @@ async function Lookup({ searchParams }: Props) {
             </div>
             {booking.flightNumber && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Flight
                 </p>
                 <p className="mt-0.5 font-medium text-zinc-900">
@@ -122,15 +122,15 @@ async function Lookup({ searchParams }: Props) {
               </div>
             )}
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Total
               </p>
-              <p className="mt-0.5 text-base font-bold text-zinc-950">
+              <p className="mt-0.5 text-base font-bold text-navy-900">
                 {formatUsd(Number(booking.totalUsd))}
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Payment
               </p>
               <div className="mt-1">
@@ -145,14 +145,14 @@ async function Lookup({ searchParams }: Props) {
 
           {booking.passengers.length > 0 && (
             <div className="border-t border-zinc-100 px-5 py-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Passenger names
               </p>
               <ul className="mt-2 space-y-1 text-sm text-zinc-700">
                 {booking.passengers.map((pax) => (
                   <li key={pax.id}>
                     {pax.firstName} {pax.lastName}{" "}
-                    <span className="text-xs text-zinc-400">({pax.type.toLowerCase()})</span>
+                    <span className="text-xs text-slate-500">({pax.type.toLowerCase()})</span>
                   </li>
                 ))}
               </ul>
@@ -175,7 +175,7 @@ async function Lookup({ searchParams }: Props) {
             {booking.status === "PENDING" && (
               <Link
                 href={`/booking/${booking.code}`}
-                className="rounded-xl border border-zinc-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:border-sky-600 hover:text-sky-600"
+                className="rounded-xl border border-zinc-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:border-blue-600 hover:text-blue-600"
               >
                 Continue booking →
               </Link>

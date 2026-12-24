@@ -7,6 +7,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { requireAdmin } from "@/lib/auth-guard";
 import { TAG_PRODUCTS } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
+import { serviceScope, serviceTypes } from "@/lib/service-scope";
 
 export interface ProductFormState {
   error: string | null;
@@ -22,11 +23,8 @@ const productSchema = z.object({
     .max(160)
     .optional()
     .or(z.literal("")),
-  category: z.enum(["AIRPORT_SERVICE", "CAR_RENTAL", "TOUR_PACKAGE", "ACTIVITY"]),
-  serviceType: z
-    .enum(["FAST_TRACK", "MEET_GREET", "LOUNGE", "TRANSFER", "EVOA", "BUNDLE"])
-    .optional()
-    .or(z.literal("")),
+  category: z.literal("AIRPORT_SERVICE"),
+  serviceType: z.enum(serviceTypes),
   badge: z.string().trim().max(40).optional().or(z.literal("")),
   airportId: z.string().trim().optional().or(z.literal("")),
   locationLabel: z.string().trim().min(3).max(200),
@@ -84,6 +82,9 @@ export async function saveProduct(
   const data = parsed.data;
 
   const slug = data.slug || slugify(data.name);
+  if (/transfer/i.test(slug) || /transfer/i.test(data.name)) {
+    return { error: "Only Fast Track, Meet & Greet and Lounge are available." };
+  }
   const duplicate = await prisma.product.findUnique({ where: { slug } });
   if (duplicate && duplicate.id !== id) {
     return { error: `Slug "${slug}" is already used by another product.` };
@@ -92,7 +93,7 @@ export async function saveProduct(
   const productData = {
     slug,
     category: data.category,
-    serviceType: data.serviceType || null,
+    serviceType: data.serviceType,
     name: data.name,
     badge: data.badge || null,
     airportId: data.airportId || null,
@@ -115,7 +116,7 @@ export async function saveProduct(
 
   if (id) {
     await prisma.$transaction([
-      prisma.product.update({ where: { id }, data: productData }),
+      prisma.product.update({ where: { id, ...serviceScope }, data: productData }),
       prisma.productImage.deleteMany({ where: { productId: id } }),
       prisma.productImage.createMany({
         data: images.map((image) => ({ ...image, productId: id })),
@@ -145,10 +146,80 @@ export async function saveProduct(
   return { error: null };
 }
 
+const addonSchema = z.object({
+  name: z.string().trim().min(2, "Name is too short").max(120),
+  description: z.string().trim().max(300).optional().or(z.literal("")),
+  priceUsd: z.coerce.number().min(0).max(100000),
+  pricing: z.enum(["PER_BOOKING", "PER_PERSON"]),
+  sortOrder: z.coerce.number().int().min(0).max(9999),
+});
+
+export interface AddonFormState {
+  error: string | null;
+}
+
+/** Create or update a priced add-on on a product (addonId undefined = new). */
+export async function saveAddon(
+  productId: string,
+  addonId: string | undefined,
+  _prevState: AddonFormState,
+  formData: FormData,
+): Promise<AddonFormState> {
+  await requireAdmin();
+
+  const product = await prisma.product.findUnique({
+    where: { id: productId, ...serviceScope },
+    select: { id: true, slug: true },
+  });
+  if (!product) return { error: "Product not found." };
+
+  const parsed = addonSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return { error: `${first.path.join(".")}: ${first.message}` };
+  }
+  const data = parsed.data;
+  const addonData = {
+    productId: product.id,
+    name: data.name,
+    description: data.description || null,
+    priceUsd: data.priceUsd,
+    pricing: data.pricing,
+    sortOrder: data.sortOrder,
+    isActive: formData.get("isActive") === "on",
+  };
+
+  if (addonId) {
+    await prisma.serviceAddon.update({ where: { id: addonId }, data: addonData });
+  } else {
+    await prisma.serviceAddon.create({ data: addonData });
+  }
+  updateTag(TAG_PRODUCTS);
+  updateTag(`product:${product.slug}`);
+  refresh();
+  return { error: null };
+}
+
+export async function deleteAddon(addonId: string): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const addon = await prisma.serviceAddon.findUnique({
+    where: { id: addonId },
+    include: { product: { select: { slug: true } } },
+  });
+  if (!addon) return { error: "Add-on not found." };
+  // Bookings keep a snapshot (BookingAddon), so deleting is safe: historic
+  // rows keep name/price via onDelete: SetNull.
+  await prisma.serviceAddon.delete({ where: { id: addonId } });
+  updateTag(TAG_PRODUCTS);
+  updateTag(`product:${addon.product.slug}`);
+  refresh();
+  return { error: null };
+}
+
 export async function toggleProductActive(id: string): Promise<void> {
   await requireAdmin();
   const product = await prisma.product.findUnique({
-    where: { id },
+    where: { id, ...serviceScope },
     select: { isActive: true, slug: true },
   });
   if (!product) return;

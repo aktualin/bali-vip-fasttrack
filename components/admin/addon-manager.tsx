@@ -1,0 +1,156 @@
+"use client";
+
+import { useActionState } from "react";
+
+import {
+  deleteAddon,
+  saveAddon,
+  type AddonFormState,
+} from "@/app/admin/(panel)/products/actions";
+
+export interface AdminAddonRow {
+  id: string;
+  name: string;
+  description: string | null;
+  priceUsd: number;
+  pricing: "PER_BOOKING" | "PER_PERSON";
+  isActive: boolean;
+  sortOrder: number;
+}
+
+interface AddonManagerProps {
+  productId: string;
+  addons: AdminAddonRow[];
+}
+
+const inputClass = "field";
+
+function AddonForm({
+  productId,
+  addon,
+}: {
+  productId: string;
+  addon?: AdminAddonRow;
+}) {
+  const [state, formAction, pending] = useActionState<AddonFormState, FormData>(
+    saveAddon.bind(null, productId, addon?.id),
+    { error: null },
+  );
+
+  return (
+    <form
+      action={formAction}
+      className="form-panel grid gap-4 sm:grid-cols-2 sm:items-end"
+    >
+      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        Name
+        <input
+          name="name"
+          required
+          defaultValue={addon?.name ?? ""}
+          placeholder="e.g. Extra stop photo session"
+          className={`mt-1 w-full ${inputClass}`}
+        />
+      </label>
+      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        Description (optional)
+        <input
+          name="description"
+          defaultValue={addon?.description ?? ""}
+          placeholder="Shown under the name on the product page"
+          className={`mt-1 w-full ${inputClass}`}
+        />
+      </label>
+      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        Price (USD)
+        <input
+          name="priceUsd"
+          type="number"
+          step="0.01"
+          min="0"
+          required
+          defaultValue={addon?.priceUsd ?? ""}
+          placeholder="15"
+          className={`mt-1 w-24 ${inputClass}`}
+        />
+      </label>
+      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        Applies
+        <select
+          name="pricing"
+          defaultValue={addon?.pricing ?? "PER_BOOKING"}
+          className={`mt-1 ${inputClass}`}
+        >
+          <option value="PER_BOOKING">Per booking</option>
+          <option value="PER_PERSON">Per passenger</option>
+        </select>
+      </label>
+      <div className="flex flex-wrap items-end gap-4 sm:col-span-2">
+        <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+          Order
+          <input
+            name="sortOrder"
+            type="number"
+            min="0"
+            defaultValue={addon?.sortOrder ?? 0}
+            className={`mt-1 max-w-24 ${inputClass}`}
+          />
+        </label>
+        <label className="flex items-center gap-1.5 pt-5 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+          <input
+            name="isActive"
+            type="checkbox"
+            defaultChecked={addon?.isActive ?? true}
+            className="h-4 w-4 accent-sky-600"
+          />
+          Active
+        </label>
+        <button type="submit" disabled={pending} className="primary-action">
+          {addon ? "Save" : "Add"}
+        </button>
+      </div>
+      {state.error && (
+        <p className="text-xs text-red-600 sm:col-span-2">{state.error}</p>
+      )}
+    </form>
+  );
+}
+
+/** Per-product add-on CRUD for the admin panel (dynamic priced extras). */
+export function AddonManager({ productId, addons }: AddonManagerProps) {
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+          Add-ons ({addons.length})
+        </h2>
+        <p className="text-xs text-zinc-500">
+          Optional priced extras guests can tick at booking. PER_PERSON
+          multiplies by the passenger count; prices are stored in USD and
+          charged in IDR at the live rate.
+        </p>
+      </div>
+
+      {addons.map((addon) => (
+        <div key={addon.id} className="space-y-1">
+          <AddonForm productId={productId} addon={addon} />
+          <form
+            action={async () => {
+              await deleteAddon(addon.id);
+            }}
+            className="flex justify-end"
+          >
+            <button
+              type="submit"
+              className="text-xs font-medium text-red-600 underline-offset-2 hover:underline"
+            >
+              Delete add-on
+            </button>
+          </form>
+        </div>
+      ))}
+
+      <AddonForm productId={productId} />
+    </section>
+  );
+}

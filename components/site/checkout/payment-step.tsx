@@ -1,209 +1,132 @@
 "use client";
 
-import Script from "next/script";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-
+import { useEffect, useRef, useState } from "react";
 import { formatIdr, formatUsd } from "@/lib/format";
-
-// Minimal typing for the Midtrans Snap frontend SDK (window.snap).
-declare global {
-  interface Window {
-    snap?: {
-      pay: (
-        token: string,
-        callbacks?: {
-          onSuccess?: (result: unknown) => void;
-          onPending?: (result: unknown) => void;
-          onError?: (result: unknown) => void;
-          onClose?: () => void;
-        },
-      ) => void;
-    };
-  }
-}
 
 interface PaymentStepProps {
   bookingCode: string;
   totalUsd: number;
   chargeAmountIdr: number;
-  midtransClientKey: string;
-  midtransIsProduction: boolean;
+  configured: boolean;
   hasPendingPayment: boolean;
 }
-
-type Phase = "idle" | "starting" | "opened" | "checking" | "error";
 
 export function PaymentStep({
   bookingCode,
   totalUsd,
   chargeAmountIdr,
-  midtransClientKey,
-  midtransIsProduction,
+  configured,
   hasPendingPayment,
 }: PaymentStepProps) {
   const router = useRouter();
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [message, setMessage] = useState<string | null>(null);
-  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  const snapSrc = midtransIsProduction
-    ? "https://app.midtrans.com/snap/snap.js"
-    : "https://app.sandbox.midtrans.com/snap/snap.js";
-
-  /** Ask the server whether the payment landed; refresh the page when it did. */
-  const pollStatus = useCallback(
-    (attempts = 10) => {
-      setPhase("checking");
-      let remaining = attempts;
-      pollTimer.current = setInterval(async () => {
-        remaining -= 1;
-        try {
-          const response = await fetch(`/api/bookings/${bookingCode}/status`);
-          if (response.ok) {
-            const data = (await response.json()) as {
-              bookingStatus: string;
-              paymentStatus: string | null;
-            };
-            if (
-              data.bookingStatus !== "PENDING" ||
-              data.paymentStatus === "PAID"
-            ) {
-              if (pollTimer.current) clearInterval(pollTimer.current);
-              router.refresh();
-              return;
-            }
-          }
-        } catch {
-          // Network hiccup — keep polling until attempts run out.
-        }
-        if (remaining <= 0 && pollTimer.current) {
-          clearInterval(pollTimer.current);
-          setPhase("idle");
-          setMessage(
-            "Waiting for the payment to settle. You can close this page — check the status via My Booking.",
-          );
-        }
-      }, 3000);
-    },
-    [bookingCode, router],
-  );
+  // Submitting the longer passenger form preserves its scroll position.
+  useEffect(() => {
+    const title = heading.current;
+    if (title && title.getBoundingClientRect().top < 0) {
+      window.scrollTo(0, 0);
+      title.focus({ preventScroll: true });
+    }
+  }, []);
+  const [opening, setOpening] = useState(false);
+  const [message, setMessage] = useState("");
+  const url = "/api/bookings/" + bookingCode;
 
   useEffect(() => {
-    return () => {
-      if (pollTimer.current) clearInterval(pollTimer.current);
-    };
-  }, []);
+    if (!hasPendingPayment) return;
+    let polls = 0;
+    const timer = setInterval(async () => {
+      if (++polls >= 20) clearInterval(timer);
+      try {
+        const response = await fetch(url + "/status", { cache: "no-store" });
+        if (!response.ok) return;
+        const status = await response.json();
+        if (
+          status.bookingStatus !== "PENDING" ||
+          status.paymentStatus !== "PENDING"
+        ) {
+          clearInterval(timer);
+          router.refresh();
+        }
+      } catch {
+        // The next poll or a manual refresh will retry.
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [url, hasPendingPayment, router]);
 
-  async function handlePay() {
-    setPhase("starting");
-    setMessage(null);
+  async function pay() {
+    setOpening(true);
+    setMessage("");
     try {
-      const response = await fetch(`/api/bookings/${bookingCode}/payment`, {
+      const response = await fetch(url + "/payment", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountIdr: chargeAmountIdr }),
       });
-      const data = (await response.json()) as
-        | { token: string; redirectUrl: string }
-        | { error: string };
-      if (!response.ok || "error" in data) {
-        setPhase("error");
-        setMessage(
-          "error" in data ? data.error : "Could not start the payment.",
-        );
+      const data = await response.json();
+      if (!response.ok) setMessage(data.error || "Could not start payment.");
+      else if (data.refresh) router.refresh();
+      else if (data.redirectUrl) {
+        window.location.assign(data.redirectUrl);
         return;
       }
-      if (!window.snap) {
-        // snap.js not loaded (blocked/offline) — fall back to hosted page.
-        window.location.href = data.redirectUrl;
-        return;
-      }
-      setPhase("opened");
-      window.snap.pay(data.token, {
-        onSuccess: () => pollStatus(10),
-        onPending: () => pollStatus(10),
-        onError: () => {
-          setPhase("error");
-          setMessage("The payment could not be completed. Please try again.");
-        },
-        onClose: () => {
-          setPhase("idle");
-          setMessage("You closed the payment window. Try again when ready.");
-        },
-      });
     } catch {
-      setPhase("error");
-      setMessage("Network error while starting the payment.");
+      setMessage("Could not connect. Please try again.");
     }
+    setOpening(false);
   }
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-6">
-      <Script
-        src={snapSrc}
-        data-client-key={midtransClientKey}
-        strategy="afterInteractive"
-      />
-
-      <h2 className="text-lg font-bold text-zinc-950">Payment</h2>
-      <p className="mt-1 text-sm text-zinc-500">
-        Secure payment via Midtrans — card, bank transfer, e-wallet &amp; QRIS.
+    <section className="form-panel">
+      <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
+        Payment
+      </h2>
+      <p className="mt-2 text-sm text-slate-600">
+        Review your total, then choose a payment method on Xendit.
       </p>
-
-      <dl className="mt-5 space-y-2 rounded-xl bg-zinc-50 p-4 text-sm">
+      <dl className="my-5 space-y-3 rounded-2xl bg-slate-50 p-4">
         <div className="flex justify-between">
-          <dt className="text-zinc-500">Total (USD)</dt>
-          <dd className="font-semibold text-zinc-950">{formatUsd(totalUsd)}</dd>
+          <dt>Booking total</dt>
+          <dd>{formatUsd(totalUsd)}</dd>
         </div>
-        <div className="flex justify-between">
-          <dt className="text-zinc-500">Charged as</dt>
-          <dd className="font-semibold text-zinc-950">
-            {formatIdr(chargeAmountIdr)}
-          </dd>
+        <div className="flex justify-between font-semibold">
+          <dt>Pay in IDR</dt>
+          <dd>{formatIdr(chargeAmountIdr)}</dd>
         </div>
-        <p className="pt-1 text-xs text-zinc-400">
-          Midtrans settles in IDR at our daily exchange rate. Your bank may
-          apply its own conversion for card payments.
-        </p>
       </dl>
-
-      {hasPendingPayment && phase === "idle" && (
-        <p className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700">
-          A payment attempt is still pending. You can wait for it to settle or
-          start a new payment attempt below.
+      {!configured ? (
+        <p role="status" className="text-sm text-amber-800">
+          Xendit checkout is not configured for this booking. No payment has
+          been taken.
         </p>
+      ) : (
+        hasPendingPayment && (
+          <p role="status" className="text-sm text-slate-600">
+            Waiting for Xendit to confirm payment. If you already paid, check My
+            Booking before trying again.
+          </p>
+        )
       )}
-
       {message && (
-        <p
-          role="status"
-          className={`mt-4 rounded-md px-3 py-2 text-sm ${
-            phase === "error"
-              ? "bg-red-50 text-red-600"
-              : "bg-sky-50 text-sky-700"
-          }`}
-        >
+        <p role="alert" className="mt-3 text-sm text-red-700">
           {message}
         </p>
       )}
-
       <button
         type="button"
-        onClick={handlePay}
-        disabled={phase === "starting" || phase === "checking"}
-        className="mt-5 w-full rounded-xl bg-sky-600 py-3 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-60"
+        onClick={pay}
+        disabled={!configured || opening}
+        className="primary-action mt-5 w-full"
       >
-        {phase === "starting"
-          ? "Opening payment…"
-          : phase === "checking"
-            ? "Checking payment status…"
-            : hasPendingPayment
-              ? "Retry / New Payment Attempt"
-              : "Pay Now"}
+        {opening
+          ? "Opening Xendit…"
+          : hasPendingPayment
+            ? "Resume Xendit checkout"
+            : "Pay with Xendit"}
       </button>
-      <p className="mt-2 text-center text-[11px] text-zinc-400">
-        Sandbox mode for testing. No real money is charged while{" "}
-        <code>MIDTRANS_IS_PRODUCTION=false</code>.
-      </p>
-    </div>
+    </section>
   );
 }

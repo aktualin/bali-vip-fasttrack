@@ -82,6 +82,24 @@ async function BookingDetail({ params }: Props) {
                   {booking.infants} infant
                 </dd>
               </div>
+              {booking.addons.length > 0 && (
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-zinc-400">Add-ons</dt>
+                  <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+                    <ul className="mt-1 space-y-0.5">
+                      {booking.addons.map((addon) => (
+                        <li key={addon.id}>
+                          {addon.name} — {formatUsd(Number(addon.unitPriceUsd))}
+                          {addon.pricing === "PER_PERSON"
+                            ? ` × ${addon.quantity}`
+                            : ""}{" "}
+                          = {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+              )}
               {booking.notes && (
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-zinc-400">Notes</dt>

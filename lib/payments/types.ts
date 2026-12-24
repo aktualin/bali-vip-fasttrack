@@ -1,3 +1,4 @@
+import type { FxRate } from "@/lib/fx";
 import type { PaymentProvider, PaymentStatus } from "@/lib/generated/prisma/enums";
 
 /**
@@ -47,8 +48,13 @@ export interface PaymentAdapter {
   readonly provider: PaymentProvider;
   /** False for stubbed providers (e.g. PayPal) — factory refuses to return them. */
   readonly isActive: boolean;
-  /** Display helper: convert a USD total into what this gateway charges. */
-  describeCharge(totalUsd: number): { amount: number; currency: string };
+  /**
+   * Display helper: convert a USD total into what this gateway charges.
+   * Async because IDR-charging gateways look up the live USD→IDR rate.
+   */
+  describeCharge(
+    totalUsd: number,
+  ): Promise<{ amount: number; currency: string; rate?: FxRate }>;
 
   createPayment(input: PaymentInput): Promise<CreatedPayment>;
 

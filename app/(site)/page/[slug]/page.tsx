@@ -13,51 +13,20 @@ const PAGES: Record<
 > = {
   "about-us": {
     title: "About Us",
-    intro:
-      "Bali VIP Fasttrack is an airport concierge service helping travelers skip the queues and start their holiday sooner.",
+    intro: "Bali VIP Fasttrack helps travelers navigate Ngurah Rai International Airport (DPS).",
     sections: [
-      {
-        heading: "What we do",
-        body: "We provide fast track immigration assistance, meet & greet services, airport lounge access, transfers and visa-on-arrival (eVOA) help at major airports in Indonesia — with plans to expand across Southeast Asia. Every booking is handled by experienced local agents who know their terminals inside out.",
-      },
-      {
-        heading: "Why travelers choose us",
-        body: "Transparent USD pricing, instant booking confirmation, and a real 24/7 human on WhatsApp — not a chatbot. Families, couples and business travelers use us to turn the most stressful part of a trip (the airport) into the easiest.",
-      },
-      {
-        heading: "Our promise",
-        body: "If we cannot deliver the service you booked, we refund it in full. Our agents arrive before you do, and they stay with you until you are through.",
-      },
+      { heading: "Arrival and departure", body: "Choose Fast Track for VIP immigration or Meet & Greet for personal guidance through the regular counters. Both use regular airline check-in on departure." },
+      { heading: "International lounges", body: "Request Concordia or Tujuwan access on its own, or choose Meet & Greet with a designated lounge on departure." },
     ],
   },
   faq: {
     title: "Frequently Asked Questions",
-    intro: "Everything you need to know before booking.",
+    intro: "Planning your visit to Bali airport",
     sections: [
-      {
-        heading: "How far in advance should I book?",
-        body: "Each service lists its own minimum advance time (usually 36 hours). This gives our operations team enough time to arrange agents and lounge slots. Last-minute requests can sometimes be accommodated — message us on WhatsApp and we will do our best.",
-      },
-      {
-        heading: "What payment methods do you accept?",
-        body: "We accept major credit and debit cards (Visa, Mastercard), bank transfer, e-wallets and QRIS through our payment partner Midtrans. PayPal support is coming soon. Prices are displayed in USD; card settlements may appear in IDR at the prevailing rate.",
-      },
-      {
-        heading: "When do I receive my voucher?",
-        body: "Right after your payment settles, your booking moves to 'Payment Paid'. Our team confirms it (usually within 2 hours, 24/7) and issues your voucher, which appears on the My Booking page. Show the voucher on your phone or printed to your agent at the meeting point.",
-      },
-      {
-        heading: "Where does the agent meet me?",
-        body: "For arrivals: at the gate/immigration area, holding a name board. For departures: at the terminal entrance or a point agreed on WhatsApp after booking. Exact meeting instructions are included with your confirmed voucher.",
-      },
-      {
-        heading: "Can I cancel or reschedule?",
-        body: "Rescheduling is free up to 24 hours before the service, subject to availability. Cancellations follow the terms shown at checkout. Contact us via WhatsApp with your booking code and we will help.",
-      },
-      {
-        heading: "Do children and infants need a booking?",
-        body: "Yes — every traveler counts. Children (2–14) and infants (under 2) have their own prices listed on each service, and infants must be accompanied by an adult.",
-      },
+      { heading: "How do I book?", body: "Select your service, flight date and passengers. Enter your details, review the total and pay securely via Xendit. Keep your booking code to check the status in My Booking." },
+      { heading: "Where do I meet my assistant?", body: "Meet at the end of the aerobridge on arrival or the designated departure pick-up zone. Fast Track arrivals may also meet in the arrivals hall. Contact us immediately if you cannot find your assistant." },
+      { heading: "Is lounge access included with Fast Track?", body: "No. Choose Meet & Greet with Lounge for regular immigration and lounge access, or request a separate international lounge booking." },
+      { heading: "Can I cancel?", body: "Standalone lounge bookings cannot be cancelled or refunded. Arrival no-shows are non-refundable. Confirm other conditions with reservations before booking." },
     ],
   },
   "privacy-policy": {
@@ -67,7 +36,7 @@ const PAGES: Record<
     sections: [
       {
         heading: "What we collect",
-        body: "To deliver airport services we collect: passenger names, passport numbers (optional, only where required for the service), flight details, and contact information (name, email, phone/WhatsApp). Payment data is processed by our payment providers (Midtrans; PayPal in the future) — card numbers never touch our servers.",
+        body: "To deliver airport services we collect: passenger names, passport numbers (optional, only where required for the service), flight details, and contact information (name, email, phone). Payment data is processed by Xendit — card numbers never touch our servers.",
       },
       {
         heading: "How we use it",
@@ -79,7 +48,7 @@ const PAGES: Record<
       },
       {
         heading: "Your rights",
-        body: "You may request access, correction or deletion of your personal data by contacting us via WhatsApp or email. Requests are handled within 30 days.",
+        body: "You may request access, correction or deletion of your personal data by contacting us by email. Requests are handled within 30 days.",
       },
     ],
   },
@@ -98,7 +67,7 @@ const PAGES: Record<
       },
       {
         heading: "Cancellations & refunds",
-        body: "Cancellations made more than 48 hours before the service are refunded in full. Between 48 and 24 hours, 50% is refunded. Within 24 hours or in case of no-show, no refund applies — unless we cannot deliver the service, in which case you receive a full refund.",
+        body: "Standalone lounge bookings cannot be cancelled or refunded. Arrival no-shows are non-refundable. For other bookings, cancellations made more than 48 hours before the service are refunded in full. Between 48 and 24 hours, 50% is refunded. Within 24 hours or in case of no-show, no refund applies — unless we cannot deliver the service, in which case you receive a full refund.",
       },
       {
         heading: "Liability",

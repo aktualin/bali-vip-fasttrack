@@ -14,6 +14,7 @@ const dateMedium = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 const dateTimeMedium = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
+  timeZone: "Asia/Makassar",
 });
 
 export function formatUsd(amount: number): string {

@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 
 /**
  * Allowed booking status transitions (admin-driven).
- * PENDING → PAYMENT_PAID normally happens via the Midtrans webhook; the
+ * PENDING → PAYMENT_PAID normally happens via the Xendit webhook; the
  * admin override exists for offline payments (direct bank transfer).
  */
 const ALLOWED_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {

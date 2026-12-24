@@ -1,84 +1,103 @@
 import { generateOrderId } from "@/lib/booking-code";
-import { getPaymentAdapter } from "@/lib/payments";
+import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
+import {
+  checkoutLink,
+  checkoutOrigin,
+  createSession,
+  getSession,
+} from "@/lib/payments/xendit";
+import { settleSession } from "@/lib/payments/settle";
 import { prisma } from "@/lib/prisma";
-import { passengerBreakdown } from "@/lib/format";
+import { visibleService } from "@/lib/service-scope";
 
-interface Props {
-  params: Promise<{ code: string }>;
+function error(message: string, status = 409) {
+  return Response.json({ error: message }, { status });
 }
 
-/**
- * Start a payment attempt for a PENDING booking whose details are complete.
- * Creates a Payment row (unique orderId per attempt) and returns the Snap
- * token for the frontend SDK. No auth: possession of the booking code plus
- * completed details is the gate (codes are unguessable crypto random).
- */
-export async function POST(_request: Request, { params }: Props) {
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ code: string }> },
+) {
   const { code } = await params;
   const booking = await prisma.booking.findUnique({
-    where: { code: code.toUpperCase() },
-    include: { payments: { select: { id: true } } },
+    where: { code: code.toUpperCase(), product: { ...visibleService } },
+    include: { payments: { orderBy: { createdAt: "desc" } } },
   });
+  if (!booking) return error("Booking unavailable.", 404);
+  if (
+    booking.status !== "PENDING" ||
+    !booking.detailsCompletedAt ||
+    booking.serviceDate <= new Date() ||
+    booking.payments.some((p) => p.status === "PAID")
+  )
+    return error("This booking is not payable.");
+  if (!checkoutOrigin(booking.testRates))
+    return error("Online payment is temporarily unavailable.", 503);
 
-  if (!booking) {
-    return Response.json({ error: "Booking not found" }, { status: 404 });
-  }
-  if (booking.status !== "PENDING") {
-    return Response.json(
-      { error: "This booking can no longer be paid" },
-      { status: 409 },
-    );
-  }
-  if (!booking.detailsCompletedAt) {
-    return Response.json(
-      { error: "Complete the booking details first" },
-      { status: 400 },
-    );
+  const pending = booking.payments.find((p) => p.status === "PENDING");
+  const body = await request.json().catch(() => null);
+  const amount =
+    pending?.amountIdr ??
+    usdToIdr(Number(booking.totalUsd), (await getUsdIdrRate()).rate);
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 2147483647)
+    return error("Invalid payment amount.");
+  if (body?.amountIdr !== amount)
+    return error("The total has changed. Refresh to review the new total.");
+
+  if (pending) {
+    if (pending.provider !== "XENDIT" || !pending.sessionId)
+      return error("Payment is being prepared. Please refresh in a moment.");
+    try {
+      const session = await getSession(pending.sessionId);
+      if (
+        session.payment_session_id !== pending.sessionId ||
+        session.reference_id !== pending.orderId ||
+        session.amount !== amount
+      )
+        return error("Payment details could not be verified.");
+      if (session.status === "ACTIVE")
+        return Response.json({ redirectUrl: checkoutLink(session) });
+      if ((await settleSession(session)) !== "ok")
+        return error("Payment status is being verified.");
+      return Response.json({ refresh: true });
+    } catch {
+      return error("Could not retrieve your payment. Please try again.", 502);
+    }
   }
 
-  const adapter = getPaymentAdapter();
+  // Reserve the unique attempt before contacting Xendit. Concurrent requests
+  // with the same booking snapshot cannot both create a hosted session.
   const orderId = generateOrderId(booking.code, booking.payments.length + 1);
-  const totalUsd = Number(booking.totalUsd);
-
-  try {
-    const created = await adapter.createPayment({
-      orderId,
-      totalUsd,
-      productName: booking.productName,
-      breakdownLabel: passengerBreakdown(
-        booking.adults,
-        booking.children,
-        booking.infants,
-      ),
-      customer: {
-        name: booking.contactName,
-        email: booking.contactEmail,
-        phone: booking.contactPhone,
-      },
-    });
-
-    await prisma.payment.create({
+  const attempt = await prisma.payment
+    .create({
       data: {
         bookingId: booking.id,
-        provider: adapter.provider,
+        provider: "XENDIT",
         orderId,
-        snapToken: created.token,
-        status: "PENDING",
         amountUsd: booking.totalUsd,
-        amountIdr:
-          created.chargeCurrency === "IDR" ? created.chargeAmount : null,
+        amountIdr: amount,
       },
+    })
+    .catch((e) => {
+      if (e.code === "P2002") return null;
+      throw e;
     });
-
-    return Response.json({
-      token: created.token,
-      redirectUrl: created.redirectUrl,
-      chargeAmount: created.chargeAmount,
-      chargeCurrency: created.chargeCurrency,
+  if (!attempt) return error("Payment is already starting. Please refresh.");
+  try {
+    const session = await createSession(orderId, amount, booking);
+    if (session.reference_id !== orderId || session.amount !== amount)
+      throw new Error("Payment mismatch");
+    const redirectUrl = checkoutLink(session);
+    await prisma.payment.update({
+      where: { id: attempt.id },
+      data: { sessionId: session.payment_session_id },
     });
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Payment could not be started";
-    return Response.json({ error: message }, { status: 502 });
+    return Response.json({ redirectUrl });
+  } catch {
+    await prisma.payment.updateMany({
+      where: { id: attempt.id, status: "PENDING", sessionId: null },
+      data: { status: "FAILED" },
+    });
+    return error("Xendit checkout could not be opened. Please try again.", 502);
   }
 }

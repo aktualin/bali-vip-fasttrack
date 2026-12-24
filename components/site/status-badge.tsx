@@ -1,18 +1,18 @@
 import { humanizeEnum } from "@/lib/format";
 
 const BOOKING_STYLES: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-700",
-  PAYMENT_PAID: "bg-sky-100 text-sky-700",
+  PENDING: "bg-blue-100 text-blue-700",
+  PAYMENT_PAID: "bg-blue-50 text-blue-700",
   CONFIRMED: "bg-emerald-100 text-emerald-700",
-  COMPLETED: "bg-zinc-200 text-zinc-700",
+  COMPLETED: "bg-ivory-200 text-navy-900/60",
   CANCELLED: "bg-red-100 text-red-700",
 };
 
 const PAYMENT_STYLES: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-700",
+  PENDING: "bg-blue-100 text-blue-700",
   PAID: "bg-emerald-100 text-emerald-700",
   FAILED: "bg-red-100 text-red-700",
-  EXPIRED: "bg-zinc-200 text-zinc-600",
+  EXPIRED: "bg-ivory-200 text-navy-900/60",
 };
 
 export function StatusBadge({

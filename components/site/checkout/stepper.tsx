@@ -8,27 +8,34 @@ export function Stepper({ current }: { current: number }) {
         const done = number < current;
         const active = number === current;
         return (
-          <li key={step} className="flex items-center gap-2">
+          <li
+            aria-current={active ? "step" : undefined}
+            aria-label={step}
+            key={step}
+            className="flex items-center gap-2"
+          >
             {index > 0 && (
               <span
                 aria-hidden
-                className={`h-px w-6 sm:w-10 ${done || active ? "bg-sky-500" : "bg-zinc-200"}`}
+                className={`h-px w-6 sm:w-10 ${done || active ? "bg-blue-500" : "bg-ivory-300"}`}
               />
             )}
             <span
               className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
                 done
-                  ? "bg-sky-600 text-white"
+                  ? "bg-blue-50 text-blue-600"
                   : active
-                    ? "bg-sky-600 text-white ring-4 ring-sky-100"
-                    : "bg-zinc-100 text-zinc-400"
+                    ? "bg-blue-600 text-white ring-4 ring-blue-50"
+                    : "bg-ivory-100 text-slate-500"
               }`}
             >
               {done ? "✓" : number}
             </span>
             <span
               className={`hidden text-sm sm:block ${
-                active ? "font-semibold text-zinc-950" : "text-zinc-400"
+                active
+                  ? "max-sm:inline text-xs font-semibold text-navy-900"
+                  : "text-slate-500"
               }`}
             >
               {step}

@@ -16,8 +16,7 @@ export interface AdminRow {
 
 const initialState: AdminFormState = { error: null };
 
-const inputClass =
-  "mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-sky-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50";
+const inputClass = "field";
 
 export function AdminsPanel({
   admins,
@@ -26,16 +25,17 @@ export function AdminsPanel({
   admins: AdminRow[];
   currentAdminId: string;
 }) {
-  const [state, formAction, pending] = useActionState(createAdmin, initialState);
+  const [state, formAction, pending] = useActionState(
+    createAdmin,
+    initialState,
+  );
   const [deletePending, startDelete] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       <section>
-        <h2 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">
-          Admin accounts
-        </h2>
+        <h2 className="text-lg font-semibold text-navy-900">Admin accounts</h2>
         <ul className="mt-4 divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-900 dark:border-zinc-800 dark:bg-zinc-950">
           {admins.map((admin) => (
             <li
@@ -74,47 +74,48 @@ export function AdminsPanel({
           ))}
         </ul>
         {deleteError && (
-          <p role="alert" className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600">
+          <p
+            role="alert"
+            className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600"
+          >
             {deleteError}
           </p>
         )}
       </section>
 
       <section>
-        <h2 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">
-          Add admin
-        </h2>
-        <form
-          action={formAction}
-          className="mt-4 space-y-4 rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950"
-        >
+        <h2 className="text-lg font-semibold text-navy-900">Add admin</h2>
+        <form action={formAction} className="mt-4 space-y-4 form-panel">
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              Name
-            </span>
+            <span className="field-label">Name</span>
             <input name="name" className={inputClass} />
           </label>
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              Email *
-            </span>
+            <span className="field-label">Email *</span>
             <input name="email" type="email" required className={inputClass} />
           </label>
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              Password * (min 8 characters)
-            </span>
-            <input name="password" type="password" required minLength={8} className={inputClass} />
+            <span className="field-label">Password * (min 8 characters)</span>
+            <input
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              className={inputClass}
+            />
           </label>
           {state.error && (
-            <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/50 dark:text-red-400">
+            <p
+              role="alert"
+              className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/50 dark:text-red-400"
+            >
               {state.error}
             </p>
           )}
           <button
             type="submit"
             disabled={pending}
-            className="w-full rounded-xl bg-sky-600 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-60"
+            className="primary-action w-full"
           >
             {pending ? "Creating…" : "Create admin"}
           </button>

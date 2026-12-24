@@ -47,6 +47,12 @@ enum ServiceType {
   BUNDLE
 }
 
+// How an add-on price applies: once per booking, or per passenger.
+enum AddonPricing {
+  PER_BOOKING
+  PER_PERSON
+}
+
 model Airport {
   id       String @id @default(cuid())
   code     String @unique // IATA: DPS, CGK, ...
@@ -80,6 +86,7 @@ model Product {
   exclusions       String[]     @default([])
   importantInfo    String[]     @default([])
   images           ProductImage[]
+  addons           ServiceAddon[]
   bookings         Booking[]
   isActive         Boolean      @default(true)
   isFeatured       Boolean      @default(false)
@@ -100,6 +107,26 @@ model ProductImage {
   order     Int     @default(0)
 
   @@map("product_images")
+}
+
+// Optional extras a guest can tick on top of a service (dynamic, priced).
+// Managed per product in the admin panel; prices stored in USD like products.
+model ServiceAddon {
+  id          String       @id @default(cuid())
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId   String
+  name        String
+  description String?
+  priceUsd    Decimal      @db.Decimal(10, 2)
+  pricing     AddonPricing @default(PER_BOOKING)
+  isActive    Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  bookingAddons BookingAddon[]
+
+  @@index([productId, isActive])
+  @@map("service_addons")
 }
 
 // ---------------------------------------------------------------------------
@@ -128,8 +155,10 @@ enum PaymentStatus {
 }
 
 enum PaymentProvider {
+  XENDIT
   MIDTRANS
   PAYPAL
+  MOCK // development-only simulated gateway (refused in production)
 }
 
 model Booking {
@@ -139,6 +168,7 @@ model Booking {
   productId String
   // Snapshot of the product at booking time (catalog may change later).
   productName     String
+  testRates       Boolean @default(false)
   priceAdultUsd   Decimal @db.Decimal(10, 2)
   priceChildUsd   Decimal @db.Decimal(10, 2)
   priceInfantUsd  Decimal @db.Decimal(10, 2)
@@ -159,6 +189,7 @@ model Booking {
   voucherIssuedAt DateTime?
   notes           String?
   passengers      Passenger[]
+  addons          BookingAddon[]
   payments        Payment[]
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -180,12 +211,30 @@ model Passenger {
   @@map("passengers")
 }
 
+// Snapshot of a chosen add-on at booking time: the catalog add-on may later
+// be renamed/repriced/deleted without rewriting history (addonId SetNull).
+model BookingAddon {
+  id           String        @id @default(cuid())
+  booking      Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId    String
+  addon        ServiceAddon? @relation(fields: [addonId], references: [id], onDelete: SetNull)
+  addonId      String?
+  name         String // snapshot of ServiceAddon.name
+  pricing      AddonPricing // snapshot of how the price applied
+  unitPriceUsd Decimal      @db.Decimal(10, 2) // snapshot of ServiceAddon.priceUsd
+  quantity     Int // 1 for PER_BOOKING, passenger count for PER_PERSON
+
+  @@index([bookingId])
+  @@map("booking_addons")
+}
+
 model Payment {
   id              String          @id @default(cuid())
   booking         Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   bookingId       String
   provider        PaymentProvider @default(MIDTRANS)
   orderId         String          @unique // sent to the gateway, e.g. BVF-<code>-<n>
+  sessionId       String?         @unique
   snapToken       String?
   status          PaymentStatus   @default(PENDING)
   amountUsd       Decimal         @db.Decimal(10, 2)

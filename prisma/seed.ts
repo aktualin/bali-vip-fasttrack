@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { ensureBaliCatalog } from "./bali-catalog";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "bcryptjs";
@@ -582,9 +583,126 @@ async function seedSampleBookings() {
   console.log("Seeded 3 sample bookings");
 }
 
+const ADDONS: {
+  slug: string;
+  name: string;
+  description: string;
+  priceUsd: number;
+  pricing: "PER_BOOKING" | "PER_PERSON";
+  sortOrder: number;
+}[] = [
+  {
+    slug: "vip-fasttrack-departure-with-lounge-dps",
+    name: "Buggy / golf car to gate",
+    description: "Drive straight from the lounge to the aircraft door.",
+    priceUsd: 12,
+    pricing: "PER_BOOKING",
+    sortOrder: 0,
+  },
+  {
+    slug: "vip-fasttrack-departure-with-lounge-dps",
+    name: "Extra lounge guest pass",
+    description: "Bring one more companion into the lounge per pass.",
+    priceUsd: 18,
+    pricing: "PER_PERSON",
+    sortOrder: 1,
+  },
+  {
+    slug: "vip-fasttrack-departure-with-lounge-dps",
+    name: "Flower garland welcome",
+    description: "Traditional Balinese garland for each guest at meet-up.",
+    priceUsd: 9,
+    pricing: "PER_PERSON",
+    sortOrder: 2,
+  },
+  {
+    slug: "meet-greet-arrival-with-transfer-dps",
+    name: "Child car seat",
+    description: "Certified child seat fitted in the transfer vehicle.",
+    priceUsd: 5,
+    pricing: "PER_BOOKING",
+    sortOrder: 0,
+  },
+  {
+    slug: "meet-greet-arrival-with-transfer-dps",
+    name: "Extra-luggage vehicle upgrade",
+    description: "Swap to a van for more than 4 large suitcases.",
+    priceUsd: 20,
+    pricing: "PER_BOOKING",
+    sortOrder: 1,
+  },
+  {
+    slug: "meet-greet-arrival-with-transfer-dps",
+    name: "SIM card setup assist",
+    description: "Agent installs and activates an Indonesian eSIM/SIM.",
+    priceUsd: 7,
+    pricing: "PER_PERSON",
+    sortOrder: 2,
+  },
+  {
+    slug: "evoa-registration-assistance-dps",
+    name: "Express 24h processing",
+    description: "Priority queue with the immigration desk, 24h turnaround.",
+    priceUsd: 35,
+    pricing: "PER_PERSON",
+    sortOrder: 0,
+  },
+  {
+    slug: "evoa-registration-assistance-dps",
+    name: "Document pre-check by agent",
+    description: "Manual review of passport scans before submission.",
+    priceUsd: 10,
+    pricing: "PER_BOOKING",
+    sortOrder: 1,
+  },
+];
+
+async function seedAddons() {
+  let count = 0;
+  for (const addon of ADDONS) {
+    const product = await prisma.product.findUnique({
+      where: { slug: addon.slug },
+      select: { id: true },
+    });
+    if (!product) continue;
+    await prisma.serviceAddon.upsert({
+      where: {
+        // No unique(name, productId) constraint — match manually so the
+        // seed stays idempotent without renaming rows on re-runs.
+        id: await prisma.serviceAddon
+          .findFirst({
+            where: { productId: product.id, name: addon.name },
+            select: { id: true },
+          })
+          .then((row) => row?.id ?? ""),
+      },
+      update: {
+        description: addon.description,
+        priceUsd: addon.priceUsd,
+        pricing: addon.pricing,
+        sortOrder: addon.sortOrder,
+        isActive: true,
+      },
+      create: {
+        productId: product.id,
+        name: addon.name,
+        description: addon.description,
+        priceUsd: addon.priceUsd,
+        pricing: addon.pricing,
+        sortOrder: addon.sortOrder,
+        isActive: true,
+      },
+    });
+    count += 1;
+  }
+  console.log(`Seeded ${count} add-ons`);
+}
+
 async function main() {
   await seedAdmin();
   await seedCatalog();
+  await ensureBaliCatalog(prisma);
+  await seedAddons();
   await seedSampleBookings();
 }
 

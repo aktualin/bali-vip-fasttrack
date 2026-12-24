@@ -17,24 +17,31 @@ interface RowProps {
   onChange: (next: number) => void;
 }
 
-function CounterRow({ label, hint, value, min = 0, max = 20, onChange }: RowProps) {
+function CounterRow({
+  label,
+  hint,
+  value,
+  min = 0,
+  max = 20,
+  onChange,
+}: RowProps) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2">
+    <div className="flex items-center justify-between gap-2 py-3">
       <div>
-        <p className="text-sm font-medium text-zinc-900">{label}</p>
+        <p className="text-sm font-medium text-navy-900">{label}</p>
         <p className="text-xs text-zinc-500">{hint}</p>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           aria-label={`Decrease ${label}`}
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 text-zinc-700 transition hover:border-sky-600 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex size-9 items-center justify-center rounded-full border border-blue-100 bg-blue-50/50 text-lg text-blue-600 transition hover:border-blue-300 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
         >
           −
         </button>
-        <span className="w-6 text-center text-sm font-semibold tabular-nums">
+        <span className="w-5 text-center text-sm font-semibold tabular-nums">
           {value}
         </span>
         <button
@@ -42,7 +49,7 @@ function CounterRow({ label, hint, value, min = 0, max = 20, onChange }: RowProp
           aria-label={`Increase ${label}`}
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 text-zinc-700 transition hover:border-sky-600 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex size-9 items-center justify-center rounded-full border border-blue-100 bg-blue-50/50 text-lg text-blue-600 transition hover:border-blue-300 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
         >
           +
         </button>
@@ -62,7 +69,7 @@ export function PassengerFields({
     <div className="divide-y divide-zinc-100">
       <CounterRow
         label="Adult"
-        hint="min 1 person"
+        hint="At least one adult"
         value={counts.adults}
         min={1}
         onChange={(adults) => onChange({ ...counts, adults })}
@@ -84,8 +91,16 @@ export function PassengerFields({
 }
 
 export function passengerSummary(counts: PassengerCounts): string {
-  const parts = [`${counts.adults} adult`];
-  if (counts.children > 0) parts.push(`${counts.children} child`);
-  if (counts.infants > 0) parts.push(`${counts.infants} infant`);
+  const parts = [
+    `${counts.adults} ${counts.adults === 1 ? "adult" : "adults"}`,
+  ];
+  if (counts.children > 0)
+    parts.push(
+      `${counts.children} ${counts.children === 1 ? "child" : "children"}`,
+    );
+  if (counts.infants > 0)
+    parts.push(
+      `${counts.infants} ${counts.infants === 1 ? "infant" : "infants"}`,
+    );
   return parts.join(", ");
 }

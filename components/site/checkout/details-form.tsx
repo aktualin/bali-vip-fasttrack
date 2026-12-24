@@ -15,11 +15,9 @@ export interface PassengerSlot {
 
 const initialState: DetailsState = { error: null };
 
-const inputClass =
-  "mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:border-sky-600 focus:outline-none";
+const inputClass = "field";
 
-const labelClass =
-  "block text-xs font-semibold uppercase tracking-wide text-zinc-500";
+const labelClass = "field-label";
 
 export function DetailsForm({
   bookingCode,
@@ -32,29 +30,32 @@ export function DetailsForm({
   const [state, formAction, pending] = useActionState(action, initialState);
 
   return (
-    <form action={formAction} className="space-y-8">
-      <section>
-        <h2 className="text-lg font-bold text-zinc-950">Passengers</h2>
+    <form action={formAction} className="space-y-5">
+      <section className="form-panel">
+        <h2 className="font-display text-xl font-semibold text-navy-900">
+          Passengers
+        </h2>
         <p className="mt-1 text-sm text-zinc-500">
           Names must match the travel documents exactly.
         </p>
-        <div className="mt-4 space-y-4">
+        <div className="mt-5 space-y-6">
           {slots.map((slot) => (
-            <fieldset
-              key={slot.index}
-              className="rounded-xl border border-zinc-200 p-4"
-            >
-              <legend className="px-1 text-xs font-bold uppercase tracking-wide text-sky-600">
+            <fieldset key={slot.index} className="min-w-0">
+              <legend className="mb-3 text-sm font-semibold text-blue-600">
                 {slot.label}
               </legend>
-              <input type="hidden" name={`pax-${slot.index}-type`} value={slot.type} />
-              <div className="grid gap-3 sm:grid-cols-3">
+              <input
+                type="hidden"
+                name={`pax-${slot.index}-type`}
+                value={slot.type}
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
                   <span className={labelClass}>First name *</span>
                   <input
                     name={`pax-${slot.index}-first`}
                     required
-                    autoComplete="given-name"
+                    autoComplete={`section-pax${slot.index} given-name`}
                     className={inputClass}
                   />
                 </label>
@@ -63,13 +64,16 @@ export function DetailsForm({
                   <input
                     name={`pax-${slot.index}-last`}
                     required
-                    autoComplete="family-name"
+                    autoComplete={`section-pax${slot.index} family-name`}
                     className={inputClass}
                   />
                 </label>
-                <label className="block">
+                <label className="block sm:col-span-2">
                   <span className={labelClass}>Passport (optional)</span>
-                  <input name={`pax-${slot.index}-passport`} className={inputClass} />
+                  <input
+                    name={`pax-${slot.index}-passport`}
+                    className={inputClass}
+                  />
                 </label>
               </div>
             </fieldset>
@@ -77,9 +81,11 @@ export function DetailsForm({
         </div>
       </section>
 
-      <section>
-        <h2 className="text-lg font-bold text-zinc-950">Flight details</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <section className="form-panel">
+        <h2 className="font-display text-xl font-semibold text-navy-900">
+          Flight details
+        </h2>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className={labelClass}>Airline *</span>
             <input
@@ -101,13 +107,15 @@ export function DetailsForm({
         </div>
       </section>
 
-      <section>
-        <h2 className="text-lg font-bold text-zinc-950">Contact</h2>
+      <section className="form-panel">
+        <h2 className="font-display text-xl font-semibold text-navy-900">
+          Contact
+        </h2>
         <p className="mt-1 text-sm text-zinc-500">
-          We send the booking confirmation and voucher here.
+          We’ll use these details to contact you about your booking.
         </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <label className="block">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="block sm:col-span-2">
             <span className={labelClass}>Full name *</span>
             <input
               name="contactName"
@@ -127,7 +135,7 @@ export function DetailsForm({
             />
           </label>
           <label className="block">
-            <span className={labelClass}>WhatsApp / phone *</span>
+            <span className={labelClass}>Phone *</span>
             <input
               name="contactPhone"
               type="tel"
@@ -138,7 +146,7 @@ export function DetailsForm({
             />
           </label>
         </div>
-        <label className="mt-3 block">
+        <label className="mt-4 block">
           <span className={labelClass}>Notes (optional)</span>
           <textarea
             name="notes"
@@ -161,7 +169,7 @@ export function DetailsForm({
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-xl bg-sky-600 py-3 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-60 sm:w-auto sm:px-10"
+        className="primary-action w-full sm:w-auto"
       >
         {pending ? "Saving…" : "Continue to Payment"}
       </button>

@@ -30,9 +30,7 @@ export interface SearchDefaults {
 const noopSubscribe = () => () => {};
 
 function getTomorrowSnapshot(): string {
-  const earliest = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${earliest.getFullYear()}-${pad(earliest.getMonth() + 1)}-${pad(earliest.getDate())}T${pad(earliest.getHours())}:${pad(earliest.getMinutes())}`;
+  return new Date(Date.now() + (24 + 8) * 3600000).toISOString().slice(0, 16);
 }
 
 const getEmptySnapshot = () => "";
@@ -79,60 +77,67 @@ export function SearchPanel({
   );
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl shadow-sky-900/10 sm:p-6"
-    >
-      <div className="grid gap-4 md:grid-cols-[1.2fr_1.2fr_1fr_auto] md:items-end">
+    <form onSubmit={handleSubmit} className="mt-6">
+      <div className="grid gap-5">
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Airport
-          </span>
+          <span className="field-label">Airport</span>
           <select
             value={airport}
             onChange={(event) => setAirport(event.target.value)}
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:border-sky-600 focus:outline-none"
+            className="field"
           >
-            <option value="">All airports</option>
+            {airports.length > 1 && <option value="">All airports</option>}
             {airports.map((option) => (
               <option key={option.code} value={option.code}>
-                {option.code} — {option.city}
+                {option.code} · {option.city} ·{" "}
+                {option.name
+                  .replace("I Gusti ", "")
+                  .replace(" International Airport", "")}
               </option>
             ))}
           </select>
         </label>
 
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Date & Time
-          </span>
+          <span className="field-label">Date & Time (Bali)</span>
           <input
             type="datetime-local"
             value={dateTime}
             min={minDate || undefined}
             onChange={(event) => setDateTime(event.target.value)}
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:border-sky-600 focus:outline-none"
+            className="field"
           />
         </label>
 
         <div className="relative">
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Passengers
-          </span>
+          <span className="field-label">Passengers</span>
           <button
             type="button"
             onClick={() => setShowPassengers((open) => !open)}
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-left text-sm capitalize focus:border-sky-600 focus:outline-none"
+            aria-expanded={showPassengers}
+            className="field items-center justify-between text-left"
           >
-            {passengerSummary(counts)}
+            <span>{passengerSummary(counts)}</span>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              className={showPassengers ? "rotate-180" : ""}
+              aria-hidden
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
           </button>
           {showPassengers && (
-            <div className="absolute left-0 top-full z-20 mt-2 w-72 rounded-xl border border-zinc-200 bg-white p-3 shadow-lg">
+            <div className="mt-3 rounded-xl bg-slate-50 p-4">
               <PassengerFields counts={counts} onChange={setCounts} />
               <button
                 type="button"
                 onClick={() => setShowPassengers(false)}
-                className="mt-2 w-full rounded-lg bg-sky-600 py-2 text-sm font-medium text-white hover:bg-sky-700"
+                className="mt-3 w-full rounded-xl border border-blue-100 bg-white py-2 text-sm font-semibold text-blue-600"
               >
                 Done
               </button>
@@ -140,10 +145,7 @@ export function SearchPanel({
           )}
         </div>
 
-        <button
-          type="submit"
-          className="rounded-lg bg-sky-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-700 md:mb-0.5"
-        >
+        <button type="submit" className="primary-action">
           Search Airport Service
         </button>
       </div>

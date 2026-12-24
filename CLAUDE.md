@@ -48,10 +48,16 @@ No test runner. Verification is build + lint + runtime E2E (see Verification bel
 - CSRF note: NextAuth form POSTs need `application/x-www-form-urlencoded` (multipart triggers `MissingCSRF`).
 
 ### Payments (`lib/payments/` — keep modular)
-- `types.ts` defines `PaymentAdapter` (createPayment / verifyNotification / parseNotification / describeCharge). `index.ts` factory reads `PAYMENT_PROVIDER`. `midtrans.ts` active; `paypal.ts` is a documented stub — fill the interface, never gateway specifics, into routes/pages.
-- USD→IDR conversion belongs in the adapter (`USD_TO_IDR_RATE`); app code only knows USD.
+- `types.ts` defines `PaymentAdapter` (createPayment / verifyNotification / parseNotification / async describeCharge). `index.ts` factory reads `PAYMENT_PROVIDER`. `midtrans.ts` active; `paypal.ts` is a documented stub — fill the interface, never gateway specifics, into routes/pages.
+- USD→IDR conversion lives in `lib/fx.ts` (NOT the adapters): live rate from free key-less APIs (open.er-api.com → frankfurter.dev), 10-min in-process cache, degrades to `USD_TO_IDR_RATE` env then a hard-coded fallback so a rate-feed outage never blocks a charge. Adapters call `getUsdIdrRate()`/`usdToIdr()`; app code otherwise only knows USD.
+- `mock.ts` = simulated gateway for local E2E (no real keys): `PAYMENT_PROVIDER="mock"` + `ALLOW_MOCK_PAYMENTS="true"` (the latter only needed because `next start` sets NODE_ENV=production; production builds refuse mock without it). Its sheet is `/dev/mock-pay/[orderId]` (request-time data → Suspense wrapper, never `force-dynamic` under cacheComponents) and settles via the same Payment/Booking transitions as the webhook.
 - Webhook `app/api/webhooks/midtrans/route.ts`: verify signature BEFORE any DB write; idempotent (never downgrade PAID); settled payment moves booking `PENDING → PAYMENT_PAID` once.
 - `midtrans-client` ships no types — minimal declarations in `types/midtrans-client.d.ts`.
+
+### Add-ons (dynamic priced extras)
+- `ServiceAddon` (per product: name, description, priceUsd, pricing `PER_BOOKING`|`PER_PERSON`, isActive, sortOrder) managed in admin on the product edit page (`components/admin/addon-manager.tsx`, actions in `app/admin/(panel)/products/actions.ts`). Every mutation calls `updateTag(TAG_PRODUCTS)` + `updateTag("product:<slug>")` or the public page keeps stale add-ons.
+- `createBooking` re-prices add-ons server-side (PER_PERSON × passenger count) and stores `BookingAddon` **snapshots** (name/unitPriceUsd/pricing/quantity, `onDelete: SetNull`) so catalog edits never rewrite booking history. Unknown/inactive addon ids in the payload are rejected, not dropped.
+- Surfaced in: booking panel checkboxes, checkout sidebar, admin booking detail, voucher.
 
 ### Booking pipeline
 - Money is always recomputed server-side from DB prices in integer cents (`app/(site)/airport/actions.ts createBooking`); client totals are display-only.
@@ -61,9 +67,9 @@ No test runner. Verification is build + lint + runtime E2E (see Verification bel
 
 ## Route map
 
-- Public `(site)` group: `/`, `/cari/airport-service`, `/airport/[slug]`, `/booking/[code]` (3-step checkout), `/cek-booking`, `/voucher/[code]`, `/page/[slug]` (static content map in the page file), coming-soon: `/car-rental`, `/tour-package`, `/activity`.
+- Public home `/` uses `app/page.tsx` with its own navigation. Public `(site)` group: `/cari/airport-service`, `/airport/[slug]`, `/booking/[code]` (3-step checkout), `/cek-booking`, `/voucher/[code]`, `/page/[slug]` (static content map in the page file), coming-soon: `/car-rental`, `/tour-package`, `/activity`.
 - Admin `(panel)` group under `/admin`: dashboard, `products` (+`new`, `[id]`), `bookings` (+`[id]`), `admins`; login at `/admin/login` (outside the panel group).
-- API: `/api/auth/[...nextauth]`, `/api/bookings/[code]/payment|status`, `/api/webhooks/midtrans`, `/api/admin/users` (legacy example), `/api/health`.
+- API: `/api/auth/[...nextauth]`, `/api/bookings/[code]/payment|status`, `/api/webhooks/midtrans`, `/api/admin/users` (legacy example), `/api/health`. Dev-only: `/dev/mock-pay/[orderId]` (mock gateway sheet).
 - Route group layouts use plain `{ children }: { children: ReactNode }`; global helper types (`PageProps<"/...">`, `LayoutProps<"/admin">`) exist per generated route (`.next/types/routes.d.ts`) — do NOT import them from `"next"`.
 
 ## Verification (how changes were proven)

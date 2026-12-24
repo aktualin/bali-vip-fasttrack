@@ -11,6 +11,7 @@ export async function getBookingByCode(code: string) {
     where: { code: code.toUpperCase() },
     include: {
       passengers: { orderBy: { type: "asc" } },
+      addons: { orderBy: { name: "asc" } },
       payments: { orderBy: { createdAt: "desc" } },
       product: { select: { slug: true, name: true, locationLabel: true } },
     },
@@ -22,6 +23,7 @@ export async function getBookingByVoucherCode(code: string) {
     where: { voucherCode: code.toUpperCase() },
     include: {
       passengers: { orderBy: { type: "asc" } },
+      addons: { orderBy: { name: "asc" } },
       product: { select: { name: true, locationLabel: true } },
     },
   });

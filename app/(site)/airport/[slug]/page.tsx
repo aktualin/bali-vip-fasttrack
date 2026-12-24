@@ -6,7 +6,6 @@ import { Suspense } from "react";
 
 import { BookingPanel } from "@/components/site/booking-panel";
 import { getProductBySlug } from "@/lib/catalog";
-import { humanizeEnum } from "@/lib/format";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -52,16 +51,16 @@ async function ProductContent({ params, searchParams }: Props) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <nav className="text-xs text-zinc-400" aria-label="Breadcrumb">
-        <Link href="/" className="hover:text-sky-600">
+      <nav className="text-xs text-slate-500" aria-label="Breadcrumb">
+        <Link href="/" className="hover:text-blue-600">
           Home
         </Link>
         <span className="px-1">/</span>
-        <Link href="/cari/airport-service" className="hover:text-sky-600">
+        <Link href="/cari/airport-service" className="hover:text-blue-600">
           Airport Service
         </Link>
         <span className="px-1">/</span>
-        <span className="text-zinc-600">{product.name}</span>
+        <span className="text-navy-900/70">{product.name}</span>
       </nav>
 
       {/* Hero */}
@@ -69,35 +68,27 @@ async function ProductContent({ params, searchParams }: Props) {
         <div>
           <div className="flex items-center gap-2">
             {product.badge && (
-              <span className="rounded-full bg-sky-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                 {product.badge}
               </span>
             )}
-            {product.serviceType && (
-              <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
-                {humanizeEnum(product.serviceType)}
-              </span>
-            )}
           </div>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-zinc-950">
+          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">
             {product.name}
           </h1>
-          <p className="mt-2 text-sm text-zinc-500">
-            <span className="font-semibold text-zinc-700">
+          <p className="mt-2 text-sm text-slate-600">
+            <span className="font-semibold text-navy-900">
               {product.airport?.code}
             </span>{" "}
             — {product.locationLabel}
           </p>
-          <p className="mt-1 text-xs font-medium text-amber-600">
-            Book {product.minAdvanceHours} hours ahead
-          </p>
         </div>
       </div>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_380px]">
-        <div className="min-w-0">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:gap-8 lg:grid-cols-[1fr_380px]">
+        <div className="contents lg:block lg:min-w-0">
           {image && (
-            <div className="relative h-64 w-full overflow-hidden rounded-2xl bg-sky-100 sm:h-80">
+            <div className="relative h-44 w-full overflow-hidden rounded-2xl border border-ivory-200 bg-ivory-100 shadow-[0_8px_28px_#071b3314] sm:h-80">
               <Image
                 src={image.url}
                 alt={image.alt ?? product.name}
@@ -110,9 +101,11 @@ async function ProductContent({ params, searchParams }: Props) {
             </div>
           )}
 
-          <section className="mt-8">
-            <h2 className="text-lg font-bold text-zinc-950">Overview</h2>
-            <div className="mt-3 space-y-3 text-sm leading-7 text-zinc-600">
+          <section className="max-lg:order-3 lg:mt-8">
+            <h2 className="font-display text-xl font-semibold text-navy-900">
+              Overview
+            </h2>
+            <div className="mt-3 space-y-3 text-sm leading-7 text-navy-900/65">
               {product.description.split("\n\n").map((paragraph) => (
                 <p key={paragraph.slice(0, 40)}>{paragraph}</p>
               ))}
@@ -120,17 +113,17 @@ async function ProductContent({ params, searchParams }: Props) {
           </section>
 
           {product.importantInfo.length > 0 && (
-            <section className="mt-8">
-              <h2 className="text-lg font-bold text-zinc-950">
+            <section className="max-lg:order-3 lg:mt-8">
+              <h2 className="font-display text-xl font-semibold text-navy-900">
                 Important Information
               </h2>
               <ul className="mt-3 space-y-2">
                 {product.importantInfo.map((info) => (
                   <li
                     key={info}
-                    className="flex gap-2 text-sm leading-6 text-zinc-600"
+                    className="flex gap-2 text-sm leading-6 text-navy-900/65"
                   >
-                    <span className="mt-0.5 text-sky-600" aria-hidden>
+                    <span className="mt-0.5 text-blue-500" aria-hidden>
                       •
                     </span>
                     {info}
@@ -140,8 +133,8 @@ async function ProductContent({ params, searchParams }: Props) {
             </section>
           )}
 
-          <section className="mt-8 grid gap-5 sm:grid-cols-2">
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-5">
+          <section className="max-lg:order-3 lg:mt-8 grid gap-5 sm:grid-cols-2">
+            <div className="rounded-2xl border border-ivory-200 bg-white p-5 shadow-[0_1px_8px_#071b330a]">
               <h2 className="text-sm font-bold uppercase tracking-wide text-emerald-700">
                 Included
               </h2>
@@ -149,7 +142,7 @@ async function ProductContent({ params, searchParams }: Props) {
                 {product.inclusions.map((item) => (
                   <li
                     key={item}
-                    className="flex gap-2 text-sm leading-6 text-zinc-700"
+                    className="flex gap-2 text-sm leading-6 text-navy-900/70"
                   >
                     <span className="text-emerald-600" aria-hidden>
                       ✓
@@ -159,7 +152,7 @@ async function ProductContent({ params, searchParams }: Props) {
                 ))}
               </ul>
             </div>
-            <div className="rounded-xl border border-red-100 bg-red-50/60 p-5">
+            <div className="rounded-2xl border border-ivory-200 bg-white p-5 shadow-[0_1px_8px_#071b330a]">
               <h2 className="text-sm font-bold uppercase tracking-wide text-red-700">
                 Not Included
               </h2>
@@ -167,7 +160,7 @@ async function ProductContent({ params, searchParams }: Props) {
                 {product.exclusions.map((item) => (
                   <li
                     key={item}
-                    className="flex gap-2 text-sm leading-6 text-zinc-700"
+                    className="flex gap-2 text-sm leading-6 text-navy-900/70"
                   >
                     <span className="text-red-500" aria-hidden>
                       ✕
@@ -180,19 +173,39 @@ async function ProductContent({ params, searchParams }: Props) {
           </section>
         </div>
 
-        <BookingPanel
-          productId={product.id}
-          priceAdultUsd={Number(product.priceAdultUsd)}
-          priceChildUsd={Number(product.priceChildUsd)}
-          priceInfantUsd={Number(product.priceInfantUsd)}
-          minAdvanceHours={product.minAdvanceHours}
-          defaults={{
-            date: dateParam,
-            adults: int(sp.adults, 1),
-            children: int(sp.children, 0),
-            infants: int(sp.infants, 0),
-          }}
-        />
+        {product.priceAdultUsd > 0 ? (
+          <BookingPanel
+            testRates={product.testRates}
+            productId={product.id}
+            priceAdultUsd={Number(product.priceAdultUsd)}
+            priceChildUsd={Number(product.priceChildUsd)}
+            priceInfantUsd={Number(product.priceInfantUsd)}
+            minAdvanceHours={product.minAdvanceHours}
+            addons={product.addons}
+            defaults={{
+              date: dateParam,
+              adults: int(sp.adults, 1),
+              children: int(sp.children, 0),
+              infants: int(sp.infants, 0),
+            }}
+          />
+        ) : (
+          <aside className="rounded-2xl border border-ivory-200 bg-white p-6">
+            <h2 className="font-display text-xl font-semibold">
+              Booking unavailable
+            </h2>
+            <p className="mt-3 text-sm text-slate-600">
+              Rates for this service haven’t been published yet. Please check
+              back before booking.
+            </p>
+            <Link
+              href="/cari/airport-service"
+              className="mt-5 inline-block text-sm font-semibold text-blue-700"
+            >
+              Browse services →
+            </Link>
+          </aside>
+        )}
       </div>
     </div>
   );
@@ -203,7 +216,7 @@ function ProductSkeleton() {
     <div className="mx-auto max-w-6xl animate-pulse px-4 py-8 sm:px-6">
       <div className="h-4 w-64 rounded bg-zinc-100" />
       <div className="mt-4 h-9 w-96 max-w-full rounded bg-zinc-100" />
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_380px]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:gap-8 lg:grid-cols-[1fr_380px]">
         <div className="h-80 rounded-2xl bg-zinc-100" />
         <div className="h-96 rounded-2xl bg-zinc-100" />
       </div>

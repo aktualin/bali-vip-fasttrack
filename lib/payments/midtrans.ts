@@ -8,6 +8,7 @@ import type {
   PaymentAdapter,
   PaymentInput,
 } from "./types";
+import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 import type { PaymentStatus } from "@/lib/generated/prisma/enums";
 
 function env(name: string): string {
@@ -20,7 +21,8 @@ function env(name: string): string {
  * Midtrans Snap adapter.
  *
  * Prices are stored in USD but Midtrans charges integer IDR, so amounts are
- * converted with USD_TO_IDR_RATE at charge time (see describeCharge).
+ * converted at charge time with the live USD→IDR rate from lib/fx (free
+ * public rate APIs, falling back to the USD_TO_IDR_RATE env var offline).
  *
  * Webhook authenticity is verified offline with Midtrans' signature rule:
  *   sha512(order_id + status_code + gross_amount + SERVER_KEY)
@@ -41,25 +43,13 @@ export class MidtransAdapter implements PaymentAdapter {
     return this.snapInstance;
   }
 
-  private get idrRate(): number {
-    const rate = Number(process.env.USD_TO_IDR_RATE ?? "16500");
-    if (!Number.isFinite(rate) || rate <= 0) {
-      throw new Error("USD_TO_IDR_RATE must be a positive number");
-    }
-    return rate;
-  }
-
-  /** USD total → integer IDR that Midtrans will charge. */
-  usdToIdr(totalUsd: number): number {
-    return Math.round(totalUsd * this.idrRate);
-  }
-
-  describeCharge(totalUsd: number): { amount: number; currency: string } {
-    return { amount: this.usdToIdr(totalUsd), currency: "IDR" };
+  async describeCharge(totalUsd: number) {
+    const fx = await getUsdIdrRate();
+    return { amount: usdToIdr(totalUsd, fx.rate), currency: "IDR", rate: fx };
   }
 
   async createPayment(input: PaymentInput): Promise<CreatedPayment> {
-    const grossAmount = this.usdToIdr(input.totalUsd);
+    const grossAmount = (await this.describeCharge(input.totalUsd)).amount;
 
     const [firstName, ...rest] = (input.customer.name ?? "Guest").trim().split(/\s+/);
     const customerDetails: Record<string, string> = {

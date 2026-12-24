@@ -7,12 +7,22 @@ import { formatUsd } from "@/lib/format";
 
 import { PassengerFields, type PassengerCounts } from "./passenger-counter";
 
+export interface BookingPanelAddon {
+  id: string;
+  name: string;
+  description: string | null;
+  priceUsd: number;
+  pricing: "PER_BOOKING" | "PER_PERSON";
+}
+
 interface BookingPanelProps {
+  testRates: boolean;
   productId: string;
   priceAdultUsd: number;
   priceChildUsd: number;
   priceInfantUsd: number;
   minAdvanceHours: number;
+  addons?: BookingPanelAddon[];
   defaults?: {
     date?: string;
     adults?: number;
@@ -24,11 +34,13 @@ interface BookingPanelProps {
 const noopSubscribe = () => () => {};
 
 export function BookingPanel({
+  testRates,
   productId,
   priceAdultUsd,
   priceChildUsd,
   priceInfantUsd,
   minAdvanceHours,
+  addons = [],
   defaults,
 }: BookingPanelProps) {
   const [pending, startTransition] = useTransition();
@@ -41,12 +53,30 @@ export function BookingPanel({
     children: defaults?.children ?? 0,
     infants: defaults?.infants ?? 0,
   });
+  const [addonIds, setAddonIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  const passengerCount = counts.adults + counts.children + counts.infants;
+  const selectedAddons = addons.filter((addon) => addonIds.includes(addon.id));
 
   const total =
     counts.adults * priceAdultUsd +
     counts.children * priceChildUsd +
-    counts.infants * priceInfantUsd;
+    counts.infants * priceInfantUsd +
+    selectedAddons.reduce(
+      (sum, addon) =>
+        sum +
+        addon.priceUsd * (addon.pricing === "PER_PERSON" ? passengerCount : 1),
+      0,
+    );
+
+  function toggleAddon(id: string) {
+    setAddonIds((current) =>
+      current.includes(id)
+        ? current.filter((value) => value !== id)
+        : [...current, id],
+    );
+  }
 
   // Current time must not be read during render (cacheComponents prerender).
   // useSyncExternalStore keeps Date.now() client-only: the static shell gets
@@ -55,13 +85,14 @@ export function BookingPanel({
   // stable across renders.
   const minDateValue = useSyncExternalStore(
     noopSubscribe,
-    () => toLocalInputValue(new Date(Date.now() + minAdvanceHours * 60 * 60 * 1000)),
+    () =>
+      toLocalInputValue(
+        new Date(Date.now() + minAdvanceHours * 60 * 60 * 1000),
+      ),
     () => undefined,
   );
   const dateTooSoon =
-    minDateValue !== undefined &&
-    date !== "" &&
-    new Date(date).getTime() < new Date(minDateValue).getTime();
+    minDateValue !== undefined && date !== "" && date < minDateValue;
 
   function handleBook() {
     setError(null);
@@ -80,6 +111,7 @@ export function BookingPanel({
         adults: counts.adults,
         children: counts.children,
         infants: counts.infants,
+        addonIds,
       });
       // On success the action redirects; we only get here on error.
       if (result?.error) setError(result.error);
@@ -87,17 +119,25 @@ export function BookingPanel({
   }
 
   return (
-    <aside className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-lg lg:sticky lg:top-24">
+    <aside className="form-panel h-fit lg:sticky lg:top-6">
+      {testRates && (
+        <p className="mb-4 text-xs font-medium text-amber-800">
+          Test rates · Local preview only
+        </p>
+      )}
       <div className="flex items-baseline justify-between">
         <div>
-          <p className="text-xs text-zinc-400">Starting from</p>
-          <p className="text-2xl font-bold text-zinc-950">
+          <p className="text-sm text-slate-500">Starting from</p>
+          <p className="font-display text-2xl font-semibold text-navy-900">
             {formatUsd(priceAdultUsd)}
-            <span className="text-sm font-normal text-zinc-400"> / adult</span>
+            <span className="font-sans text-sm font-normal text-slate-500">
+              {" "}
+              / adult
+            </span>
           </p>
         </div>
         {priceChildUsd > 0 && (
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-slate-500">
             Child {formatUsd(priceChildUsd)}
           </p>
         )}
@@ -105,32 +145,76 @@ export function BookingPanel({
 
       <div className="mt-4">
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Flight date
-          </span>
+          <span className="field-label">Flight date & time (Bali)</span>
           <input
             type="datetime-local"
             value={date}
             min={minDateValue}
             onChange={(event) => setDate(event.target.value)}
-            className="w-full rounded-lg border border-zinc-300 px-3 py-2.5 text-sm focus:border-sky-600 focus:outline-none"
+            className="field"
           />
         </label>
-        <p className="mt-1.5 text-xs text-amber-600">
+        <p className="mt-2 text-xs text-slate-500">
           Book at least {minAdvanceHours} hours ahead
         </p>
       </div>
 
-      <div className="mt-3">
-        <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-zinc-500">
-          Passengers
-        </span>
+      <div className="mt-6">
+        <span className="field-label">Passengers</span>
         <PassengerFields counts={counts} onChange={setCounts} />
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-4">
-        <span className="text-sm font-medium text-zinc-500">Total</span>
-        <span className="text-xl font-bold text-zinc-950">
+      {addons.length > 0 && (
+        <fieldset className="mt-4">
+          <legend className="field-label">Add-ons (optional)</legend>
+          <div className="space-y-2">
+            {addons.map((addon) => {
+              const checked = addonIds.includes(addon.id);
+              return (
+                <label
+                  key={addon.id}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 transition ${
+                    checked
+                      ? "border-blue-400 bg-blue-100/40"
+                      : "border-ivory-200 hover:border-blue-300"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleAddon(addon.id)}
+                    className="mt-0.5 h-4 w-4 accent-blue-600"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-medium text-navy-900">
+                        {addon.name}
+                      </span>
+                      <span className="shrink-0 text-sm font-semibold text-blue-600">
+                        +{formatUsd(addon.priceUsd)}
+                      </span>
+                    </span>
+                    {addon.description && (
+                      <span className="mt-0.5 block text-xs leading-5 text-slate-600">
+                        {addon.description}
+                      </span>
+                    )}
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      {addon.pricing === "PER_PERSON"
+                        ? "per passenger"
+                        : "per booking"}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+
+      <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-4">
+        <span className="text-sm font-medium text-slate-600">Total</span>
+        <span className="font-display text-xl font-semibold text-blue-600">
           {formatUsd(total)}
         </span>
       </div>
@@ -148,19 +232,18 @@ export function BookingPanel({
         type="button"
         onClick={handleBook}
         disabled={pending}
-        className="mt-4 w-full rounded-xl bg-sky-600 py-3 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-60"
+        className="primary-action mt-5 w-full"
       >
-        {pending ? "Preparing your booking…" : "Select date & time"}
+        {pending ? "Preparing your booking…" : "Continue to booking"}
       </button>
-      <p className="mt-2 text-center text-[11px] text-zinc-400">
+      <p className="mt-2 text-center text-xs text-slate-500">
         No payment yet — you&rsquo;ll review the details first.
       </p>
     </aside>
   );
 }
 
-/** Format a Date for <input type="datetime-local"> (local, no timezone). */
+/** Airport time for DPS, independent of the visitor’s location. */
 function toLocalInputValue(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return new Date(date.getTime() + 8 * 3600000).toISOString().slice(0, 16);
 }

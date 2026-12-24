@@ -1,65 +1,77 @@
+import Image from "next/image";
 import Link from "next/link";
 
-const NAV_LINKS = [
-  { href: "/cari/airport-service", label: "Airport Service" },
-  { href: "/car-rental", label: "Car Rental" },
-  { href: "/tour-package", label: "Tour Package" },
-  { href: "/activity", label: "Activities" },
-];
+export function Brand() {
+  return (
+    <Link
+      href="/"
+      aria-label="Bali VIP Fasttrack"
+      className="inline-flex shrink-0 items-center gap-2 text-[17px] font-bold tracking-[-.055em] sm:text-xl"
+    >
+      <Image
+        src="/brand/logo-emblem-128.png"
+        alt=""
+        width={40}
+        height={36}
+        className="w-8 sm:w-10"
+      />
+      <span>
+        Bali VIP <span className="text-blue-600">Fasttrack</span>
+      </span>
+    </Link>
+  );
+}
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-600 text-lg font-bold text-white">
-            B
-          </span>
-          <span className="text-sm font-semibold leading-tight tracking-tight sm:text-base">
-            Bali VIP
-            <span className="block text-[11px] font-medium uppercase tracking-widest text-sky-600 sm:text-xs">
-              Fasttrack
-            </span>
-          </span>
-        </Link>
-
-        <nav className="hidden items-center gap-1 md:flex">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="rounded-md px-3 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 hover:text-sky-600"
-            >
-              {link.label}
-            </Link>
-          ))}
+    <header className="border-b border-slate-100 bg-white text-navy-900 print:hidden">
+      <div className="mx-auto flex h-16 max-w-[1232px] items-center justify-between gap-3 px-4 sm:h-19 lg:px-7">
+        <Brand />
+        <nav
+          aria-label="Main"
+          className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex"
+        >
+          <Link href="/cari/airport-service">Airport services</Link>
+          <Link href="/page/about-us">About us</Link>
+          <Link href="/page/faq">Help center</Link>
         </nav>
-
-        <div className="flex items-center gap-3">
-          <span className="rounded-md border border-zinc-300 px-2 py-1 text-xs font-semibold text-zinc-600">
-            USD
+        <div className="flex items-center gap-6 text-sm font-medium">
+          <span className="hidden items-center gap-2 text-slate-600 lg:flex">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden
+            >
+              <circle cx="12" cy="12" r="10" />
+              <ellipse cx="12" cy="12" rx="4" ry="10" />
+              <path d="M2 12h20" />
+            </svg>{" "}
+            EN · USD
           </span>
           <Link
             href="/cek-booking"
-            className="hidden rounded-md bg-zinc-950 px-3 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 sm:block"
+            className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold transition hover:border-blue-200 hover:bg-blue-50 sm:px-4 sm:py-2.5 sm:text-sm"
           >
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              className="hidden text-blue-600 sm:block"
+              aria-hidden
+            >
+              <path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4ZM15 6v12" />
+            </svg>
             My Booking
           </Link>
         </div>
       </div>
-
-      {/* Compact nav for small screens (bottom bar covers Home/Booking/Chat) */}
-      <nav className="flex gap-1 overflow-x-auto border-t border-zinc-100 px-4 py-1.5 md:hidden">
-        {NAV_LINKS.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100"
-          >
-            {link.label}
-          </Link>
-        ))}
-      </nav>
     </header>
   );
 }

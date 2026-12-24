@@ -17,24 +17,20 @@ export function LookupForm({ initialCode }: { initialCode: string }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-end"
+      className="form-panel flex flex-col gap-4 sm:flex-row sm:items-end"
     >
       <label className="flex-1">
-        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-500">
-          Booking code / Invoice number
-        </span>
+        <span className="field-label">Booking code</span>
         <input
+          required
           value={code}
           onChange={(event) => setCode(event.target.value)}
           placeholder="BVF-XXXXXXXX"
-          className="w-full rounded-lg border border-zinc-300 px-3 py-2.5 font-mono text-sm uppercase focus:border-sky-600 focus:outline-none"
+          className="field font-mono uppercase"
         />
       </label>
-      <button
-        type="submit"
-        className="rounded-lg bg-sky-600 px-8 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-700"
-      >
-        Check
+      <button type="submit" className="primary-action">
+        Check booking
       </button>
     </form>
   );

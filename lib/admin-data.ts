@@ -2,6 +2,7 @@ import "server-only";
 
 import type { BookingStatus } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
+import { bookableService, serviceScope } from "@/lib/service-scope";
 
 /**
  * Admin panel data access — request-time reads (never cached): the admin
@@ -24,7 +25,7 @@ export async function getAdminStats() {
         _sum: { totalUsd: true },
       }),
       prisma.booking.groupBy({ by: ["status"], _count: { _all: true } }),
-      prisma.product.count({ where: { isActive: true } }),
+      prisma.product.count({ where: bookableService }),
       prisma.booking.findMany({
         where: { status: { in: REVENUE_STATUSES } },
         select: { productId: true, adults: true, children: true, infants: true },
@@ -49,7 +50,7 @@ export async function getAdminStats() {
   const topProducts =
     perProduct.size > 0
       ? await prisma.product.findMany({
-          where: { id: { in: Array.from(perProduct.keys()) } },
+          where: { ...serviceScope, id: { in: Array.from(perProduct.keys()) } },
           select: { id: true, name: true },
         })
       : [];
@@ -98,6 +99,7 @@ export async function getRecentBookings(take = 8) {
 
 export async function getAdminProducts() {
   return prisma.product.findMany({
+    where: serviceScope,
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: {
       airport: { select: { code: true, city: true } },
@@ -108,8 +110,12 @@ export async function getAdminProducts() {
 
 export async function getAdminProduct(id: string) {
   return prisma.product.findUnique({
-    where: { id },
-    include: { images: { orderBy: { order: "asc" } }, airport: true },
+    where: { id, ...serviceScope },
+    include: {
+      images: { orderBy: { order: "asc" } },
+      airport: true,
+      addons: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+    },
   });
 }
 
@@ -133,6 +139,7 @@ export async function getAdminBooking(id: string) {
     where: { id },
     include: {
       passengers: true,
+      addons: { orderBy: { name: "asc" } },
       payments: { orderBy: { createdAt: "desc" } },
       product: { select: { id: true, name: true, slug: true } },
     },

@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: "%s — Bali VIP Fasttrack",
   },
   description:
-    "Skip the queues at the airport. VIP fast track, meet & greet, lounge access, transfers and eVOA assistance — book online in minutes.",
+    "Compare Fast Track, Meet & Greet and international departure lounges at Bali Ngurah Rai Airport (DPS).",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

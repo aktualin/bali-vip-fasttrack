@@ -28,9 +28,9 @@ export function ProductCard({
   return (
     <Link
       href={href ?? `/airport/${product.slug}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white transition hover:-translate-y-0.5 hover:shadow-lg"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-ivory-200 bg-white transition hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-[0_8px_24px_#071b3314]"
     >
-      <div className="relative h-40 w-full overflow-hidden bg-gradient-to-br from-sky-100 to-sky-200">
+      <div className="relative h-40 w-full overflow-hidden bg-gradient-to-br from-ivory-100 to-ivory-200">
         {product.imageUrl ? (
           <Image
             src={product.imageUrl}
@@ -48,7 +48,7 @@ export function ProductCard({
           </div>
         )}
         {product.badge && (
-          <span className="absolute left-3 top-3 rounded-full bg-sky-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+          <span className="absolute left-3 top-3 rounded-full bg-navy-900/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-300">
             {product.badge}
           </span>
         )}
@@ -56,25 +56,25 @@ export function ProductCard({
 
       <div className="flex flex-1 flex-col p-4">
         {product.airportCode && (
-          <p className="text-xs font-semibold uppercase tracking-wide text-sky-600">
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
             {product.airportCode}
             {product.airportCity ? ` · ${product.airportCity}` : ""}
           </p>
         )}
-        <h3 className="mt-1 font-semibold leading-snug text-zinc-950 group-hover:text-sky-700">
+        <h3 className="mt-1 font-display font-semibold leading-snug text-navy-900 group-hover:text-blue-700">
           {product.name}
         </h3>
-        <p className="mt-1.5 line-clamp-2 flex-1 text-sm text-zinc-500">
+        <p className="mt-1.5 line-clamp-2 flex-1 text-sm text-slate-600">
           {product.shortDescription}
         </p>
-        <div className="mt-4 flex items-end justify-between border-t border-zinc-100 pt-3">
+        <div className="mt-4 flex items-end justify-between border-t border-ivory-200 pt-3">
           <div>
-            <p className="text-[11px] text-zinc-400">Starting from</p>
-            <p className="text-lg font-bold text-zinc-950">
+            <p className="text-[11px] text-slate-500">Starting from</p>
+            <p className="text-lg font-semibold text-blue-600">
               {formatUsd(product.priceFromUsd)}
             </p>
           </div>
-          <span className="rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white transition group-hover:bg-sky-600">
+          <span className="rounded-full bg-navy-900 px-3.5 py-1.5 text-xs font-semibold text-ivory-50 transition group-hover:bg-blue-500 group-hover:text-navy-950">
             View
           </span>
         </div>

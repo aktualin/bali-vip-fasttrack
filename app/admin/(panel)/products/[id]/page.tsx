@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { AddonManager } from "@/components/admin/addon-manager";
 import {
   ProductForm,
   type ProductFormValues,
@@ -61,12 +62,25 @@ async function EditProductForm({ params }: Props) {
     sortOrder: String(product.sortOrder),
   };
 
+  const addonRows = product.addons.map((addon) => ({
+    id: addon.id,
+    name: addon.name,
+    description: addon.description,
+    priceUsd: Number(addon.priceUsd),
+    pricing: addon.pricing,
+    isActive: addon.isActive,
+    sortOrder: addon.sortOrder,
+  }));
+
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
         Edit product
       </h1>
       <ProductForm airports={airports} values={values} />
+      <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+        <AddonManager productId={product.id} addons={addonRows} />
+      </div>
     </div>
   );
 }

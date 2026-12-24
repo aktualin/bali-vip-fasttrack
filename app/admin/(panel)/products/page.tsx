@@ -67,13 +67,13 @@ async function ProductsList() {
                   {product.airport?.code ?? "—"}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
-                  {formatUsd(Number(product.priceAdultUsd))}
+                  {Number(product.priceAdultUsd) > 0 ? formatUsd(Number(product.priceAdultUsd)) : "Set rates"}
                 </td>
                 <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
                   {product._count.bookings}
                 </td>
                 <td className="px-4 py-3">
-                  {product.isActive ? (
+                  {Number(product.priceAdultUsd) === 0 ? "Unpriced" : product.isActive ? (
                     <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold uppercase text-emerald-700">
                       Active
                     </span>

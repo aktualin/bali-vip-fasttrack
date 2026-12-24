@@ -3,17 +3,19 @@ import type {
   ParsedNotification,
   PaymentAdapter,
 } from "./types";
+import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 
 /**
  * PayPal adapter — scaffold only, NOT ACTIVE yet.
  *
  * The checkout flow already supports it structurally: set
  * PAYMENT_PROVIDER="paypal" once implemented, and bookings will route here.
- * PayPal charges natively in USD, so no IDR conversion is needed.
+ * House rule: every gateway charges in IDR (see lib/fx), PayPal included —
+ * IDR is a supported PayPal payment currency.
  *
  * Implementation sketch (Orders v2 API):
  *  - createPayment: POST /v2/checkout/orders { intent: "CAPTURE",
- *    purchase_units: [{ amount: { currency_code: "USD", value } }] }
+ *    purchase_units: [{ amount: { currency_code: "IDR", value } }] }
  *    → return the approve link as redirectUrl and order id as token.
  *  - verifyNotification: verify the webhook signature via
  *    POST /v1/notifications/verify-webhook-signature.
@@ -24,8 +26,9 @@ export class PayPalAdapter implements PaymentAdapter {
   readonly provider = "PAYPAL" as const;
   readonly isActive = false;
 
-  describeCharge(totalUsd: number): { amount: number; currency: string } {
-    return { amount: totalUsd, currency: "USD" };
+  async describeCharge(totalUsd: number) {
+    const fx = await getUsdIdrRate();
+    return { amount: usdToIdr(totalUsd, fx.rate), currency: "IDR", rate: fx };
   }
 
   createPayment(): Promise<CreatedPayment> {

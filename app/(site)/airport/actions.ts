@@ -6,6 +6,8 @@ import { z } from "zod";
 import { generateBookingCode } from "@/lib/booking-code";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ratesFor } from "@/lib/rates";
+import { visibleService } from "@/lib/service-scope";
 
 export interface CreateBookingInput {
   productId: string;
@@ -14,6 +16,8 @@ export interface CreateBookingInput {
   adults: number;
   children: number;
   infants: number;
+  /** Selected optional extras (ServiceAddon ids). */
+  addonIds?: string[];
 }
 
 export interface CreateBookingResult {
@@ -22,10 +26,11 @@ export interface CreateBookingResult {
 
 const createBookingSchema = z.object({
   productId: z.string().min(1),
-  serviceDate: z.string().min(1),
+  serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   adults: z.number().int().min(1).max(50),
   children: z.number().int().min(0).max(50),
   infants: z.number().int().min(0).max(50),
+  addonIds: z.array(z.string().min(1)).max(50).optional(),
 });
 
 /**
@@ -43,7 +48,7 @@ export async function createBooking(
   }
   const { productId, adults, children, infants } = parsed.data;
 
-  const serviceDate = new Date(parsed.data.serviceDate);
+  const serviceDate = new Date(parsed.data.serviceDate + ":00+08:00");
   if (Number.isNaN(serviceDate.getTime())) {
     return { error: "Please choose a valid date & time." };
   }
@@ -54,9 +59,30 @@ export async function createBooking(
     return { error: "Each infant must be accompanied by an adult." };
   }
 
-  const product = await prisma.product.findUnique({ where: { id: productId } });
-  if (!product || !product.isActive) {
+  const product = await prisma.product.findFirst({
+    where: { id: productId, ...visibleService },
+    include: {
+      addons: { where: { isActive: true } },
+    },
+  });
+  if (!product) {
     return { error: "This service is no longer available." };
+  }
+
+  const rates = ratesFor(product);
+  if (!(rates.priceAdultUsd > 0))
+    return { error: "Rates are not yet available." };
+
+  // Add-ons: only active add-ons of this product can be selected; anything
+  // else in the payload is rejected instead of silently dropped.
+  const requestedIds = new Set(parsed.data.addonIds ?? []);
+  const selectedAddons = product.addons.filter((addon) =>
+    requestedIds.has(addon.id),
+  );
+  if (selectedAddons.length !== requestedIds.size) {
+    return {
+      error: "One of the selected add-ons is no longer available.",
+    };
   }
 
   const earliest = Date.now() + product.minAdvanceHours * 60 * 60 * 1000;
@@ -67,10 +93,24 @@ export async function createBooking(
   }
 
   // Money math in integer cents to avoid float drift.
-  const cents =
-    adults * Math.round(Number(product.priceAdultUsd) * 100) +
-    children * Math.round(Number(product.priceChildUsd) * 100) +
-    infants * Math.round(Number(product.priceInfantUsd) * 100);
+  let cents =
+    adults * Math.round(Number(rates.priceAdultUsd) * 100) +
+    children * Math.round(Number(rates.priceChildUsd) * 100) +
+    infants * Math.round(Number(rates.priceInfantUsd) * 100);
+
+  // PER_PERSON add-ons apply to every passenger; PER_BOOKING once only.
+  const passengerCount = adults + children + infants;
+  const addonRows = selectedAddons.map((addon) => {
+    const quantity = addon.pricing === "PER_PERSON" ? passengerCount : 1;
+    cents += quantity * Math.round(Number(addon.priceUsd) * 100);
+    return {
+      addonId: addon.id,
+      name: addon.name,
+      pricing: addon.pricing,
+      unitPriceUsd: addon.priceUsd,
+      quantity,
+    };
+  });
   const totalUsd = cents / 100;
 
   // Booking codes are unique by constraint; retry a few times on collision.
@@ -82,14 +122,13 @@ export async function createBooking(
           code: generateBookingCode(),
           productId: product.id,
           productName: product.name,
-          priceAdultUsd: product.priceAdultUsd,
-          priceChildUsd: product.priceChildUsd,
-          priceInfantUsd: product.priceInfantUsd,
+          ...rates,
           serviceDate,
           adults,
           children,
           infants,
           totalUsd,
+          addons: { create: addonRows },
         },
         select: { code: true },
       });

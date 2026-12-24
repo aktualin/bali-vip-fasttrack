@@ -1,0 +1,1 @@
+ALTER TABLE "bookings" ADD COLUMN "testRates" BOOLEAN NOT NULL DEFAULT false;
