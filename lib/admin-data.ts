@@ -127,6 +127,14 @@ export async function getAdminProduct(id: string) {
       images: { orderBy: { order: "asc" } },
       airport: true,
       addons: { include: { group: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+      // 1-1 tour extension (null for non-tour products); stops/tiers come
+      // pre-sorted so the admin editor renders in public order.
+      tourInfo: {
+        include: {
+          stops: { orderBy: [{ day: "asc" }, { sortOrder: "asc" }] },
+          tiers: { orderBy: { pax: "asc" } },
+        },
+      },
     },
   });
 }
