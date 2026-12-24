@@ -1,9 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ActivityDirectory } from "@/components/site/activity-directory";
 import { listActivities, type ActivityParams } from "@/lib/activities";
-import { formatUsd } from "@/lib/format";
 
 export const metadata = {
   title: "Activities",
@@ -36,12 +35,11 @@ async function Catalog({
 }: {
   searchParams: Promise<ActivityParams>;
 }) {
-  const { filters, categories, countries, products, total, page, hasNext } =
+  const { filters, categories, countries, products, total, page } =
     await listActivities(await searchParams);
   const query = new URLSearchParams(
     Object.entries(filters).filter(([, value]) => value),
   );
-  const pageLink = (n: number) => `/activity?${query.toString()}&page=${n}`;
 
   return (
     <>
@@ -129,61 +127,16 @@ async function Catalog({
             : "There are no activities listed yet. Please check back later."}
         </p>
       )}
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map((product) => {
-          const image = product.images[0];
-          const price = Number(product.priceAdultUsd);
-          return (
-            <Link
-              key={product.slug}
-              href={`/activity/${encodeURIComponent(product.slug)}`}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-ivory-200 shadow-sm transition hover:shadow-lg"
-            >
-              {image && (
-                <Image
-                  src={image.url}
-                  alt={image.alt ?? ""}
-                  width={600}
-                  height={360}
-                  unoptimized
-                  className="aspect-[5/3] w-full object-cover"
-                />
-              )}
-              <div className="flex flex-1 flex-col gap-3 p-5">
-                <p className="text-xs font-semibold text-blue-700">
-                  {[product.badge, product.locationLabel, product.country]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <h2 className="text-xl font-semibold group-hover:text-blue-700">
-                  {product.name}
-                </h2>
-                <p className="mb-2 line-clamp-3 text-sm leading-6 text-navy-600">
-                  {product.shortDescription}
-                </p>
-                <div className="mt-auto flex justify-between border-t border-ivory-200 pt-4 text-sm font-semibold">
-                  <span>
-                    {price > 0
-                      ? `USD ${formatUsd(price)} / adult`
-                      : "Price unavailable"}
-                  </span>
-                  <span className="text-blue-700">Details →</span>
-                </div>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-      {(page > 1 || hasNext) && (
-        <nav
-          aria-label="Activity pages"
-          className="mt-8 flex justify-center gap-6 font-semibold text-blue-700"
-        >
-          {page > 1 && <Link href={pageLink(page - 1)}>← Previous</Link>}
-          <span className="text-navy-600">Page {page}</span>
-          {hasNext && <Link href={pageLink(page + 1)}>More activities →</Link>}
-        </nav>
-      )}
+      {/* Scroll-down pagination: the whole filtered list goes to the client
+          directory; `page` only seeds how many chunks the SSR HTML contains.
+          The key re-mounts the grid on every filter/page navigation so the
+          scroll depth re-seeds to the first chunk of the new result set. */}
+      <ActivityDirectory
+        key={`${query.toString()}|${page}`}
+        rows={products}
+        total={total}
+        initialPage={page}
+      />
     </>
   );
 }
