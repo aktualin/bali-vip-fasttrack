@@ -88,6 +88,8 @@ model Product {
   addons           ServiceAddon[]
   addonGroups      AddonGroup[]
   bookings         Booking[]
+  // 1-1 tour extension (see TourPackageInfo below); null for non-tour products.
+  tourInfo         TourPackageInfo?
   isActive         Boolean      @default(true)
   isFeatured       Boolean      @default(false)
   sortOrder        Int          @default(0)
@@ -253,6 +255,65 @@ model BookingAddon {
 
   @@index([bookingId])
   @@map("booking_addons")
+}
+
+// ---------------------------------------------------------------------------
+// Tour packages (tondest-style catalog extension, appended last so parallel
+// branches editing Product/ServiceAddon/BookingAddon merge cleanly)
+// ---------------------------------------------------------------------------
+
+// Tour-specific catalog data hanging 1-1 off a Product whose category is
+// TOUR_PACKAGE. The relation is one-sided on purpose: the Product model is
+// untouched so the shared booking/add-on pipeline stays product-based and
+// schema merges with the add-on branch stay additive.
+model TourPackageInfo {
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String  @id
+  // Destination grouping key for /tour-package?loc= (e.g. "Bali").
+  destination  String
+  durationDays Int     @default(1)
+  nights       Int     @default(0)
+  // Card/badge label, tondest shows "ALL-IN".
+  packageTag   String?
+  // Emoji-prefixed bullet lines on the detail page.
+  highlights   String[] @default([])
+  termsAndConditions String?
+  stops        TourItineraryStop[]
+  tiers        TourPriceTier[]
+
+  @@map("tour_package_infos")
+}
+
+// Itinerary entries, day = 1..N. Single-day tours render all stops as one
+// check-list; multi-day tours group stops into per-day accordions — one
+// structure covers both tondest itinerary variants.
+model TourItineraryStop {
+  id          String          @id @default(cuid())
+  tour        TourPackageInfo @relation(fields: [tourInfoId], references: [productId], onDelete: Cascade)
+  tourInfoId  String
+  day         Int             @default(1)
+  name        String
+  description String?
+  // e.g. "Admission Ticket Included", "Hotel"
+  tags        String[]        @default([])
+  sortOrder   Int             @default(0)
+
+  @@index([tourInfoId, day, sortOrder])
+  @@map("tour_itinerary_stops")
+}
+
+// "Price by group size": per-pax price when the total party size equals pax.
+// Empty list = flat product pricing. Server-side pricing only; the client
+// total is display-only (same rule as createBooking).
+model TourPriceTier {
+  id             String          @id @default(cuid())
+  tour           TourPackageInfo @relation(fields: [tourInfoId], references: [productId], onDelete: Cascade)
+  tourInfoId     String
+  pax            Int
+  pricePerPaxUsd Decimal         @db.Decimal(10, 2)
+
+  @@unique([tourInfoId, pax])
+  @@map("tour_price_tiers")
 }
 
 // Money in the database is USD-only (house rule). IDR is derived at charge

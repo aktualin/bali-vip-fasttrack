@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { ensureAddonCatalog } from "./addon-catalog";
 import { ensureBaliCatalog } from "./bali-catalog";
+import { seedTours } from "./seed-tours";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "bcryptjs";
@@ -586,6 +587,7 @@ async function main() {
   await seedCatalog();
   await ensureBaliCatalog(prisma);
   await ensureAddonCatalog(prisma);
+  await seedTours(prisma);
   await seedSampleBookings();
 }
 
