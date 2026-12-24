@@ -5,7 +5,7 @@ import {
   SearchPanel,
   type AirportOption,
 } from "@/components/site/search-panel";
-import { CategorySearch } from "./category-search";
+import { getTourCountries, getTourDestinations } from "@/lib/tour-catalog";
 import { ServiceIcon } from "./service-icon";
 import styles from "./travel-hero.module.css";
 
@@ -16,6 +16,13 @@ const categories = [
 ] as const;
 
 export async function TravelHero({ airports }: { airports: AirportOption[] }) {
+  // Cached reads ("use cache" in lib/tour-catalog), prerender-safe. The
+  // SearchPanel pill rail is the single category tab bar: it owns every
+  // panel, including the tour destination search fed by these counts.
+  const [tourCountries, tourDestinations] = await Promise.all([
+    getTourCountries(),
+    getTourDestinations(),
+  ]);
   return (
     <section className={styles.hero}>
       <div className={styles.photo} aria-hidden>
@@ -50,7 +57,11 @@ export async function TravelHero({ airports }: { airports: AirportOption[] }) {
           Ngurah Rai International Airport (DPS)
         </p>
         <div className={styles.finder}>
-          <CategorySearch airportPanel={<SearchPanel airports={airports} />} />
+          <SearchPanel
+            airports={airports}
+            tourCountries={tourCountries}
+            tourDestinations={tourDestinations.slice(0, 5)}
+          />
         </div>
         <nav className={styles.categories} aria-label="Travel services">
           {categories.map((category) => (

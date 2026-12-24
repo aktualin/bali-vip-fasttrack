@@ -1,6 +1,10 @@
 "use client";
 
 import { categories as productCategories } from "@/lib/categories";
+import type {
+  TourCountryOption,
+  TourDestinationOption,
+} from "@/lib/tour-catalog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -39,12 +43,15 @@ function getTomorrowSnapshot(): string {
 const getEmptySnapshot = () => "";
 
 /**
- * tiket.com-style search card: a white pill tab bar (Airport Service /
- * Car Rental / Tour Package / Activities) stacked over the top edge of a
- * floating white card holding an airport + date & time + passenger form
- * that submits to /cari/airport-service. The airport picker groups
- * airports by country with a "List All" entry. Only Airport Service has a
- * live search form; the other category tabs link to their directories.
+ * tiket.com-style search card: a single white pill tab bar (Airport
+ * Service / Car Rental / Tour Package / Activities) stacked over the top
+ * edge of a floating white card. This rail is the ONLY category tab bar on
+ * the page — it switches every panel inside the card: the airport + date &
+ * time + passenger form that submits to /cari/airport-service (airport
+ * picker groups airports by country with a "List All" entry), the tour
+ * country/destination search when tour data is passed in, and a
+ * coming-soon note with a directory link for the categories without a
+ * live panel yet.
  */
 const categories = [
   { key: "airport", icon: "✈️", label: "Airport Service" },
@@ -89,9 +96,15 @@ function ClearButton({
 export function SearchPanel({
   airports,
   defaults,
+  tourCountries,
+  tourDestinations,
 }: {
   airports: AirportOption[];
   defaults?: SearchDefaults;
+  /** Live tour counts for the Tour Package tab's dropdown; without them
+   * the tab falls back to the coming-soon panel with a directory link. */
+  tourCountries?: TourCountryOption[];
+  tourDestinations?: TourDestinationOption[];
 }) {
   const router = useRouter();
   const [category, setCategory] = useState<CategoryKey>("airport");
@@ -157,7 +170,7 @@ export function SearchPanel({
               role="tab"
               aria-selected={category === item.key}
               onClick={() => setCategory(item.key)}
-              className={`flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm transition sm:px-4 ${
+              className={`flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm transition outline-[#1668c9] outline-offset-2 focus-visible:outline-2 sm:px-4 ${
                 category === item.key
                   ? "bg-[#e3efff] font-bold text-[#1668c9]"
                   : "font-semibold text-[#5a6a80] hover:bg-[#f2f6fb] hover:text-[#112038]"
@@ -421,14 +434,29 @@ export function SearchPanel({
               </button>
             </form>
           </>
-        ) : activeCategory && "directory" in activeCategory ? (
-          <Link
-            className="primary-action mt-5 w-full"
-            href={activeCategory.directory}
-          >
-            Browse {activeCategory.label} →
-          </Link>
-        ) : null}
+        ) : category === "tour" && tourCountries && tourDestinations ? (
+          <TourSearch
+            countries={tourCountries}
+            destinations={tourDestinations}
+          />
+        ) : (
+          /* Coming-soon panel: status note plus the category directory link
+             (car rental / activities / tour fallback). */
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-[#f5f7fa] px-4 py-3">
+            <p className="text-sm text-[#71829a]">
+              {activeCategory?.label} is coming soon — airport services are
+              open for booking now.
+            </p>
+            {activeCategory && "directory" in activeCategory ? (
+              <Link
+                href={activeCategory.directory}
+                className="rounded-[8px] bg-[#2b7de9] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1f6bd2]"
+              >
+                Browse {activeCategory.label} →
+              </Link>
+            ) : null}
+          </div>
+        )}
 
         {/* Info row under a thin divider: real site feature (booking lookup),
             no invented discounts. */}
@@ -456,6 +484,151 @@ export function SearchPanel({
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Tour Package panel inside the card: free-text search over countries and
+ * destinations with a dropdown of live package counts, deep-linking into
+ * /tour-package (?q / ?country / ?loc). Ported from the old hero tab widget
+ * so the single pill rail owns every category panel.
+ */
+function TourSearch({
+  countries,
+  destinations,
+}: {
+  countries: TourCountryOption[];
+  destinations: TourDestinationOption[];
+}) {
+  const router = useRouter();
+  const [draft, setDraft] = useState("");
+  const [open, setOpen] = useState(false);
+
+  const trimmed = draft.trim().toLowerCase();
+  const shownDestinations = trimmed
+    ? destinations.filter(
+        (option) =>
+          option.destination.toLowerCase().includes(trimmed) ||
+          option.country.toLowerCase().includes(trimmed),
+      )
+    : destinations;
+  const shownCountries = trimmed
+    ? countries.filter((option) =>
+        option.country.toLowerCase().includes(trimmed),
+      )
+    : countries;
+
+  return (
+    <div className="relative mt-5">
+      <form
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          router.push(
+            trimmed
+              ? `/tour-package?q=${encodeURIComponent(draft.trim())}`
+              : "/tour-package",
+          );
+        }}
+        className="flex min-h-16 items-center gap-3 rounded-[10px] bg-[#f5f7fa] px-4 py-2"
+      >
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          className="shrink-0 text-[#8a97a8]"
+          aria-hidden
+        >
+          <circle cx="10.5" cy="10.5" r="7.5" />
+          <path d="m16 16 6 6" strokeLinecap="round" />
+        </svg>
+        <input
+          value={draft}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setOpen(true);
+          }}
+          placeholder="Search country or destination…"
+          aria-label="Search country or destination"
+          className="min-w-0 flex-1 bg-transparent text-[15px] font-bold text-[#112038] outline-none placeholder:font-medium placeholder:text-[#7d8ba0]"
+        />
+        <button
+          type="submit"
+          className="shrink-0 cursor-pointer rounded-[8px] bg-[#2b7de9] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1f6bd2]"
+        >
+          Search Tours
+        </button>
+      </form>
+
+      {open && (shownCountries.length > 0 || shownDestinations.length > 0) && (
+        // preventDefault on mousedown keeps the input focused, so the panel
+        // stays mounted until the click on a destination link completes
+        // (otherwise onBlur unmounts it mid-click and the click lands on
+        // whatever sits beneath the dropdown).
+        <div
+          onMouseDown={(event) => event.preventDefault()}
+          className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-[#edf1f6] bg-white p-4 shadow-[0_18px_50px_#071b3329]"
+        >
+          {shownCountries.length > 0 && (
+            <>
+              <p className="text-xs font-bold tracking-wide text-[#8a97a8] uppercase">
+                Countries
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {shownCountries.map((option) => (
+                  <Link
+                    key={option.country}
+                    href={`/tour-package?country=${encodeURIComponent(option.country)}`}
+                    className="flex items-center gap-2 rounded-full border border-[#e4e9f0] px-4 py-2 text-sm hover:border-[#9cc4ff] hover:bg-[#e3efff]"
+                  >
+                    <span className="font-semibold text-[#112038]">
+                      {option.country}
+                    </span>
+                    <span className="text-xs text-[#8a97a8]">
+                      {option.count} packages
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
+          {shownDestinations.length > 0 && (
+            <>
+              <p className="mt-4 text-xs font-bold tracking-wide text-[#8a97a8] uppercase">
+                Popular destinations
+              </p>
+              <ul className="mt-2 divide-y divide-[#edf1f6]">
+                {shownDestinations.map((option) => (
+                  <li key={`${option.country}-${option.destination}`}>
+                    <Link
+                      href={`/tour-package?loc=${encodeURIComponent(option.destination)}`}
+                      className="flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 hover:bg-[#f2f6fb]"
+                    >
+                      <span>
+                        <span className="block font-semibold text-[#112038]">
+                          {option.destination}
+                        </span>
+                        <span className="block text-xs text-[#8a97a8]">
+                          {option.country}
+                        </span>
+                      </span>
+                      <span className="rounded-full bg-[#e3efff] px-3 py-1 text-xs font-semibold text-[#1668c9]">
+                        {option.count} packages
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
