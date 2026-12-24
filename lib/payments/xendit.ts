@@ -59,6 +59,21 @@ export const notification = z
       event === "payment_session." + data.status.toLowerCase(),
   );
 
+/**
+ * Loose first pass over any webhook body. Xendit delivers EVERY subscribed
+ * event type to the one configured callback URL (payment_token.*, payment.*,
+ * …), and a 4xx on those makes Xendit retry up to 6 times — pointless noise.
+ * The route uses this to ack unrelated events with 200 and applies the strict
+ * `notification` schema only to payment_session.* events.
+ */
+export const eventEnvelope = z.object({
+  event: z.string().min(1),
+});
+
+export function isSessionEvent(event: string) {
+  return event.startsWith("payment_session.");
+}
+
 async function requestSession(path: string, payload?: object) {
   const key = process.env.XENDIT_SECRET_KEY_TOKEN?.trim();
   if (!key) throw new Error("Xendit not configured");
