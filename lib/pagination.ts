@@ -8,11 +8,15 @@
  * - Default page size is 12 items everywhere (matches the Activities
  *   catalog's "12 per page" navigation).
  *
- * Server-rendered lists (admin tables, Activities-style catalogs) paginate
- * with `pageHref()` + <Link>. Client-filtered catalogs (ServiceDirectory)
- * keep filter state in the client and paginate with `components/site/
- * list-pagination.tsx`, optionally mirroring the page into the URL via
- * `window.history.replaceState` (never during render).
+ * Server-rendered ADMIN lists paginate with numbered links:
+ * `components/admin/pagination.tsx` (AdminPagination) + `pageHref()`.
+ *
+ * USER-facing (public) catalogs never show numbered controls — they
+ * paginate by scrolling: `components/site/infinite-scroll.tsx` appends one
+ * PER_PAGE chunk at a time via IntersectionObserver. Owners keep filter
+ * state client-side, seed the initial chunk count from `?page=` (deep
+ * links), and mirror progress back into the URL with
+ * `window.history.replaceState` in handlers (never during render).
  */
 
 /** Default items per page across admin tables and public catalogs. */
