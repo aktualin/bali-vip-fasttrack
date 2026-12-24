@@ -35,7 +35,7 @@ npm run db:seed             # admin awal + 8 bandara + 10 produk + 3 booking con
 npm run dev                 # http://localhost:3000
 ```
 
-**Login admin:** http://localhost:3000/admin/login —
+**Login admin:** http://localhost:3000/admin/_/signin —
 `admin@bali-vip-fasttrack.test` / `Admin123!`
 (override: `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
 

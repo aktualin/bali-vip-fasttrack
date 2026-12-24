@@ -3,5 +3,5 @@
 import { signOut } from "@/auth";
 
 export async function signOutAdmin() {
-  await signOut({ redirectTo: "/admin/login" });
+  await signOut({ redirectTo: "/admin/_/signin" });
 }

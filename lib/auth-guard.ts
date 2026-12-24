@@ -16,7 +16,7 @@ export async function requireAdmin() {
   // Admin-only auth: the only accounts that exist are administrators, so
   // holding a session at all is sufficient. No other roles exist.
   if (!session?.user) {
-    redirect("/admin/login");
+    redirect("/admin/_/signin");
   }
   return session;
 }

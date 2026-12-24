@@ -34,12 +34,13 @@ No test runner. Verification is build + lint + runtime E2E (see Verification bel
 - Anything reading `cookies()`/`searchParams`/`params` or `Date.now()` in a **Client Component** must not run during prerender:
   - Server components: wrap the reading subtree in `<Suspense>` (pattern: `app/admin/(panel)/page.tsx`, `app/(site)/booking/[code]/page.tsx`).
   - Client components: read time via `useSyncExternalStore` with an empty/undefined server snapshot (pattern: `components/site/search-panel.tsx`, `booking-panel.tsx`). `setState` inside `useEffect` is banned by lint (`react-hooks/set-state-in-effect`).
+  - Client navigation hooks (`usePathname` etc.) in a shared layout: push the read to the smallest leaf and wrap it in its own `<Suspense>` with a deterministic fallback, else instant-navigation validation fails on routes with dynamic params. Pattern: `components/admin/admin-shell.tsx` — the shell reads no dynamic API; only the per-link leaf `ActiveNavLink` calls `usePathname`, suspended per nav item; the signed-in email streams through `components/admin/admin-identity.tsx` in a `<Suspense>` in the layout (RSC prop into the shell); `signOutAdmin` arrives as a server-action prop. Collapse/drawer state is plain `useState` (the layout is not remounted on client navigation, so it survives).
 - Catalog reads use `'use cache'` + `cacheTag(TAG_PRODUCTS | TAG_AIRPORTS)` + `cacheLife("hours")` in `lib/catalog.ts`. **Every admin mutation of products must call `updateTag(TAG_PRODUCTS)`** (and `updateTag("product:<slug>")` where relevant) — see `app/admin/(panel)/products/actions.ts`.
 - Prisma `Decimal` values cannot cross the RSC boundary — map rows to plain DTOs with `Number(...)` first (`lib/product-dto.ts`).
 - After server-action mutations that change what the current page shows, call `refresh()` from `next/cache` (not `router.refresh()` server-side).
 
 ### Proxy vs. real authorization
-- `proxy.ts` (Next 16 rename of middleware) is an **optimistic** gate: matcher `/admin/:path*`, `authorized` callback in edge-safe `auth.config.ts` keeps `/admin/login` public. The validator only accepts `export const proxy = auth` / plain function exports — **not** destructured exports.
+- `proxy.ts` (Next 16 rename of middleware) is an **optimistic** gate: matcher `/admin/:path*`, `authorized` callback in edge-safe `auth.config.ts` keeps `/admin/_/signin` public. The validator only accepts `export const proxy = auth` / plain function exports — **not** destructured exports.
 - Real enforcement lives next to the data: `requireAdmin()` (Server Components, inside Suspense), `await requireAdmin()` inside every admin server action, and `await auth()` checks inside admin API route handlers. Public booking APIs are gated by unguessable codes + state rules (status must be PENDING, details complete).
 
 ### Auth split (NextAuth v5 beta.32)
@@ -68,7 +69,7 @@ No test runner. Verification is build + lint + runtime E2E (see Verification bel
 ## Route map
 
 - Public home `/` uses `app/page.tsx` with its own navigation. Public `(site)` group: `/cari/airport-service`, `/airport/[slug]`, `/booking/[code]` (3-step checkout), `/cek-booking`, `/voucher/[code]`, `/page/[slug]` (static content map in the page file), coming-soon: `/car-rental`, `/tour-package`, `/activity`.
-- Admin `(panel)` group under `/admin`: dashboard, `products` (+`new`, `[id]`), `bookings` (+`[id]`), `admins`; login at `/admin/login` (outside the panel group).
+- Admin `(panel)` group under `/admin`: dashboard, `products` (+`new`, `[id]`), `bookings` (+`[id]`), `admins`; login at `/admin/_/signin` (outside the panel group — folder on disk is `app/admin/%5F/signin` because a bare `_` folder is a Next *private folder*; `%5F` is the escape hatch for a literal-underscore URL segment).
 - API: `/api/auth/[...nextauth]`, `/api/bookings/[code]/payment|status`, `/api/webhooks/midtrans`, `/api/admin/users` (legacy example), `/api/health`. Dev-only: `/dev/mock-pay/[orderId]` (mock gateway sheet).
 - Route group layouts use plain `{ children }: { children: ReactNode }`; global helper types (`PageProps<"/...">`, `LayoutProps<"/admin">`) exist per generated route (`.next/types/routes.d.ts`) — do NOT import them from `"next"`.
 
