@@ -20,17 +20,20 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
 
 interface CategorySearchTabsProps {
   airportPanel: ReactNode;
+  carPanel: ReactNode;
   tourCountries: TourCountryOption[];
   tourDestinations: TourDestinationOption[];
 }
 
 /**
  * Home hero finder with tondest's four category tabs. The airport tab keeps
- * the existing SearchPanel; the tour tab adds the country/destination
- * dropdown; car rental and activities point at their (coming-soon) routes.
+ * the existing SearchPanel; the car tab renders the live car-rental search;
+ * the tour tab adds the country/destination dropdown; activities point at
+ * their (coming-soon) route.
  */
 export function CategorySearchTabs({
   airportPanel,
+  carPanel,
   tourCountries,
   tourDestinations,
 }: CategorySearchTabsProps) {
@@ -68,13 +71,7 @@ export function CategorySearchTabs({
             destinations={tourDestinations}
           />
         )}
-        {tab === "car" && (
-          <SimpleTabPanel
-            href="/car-rental"
-            cta="Browse Cars"
-            placeholder="Car rental is coming soon — browse the route"
-          />
-        )}
+        {tab === "car" && carPanel}
         {tab === "activity" && (
           <SimpleTabPanel
             href="/activity"

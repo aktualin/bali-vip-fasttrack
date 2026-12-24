@@ -20,6 +20,7 @@ import {
 } from "@/components/site/checkout/details-form";
 import { PaymentStep } from "@/components/site/checkout/payment-step";
 import { ServiceSummary } from "@/components/site/checkout/summary";
+import { RentalDetailsForm } from "@/components/site/checkout/rental-details-form";
 import { Stepper } from "@/components/site/checkout/stepper";
 import { StatusBadge } from "@/components/site/status-badge";
 import { getBookingByCode } from "@/lib/bookings";
@@ -101,11 +102,32 @@ async function Checkout({ params }: Props) {
     month: "short",
     year: "numeric",
   });
+  const rental = booking.rentalStart !== null;
+  const rentalEndDay = booking.rentalEnd
+    ? booking.rentalEnd.toLocaleDateString("en-GB", {
+        timeZone: "Asia/Makassar",
+        weekday: "long",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
+  const rentalEndParts = booking.rentalEnd
+    ? baliDateParts(booking.rentalEnd)
+    : null;
   const summary = {
     productName: booking.productName,
-    location: airportLabel(booking),
-    dateTime: `${day} · ${parts.time}`,
-    passengers: `${category === "CAR_RENTAL" ? "1 car · " : ""}Adult: ${booking.adults} · Child: ${booking.children} · Infant: ${booking.infants}`,
+    location: rental
+      ? (booking.product.carProfile?.area ?? booking.product.locationLabel)
+      : airportLabel(booking),
+    dateTime: rental
+      ? `${day} · ${parts.time} → ${rentalEndDay} · ${rentalEndParts?.time}`
+      : `${day} · ${parts.time}`,
+    passengers: rental
+      ? `${booking.rentalPackageName ?? "Package"} · ${booking.rentalDays ?? 1} day(s) · ${
+          booking.rentalDriverOption === "SELF_DRIVE" ? "Self-drive" : "With Driver"
+        }`
+      : `${category === "CAR_RENTAL" ? "1 car · " : ""}Adult: ${booking.adults} · Child: ${booking.children} · Infant: ${booking.infants}`,
     passengerCount: passengers,
     flight: booking.flightNumber
       ? [booking.airline, booking.flightNumber].filter(Boolean).join(" ")
@@ -152,18 +174,30 @@ async function Checkout({ params }: Props) {
             summary={summary}
           />
         ) : step === 2 ? (
-          <DetailsForm
-            bookingCode={booking.code}
-            slots={slots}
-            initial={detailsInitial(booking, slots, hasAddons)}
-            summaryPanel={
+          rental ? (
+            <div className="checkout-grid">
+              <RentalDetailsForm
+                bookingCode={booking.code}
+                initial={rentalDetailsInitial(booking)}
+              />
               <ServiceSummary summary={summary} items={booking.addons}>
-                <button className="checkout-next" type="submit">
-                  Continue to Payment
-                </button>
+                <></>
               </ServiceSummary>
-            }
-          />
+            </div>
+          ) : (
+            <DetailsForm
+              bookingCode={booking.code}
+              slots={slots}
+              initial={detailsInitial(booking, slots, hasAddons)}
+              summaryPanel={
+                <ServiceSummary summary={summary} items={booking.addons}>
+                  <button className="checkout-next" type="submit">
+                    Continue to Payment
+                  </button>
+                </ServiceSummary>
+              }
+            />
+          )
         ) : (
           <div className="checkout-grid">
             <div className="min-w-0">
@@ -188,6 +222,18 @@ async function Checkout({ params }: Props) {
       </div>
     </div>
   );
+}
+
+function rentalDetailsInitial(booking: BookingRow) {
+  return {
+    contactFirstName: booking.contactFirstName ?? "",
+    contactLastName: booking.contactLastName ?? "",
+    contactEmail: booking.contactEmail ?? "",
+    phoneCountryCode: booking.phoneCountryCode,
+    contactPhone: booking.contactPhone ?? "",
+    notes: booking.notes ?? "",
+    bookingForSelf: booking.bookingForSelf,
+  };
 }
 
 function detailsInitial(

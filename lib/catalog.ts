@@ -6,7 +6,6 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
 import type { Category } from "@/lib/generated/prisma/enums";
-import type { TripCategory } from "@/lib/categories";
 import { catalogScope } from "@/lib/service-scope";
 
 /**
@@ -95,12 +94,6 @@ export async function getProductsByAirportCode(airportCode?: string) {
   return listServices({ airportCode });
 }
 
-export async function getTrips(category: TripCategory) {
-  "use cache";
-  cacheTag(TAG_PRODUCTS);
-  cacheLife("hours");
-  return listServices({ category });
-}
 
 async function listServices({
   category = "AIRPORT_SERVICE",

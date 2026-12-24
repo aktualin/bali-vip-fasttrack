@@ -224,3 +224,57 @@ test("example rental capacity never applies to other cars or optional airport tr
     undefined,
   );
 });
+
+// ---------------------------------------------------------------------------
+// Car-rental bookings: the rental base is snapshotted into priceAdultUsd so
+// the CAR_RENTAL branch of serviceCents (one car, no passenger multiplier)
+// recomputes exactly the stored total — the payment-route integrity guard.
+// ---------------------------------------------------------------------------
+
+const rentalBooking = {
+  adults: 1,
+  children: 0,
+  infants: 0,
+  priceAdultUsd: new Prisma.Decimal("63.00"), // $21/day × 3 days snapshot
+  priceChildUsd: new Prisma.Decimal("0"),
+  priceInfantUsd: new Prisma.Decimal("0"),
+  totalUsd: new Prisma.Decimal("68.00"),
+  addons: [
+    {
+      name: "Baby car seat",
+      pricing: "PER_BOOKING" as const,
+      unitPriceUsd: new Prisma.Decimal("5.00"),
+      quantity: 1,
+    },
+  ],
+};
+
+test("rental snapshots recompute to the stored total for the payment guard", () => {
+  const recomputed =
+    serviceCents("CAR_RENTAL", rentalBooking, rentalBooking) +
+    addonCents(rentalBooking.addons);
+  assert.equal(recomputed, Math.round(Number(rentalBooking.totalUsd) * 100));
+  // Headcount never multiplies the car price.
+  assert.equal(
+    serviceCents("CAR_RENTAL", rentalBooking, {
+      adults: 4,
+      children: 2,
+      infants: 1,
+    }),
+    6300,
+  );
+});
+
+test("editing rental add-ons keeps the per-car base and re-prices extras", () => {
+  const carAddons = [
+    { ...pickup, id: "seat", name: "Baby car seat", priceUsd: new Prisma.Decimal("5.00") },
+  ];
+  const quote = quoteBooking(
+    { category: "CAR_RENTAL" as const, addons: carAddons },
+    rentalBooking,
+    rentalBooking,
+    [{ addonId: "seat", quantity: 1 }],
+  );
+  assert.equal("totalUsd" in quote, true);
+  if ("totalUsd" in quote) assert.equal(quote.totalUsd, 68);
+});

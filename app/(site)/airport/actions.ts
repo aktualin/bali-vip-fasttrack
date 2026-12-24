@@ -67,10 +67,20 @@ export async function createBooking(
 
   const product = await prisma.product.findFirst({
     where: { id: productId, ...catalogScope },
-    include: { addons: activeAddons },
+    include: {
+      addons: activeAddons,
+      carPackages: { where: { isActive: true }, select: { id: true } },
+    },
   });
   if (!product) {
     return { error: "This service is no longer available." };
+  }
+  // Per-day cars must be booked through the rental configurator, which
+  // prices perDay × inclusive days; the flat generic flow would undercharge.
+  if (product.category === "CAR_RENTAL" && product.carPackages.length > 0) {
+    return {
+      error: "Please choose a rental package on the car page to book this car.",
+    };
   }
 
   const capacity = bookingCapacity(product);

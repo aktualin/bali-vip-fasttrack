@@ -582,10 +582,205 @@ async function seedSampleBookings() {
   console.log("Seeded 3 sample bookings");
 }
 
+interface SeedCar {
+  slug: string;
+  name: string;
+  shortDescription: string;
+  description: string;
+  area: string;
+  vehicleClass: string;
+  seats: number;
+  luggage: number;
+  transmission: "AUTOMATIC" | "MANUAL";
+  fuel: string;
+  amenities: string[];
+  selfDriveAvailable: boolean;
+  packages: {
+    name: string;
+    driverOption: "WITH_DRIVER" | "SELF_DRIVE";
+    hoursPerDay: number;
+    perDayUsd: number;
+    extraHourUsd: number;
+  }[];
+}
+
+const CARS: SeedCar[] = [
+  {
+    slug: "car-rental-bali-avanza-class",
+    name: "Avanza Class",
+    shortDescription:
+      "Economical 7-seat MPV for city trips and family holidays around Bali.",
+    description:
+      "A practical MPV for family holidays, business trips and everything in between on the Island of the Gods. The cabin seats up to seven passengers with room for luggage, air conditioning and audio for a comfortable ride. Available self-drive for maximum flexibility, or with an experienced local driver for a carefree journey. Suitable for routes to Kuta, Seminyak, Canggu, Ubud, Denpasar, Sanur, Nusa Dua and other Bali destinations.",
+    area: "Bali",
+    vehicleClass: "MPV",
+    seats: 7,
+    luggage: 3,
+    transmission: "MANUAL",
+    fuel: "Petrol",
+    amenities: ["AC", "Audio", "USB charging"],
+    selfDriveAvailable: true,
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 21, extraHourUsd: 2.1 },
+      { name: "Half Day", driverOption: "WITH_DRIVER", hoursPerDay: 6, perDayUsd: 18, extraHourUsd: 2 },
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 16, extraHourUsd: 1.5 },
+    ],
+  },
+  {
+    slug: "car-rental-bali-innova-premium",
+    name: "Innova Premium Class",
+    shortDescription:
+      "Premium 7-seat MPV with captain-grade comfort for longer journeys.",
+    description:
+      "A step up in comfort: a premium MPV with a quiet cabin, generous legroom and luggage space for seven passengers. Ideal for airport transfers, multi-day tours and business travel. Choose self-drive or a professional driver who knows Bali's routes and timing.",
+    area: "Bali",
+    vehicleClass: "MPV PREMIUM",
+    seats: 7,
+    luggage: 4,
+    transmission: "AUTOMATIC",
+    fuel: "Hybrid",
+    amenities: ["AC", "Audio", "Leather seats", "USB charging"],
+    selfDriveAvailable: true,
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 36, extraHourUsd: 3.6 },
+      { name: "Half Day", driverOption: "WITH_DRIVER", hoursPerDay: 6, perDayUsd: 30, extraHourUsd: 3 },
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 28, extraHourUsd: 2.5 },
+    ],
+  },
+  {
+    slug: "car-rental-bali-hiace-commuter",
+    name: "HiAce Commuter Class",
+    shortDescription:
+      "15-seat minibus for groups, always with a professional driver.",
+    description:
+      "A roomy minibus that moves up to fifteen passengers plus luggage in one vehicle — perfect for family groups, retreats and event shuttles. Rented with a professional driver only, including fuel-free transparent daily rates.",
+    area: "Bali",
+    vehicleClass: "MINIBUS",
+    seats: 15,
+    luggage: 10,
+    transmission: "MANUAL",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio", "Reclining seats"],
+    selfDriveAvailable: false,
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 12, perDayUsd: 59, extraHourUsd: 5.9 },
+      { name: "Half Day", driverOption: "WITH_DRIVER", hoursPerDay: 6, perDayUsd: 45, extraHourUsd: 5 },
+    ],
+  },
+  {
+    slug: "car-rental-bali-elf-long",
+    name: "Elf Long Class",
+    shortDescription:
+      "19-seat long-wheelbase minibus for large groups and shuttles.",
+    description:
+      "The largest vehicle in our Bali fleet: nineteen seats, standing headroom and serious luggage capacity for big groups, wedding parties and daily shuttles. Always rented with a professional driver.",
+    area: "Bali",
+    vehicleClass: "BUS",
+    seats: 19,
+    luggage: 12,
+    transmission: "MANUAL",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio", "Reclining seats"],
+    selfDriveAvailable: false,
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 12, perDayUsd: 42, extraHourUsd: 4.2 },
+      { name: "Half Day", driverOption: "WITH_DRIVER", hoursPerDay: 6, perDayUsd: 34, extraHourUsd: 4 },
+    ],
+  },
+];
+
+async function seedCars() {
+  let count = 0;
+  for (const car of CARS) {
+    const product = await prisma.product.upsert({
+      where: { slug: car.slug },
+      update: {
+        name: car.name,
+        shortDescription: car.shortDescription,
+        description: car.description,
+        category: "CAR_RENTAL",
+        serviceType: null,
+        badge: car.vehicleClass,
+        locationLabel: `${car.area} — delivery & pickup at your hotel or villa`,
+        country: "Indonesia",
+        priceAdultUsd: Math.min(...car.packages.map((p) => p.perDayUsd)),
+        isActive: true,
+      },
+      create: {
+        slug: car.slug,
+        name: car.name,
+        shortDescription: car.shortDescription,
+        description: car.description,
+        category: "CAR_RENTAL",
+        badge: car.vehicleClass,
+        locationLabel: `${car.area} — delivery & pickup at your hotel or villa`,
+        country: "Indonesia",
+        priceAdultUsd: Math.min(...car.packages.map((p) => p.perDayUsd)),
+        priceChildUsd: 0,
+        priceInfantUsd: 0,
+        minAdvanceHours: 12,
+        isActive: true,
+        images: {
+          create: [
+            { url: "/images/home/transfer.webp", alt: `${car.name} with driver`, order: 0 },
+            { url: "/images/home/bali.webp", alt: `Driving the ${car.name} in Bali`, order: 1 },
+          ],
+        },
+      },
+    });
+
+    await prisma.carProfile.upsert({
+      where: { productId: product.id },
+      update: {
+        area: car.area,
+        vehicleClass: car.vehicleClass,
+        seats: car.seats,
+        luggage: car.luggage,
+        transmission: car.transmission,
+        fuel: car.fuel,
+        amenities: car.amenities,
+        selfDriveAvailable: car.selfDriveAvailable,
+      },
+      create: {
+        productId: product.id,
+        area: car.area,
+        vehicleClass: car.vehicleClass,
+        seats: car.seats,
+        luggage: car.luggage,
+        transmission: car.transmission,
+        fuel: car.fuel,
+        amenities: car.amenities,
+        selfDriveAvailable: car.selfDriveAvailable,
+      },
+    });
+
+    for (const [index, pkg] of car.packages.entries()) {
+      const existing = await prisma.carPackage.findFirst({
+        where: { productId: product.id, name: pkg.name, driverOption: pkg.driverOption },
+        select: { id: true },
+      });
+      if (existing) {
+        await prisma.carPackage.update({
+          where: { id: existing.id },
+          data: { ...pkg, isActive: true, sortOrder: index },
+        });
+      } else {
+        await prisma.carPackage.create({
+          data: { ...pkg, productId: product.id, isActive: true, sortOrder: index },
+        });
+      }
+    }
+
+    count += 1;
+  }
+  console.log(`Seeded ${count} car-rental products`);
+}
+
 async function main() {
   await seedAdmin();
   await seedCatalog();
   await ensureBaliCatalog(prisma);
+  await seedCars();
   await ensureAddonCatalog(prisma);
   await seedTours(prisma);
   await seedSampleBookings();

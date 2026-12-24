@@ -135,6 +135,8 @@ export async function getAdminProduct(id: string) {
           tiers: { orderBy: { pax: "asc" } },
         },
       },
+      carProfile: true,
+      carPackages: { orderBy: [{ sortOrder: "asc" }, { perDayUsd: "asc" }] },
     },
   });
 }

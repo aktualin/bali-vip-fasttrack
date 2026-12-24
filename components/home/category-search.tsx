@@ -4,6 +4,9 @@ import {
   getTourCountries,
   getTourDestinations,
 } from "@/lib/tour-catalog";
+import { getCarAreas } from "@/lib/cars";
+
+import { CarSearchBar } from "@/components/site/car-rental/car-search-bar";
 
 import { CategorySearchTabs } from "./category-search-tabs";
 
@@ -18,13 +21,19 @@ export async function CategorySearch({
 }: {
   airportPanel: ReactNode;
 }) {
-  const [countries, destinations] = await Promise.all([
+  const [countries, destinations, carAreas] = await Promise.all([
     getTourCountries(),
     getTourDestinations(),
+    getCarAreas(),
   ]);
   return (
     <CategorySearchTabs
       airportPanel={airportPanel}
+      carPanel={
+        <div className="mx-auto max-w-3xl rounded-2xl bg-white p-4 shadow-lg">
+          <CarSearchBar areas={carAreas} />
+        </div>
+      }
       tourCountries={countries}
       tourDestinations={destinations.slice(0, 5)}
     />
