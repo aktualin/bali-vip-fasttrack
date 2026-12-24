@@ -7,13 +7,13 @@ export function checkoutOrigin(testRates: boolean) {
   if (
     testRates &&
     (!localRatesEnabled() ||
-      !process.env.XENDIT_SECRET_KEY?.trim().startsWith("xnd_development_"))
+      !process.env.XENDIT_SECRET_KEY_TOKEN?.trim().startsWith("xnd_development_"))
   )
     return null;
   const url = process.env.APP_URL?.trim();
   if (
-    !process.env.XENDIT_SECRET_KEY?.trim() ||
-    !process.env.XENDIT_WEBHOOK_TOKEN?.trim() ||
+    !process.env.XENDIT_SECRET_KEY_TOKEN?.trim() ||
+    !process.env.XENDIT_WEBHOOK_VERIFY_TOKEN?.trim() ||
     !url ||
     !URL.canParse(url)
   )
@@ -25,7 +25,7 @@ export function checkoutOrigin(testRates: boolean) {
 }
 
 export function validCallback(token: string | null) {
-  const secret = process.env.XENDIT_WEBHOOK_TOKEN?.trim();
+  const secret = process.env.XENDIT_WEBHOOK_VERIFY_TOKEN?.trim();
   if (!secret || !token) return false;
   const expected = Buffer.from(secret);
   const actual = Buffer.from(token);
@@ -60,7 +60,7 @@ export const notification = z
   );
 
 async function requestSession(path: string, payload?: object) {
-  const key = process.env.XENDIT_SECRET_KEY?.trim();
+  const key = process.env.XENDIT_SECRET_KEY_TOKEN?.trim();
   if (!key) throw new Error("Xendit not configured");
   const response = await fetch("https://api.xendit.co/sessions" + path, {
     method: payload ? "POST" : "GET",
@@ -79,6 +79,17 @@ async function requestSession(path: string, payload?: object) {
 
 export function getSession(id: string) {
   return requestSession("/" + encodeURIComponent(id));
+}
+
+/**
+ * Cancel an ACTIVE session: the payment_link_url is invalidated server-side.
+ * Called when the guest switches payment method, so at most one live Xendit
+ * link exists per booking. Caveat (Xendit): money already in flight when the
+ * cancel lands is still received — settle.ts stays idempotent for that race
+ * and the payment remains visible for a manual refund.
+ */
+export function cancelSession(id: string) {
+  return requestSession("/" + encodeURIComponent(id) + "/cancel", {});
 }
 
 export function createSession(

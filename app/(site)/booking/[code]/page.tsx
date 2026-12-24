@@ -18,6 +18,7 @@ import { Stepper } from "@/components/site/checkout/stepper";
 import { StatusBadge } from "@/components/site/status-badge";
 import { getBookingByCode } from "@/lib/bookings";
 import { formatDateTime, formatUsd, passengerBreakdown } from "@/lib/format";
+import { paypalOrigin } from "@/lib/payments/paypal";
 import { checkoutOrigin } from "@/lib/payments/xendit";
 import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 
@@ -305,18 +306,30 @@ function BookingSummary({
 
 async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
   const totalUsd = Number(booking.totalUsd);
+  // The one live attempt of the unified workflow, whichever gateway opened it.
+  // A live attempt pins the charge (its USD snapshot) exactly like the
+  // payment API does, so the shown totals always match the server guard.
   const pending = booking.payments.find(
-    (p) => p.status === "PENDING" && p.provider === "XENDIT",
+    (p) =>
+      p.status === "PENDING" &&
+      (p.provider === "XENDIT" || p.provider === "PAYPAL"),
   );
-  const amount =
-    pending?.amountIdr ?? usdToIdr(totalUsd, (await getUsdIdrRate()).rate);
+  const chargeUsd = Number(pending?.amountUsd ?? booking.totalUsd);
+  const chargeIdr =
+    pending?.provider === "XENDIT" && pending.amountIdr !== null
+      ? pending.amountIdr
+      : usdToIdr(chargeUsd, (await getUsdIdrRate()).rate);
   return (
     <PaymentStep
       bookingCode={booking.code}
       totalUsd={totalUsd}
-      chargeAmountIdr={amount}
-      configured={!!checkoutOrigin(booking.testRates)}
-      hasPendingPayment={!!pending}
+      chargeAmountIdr={chargeIdr}
+      chargeAmountUsd={chargeUsd}
+      cardConfigured={!!checkoutOrigin(booking.testRates)}
+      paypalConfigured={!!paypalOrigin(booking.testRates)}
+      pendingProvider={
+        pending ? (pending.provider === "PAYPAL" ? "PAYPAL" : "XENDIT") : null
+      }
     />
   );
 }
