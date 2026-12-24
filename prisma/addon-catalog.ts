@@ -152,6 +152,7 @@ export async function ensureAddonCatalog(db: PrismaClient) {
     priceUsd: number,
     description: string,
     sortOrder: number,
+    pricing: "PER_BOOKING" | "PER_PERSON" = "PER_BOOKING",
   ) {
     rows.push({
       slug,
@@ -160,7 +161,7 @@ export async function ensureAddonCatalog(db: PrismaClient) {
       priceUsd,
       description,
       sortOrder,
-      pricing: "PER_BOOKING",
+      pricing,
     });
   }
   for (const slug of [
@@ -248,6 +249,65 @@ export async function ensureAddonCatalog(db: PrismaClient) {
       5,
       "Child seat for the transfer vehicle.",
       10,
+    );
+  }
+  // Every bookable service carries at least one optional paid add-on
+  // (house rule: transport, baby seats, lounge extras, ...).
+  for (const slug of [
+    "meet-greet-departure-with-transfer-dps",
+    "airport-transfer-meet-greet-lounge-dps",
+  ]) {
+    add(
+      slug,
+      "Other Service",
+      "Child car seat",
+      5,
+      "Certified child seat fitted in the transfer vehicle.",
+      0,
+    );
+    add(
+      slug,
+      "Other Service",
+      "Extra-luggage vehicle upgrade",
+      20,
+      "Swap to a van for more than 4 large suitcases.",
+      1,
+    );
+  }
+  add(
+    "meet-greet-departure-with-transfer-dps",
+    "Other Service",
+    "Porter assistance",
+    8,
+    "Porter carries luggage through check-in and security.",
+    2,
+  );
+  add(
+    "airport-transfer-meet-greet-lounge-dps",
+    "Other Service",
+    "Flower garland welcome",
+    9,
+    "Traditional Balinese garland for each guest at meet-up.",
+    2,
+    "PER_PERSON",
+  );
+  for (const slug of ["concordia-lounge-dps", "tujuwan-lounge-dps"]) {
+    add(
+      slug,
+      "Other Service",
+      "Extra lounge guest pass",
+      18,
+      "Bring one more companion into the lounge per pass.",
+      0,
+      "PER_PERSON",
+    );
+    add(
+      slug,
+      "Other Service",
+      "Buggy / golf car to gate",
+      12,
+      "Drive straight from the lounge to the aircraft door.",
+      1,
     );
   }
   for (const { slug } of trips) {
