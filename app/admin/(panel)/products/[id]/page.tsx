@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { AddonManager } from "@/components/admin/addon-manager";
+import { CarEditor } from "@/components/admin/car-editor";
 import {
   ProductForm,
   type ProductFormValues,
@@ -118,6 +119,36 @@ async function EditProductForm({ params }: Props) {
         <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
           <TourManager productId={product.id} tour={tour} />
         </div>
+      )}
+      {product.category === "CAR_RENTAL" && (
+        <CarEditor
+          productId={product.id}
+          profile={
+            product.carProfile
+              ? {
+                  city: product.carProfile.city,
+                  area: product.carProfile.area,
+                  vehicleClass: product.carProfile.vehicleClass,
+                  seats: product.carProfile.seats,
+                  luggage: product.carProfile.luggage,
+                  transmission: product.carProfile.transmission,
+                  fuel: product.carProfile.fuel,
+                  amenities: product.carProfile.amenities,
+                  selfDriveAvailable: product.carProfile.selfDriveAvailable,
+                }
+              : null
+          }
+          packages={product.carPackages.map((pkg) => ({
+            id: pkg.id,
+            name: pkg.name,
+            driverOption: pkg.driverOption,
+            hoursPerDay: pkg.hoursPerDay,
+            perDayUsd: Number(pkg.perDayUsd),
+            extraHourUsd: Number(pkg.extraHourUsd),
+            isActive: pkg.isActive,
+            sortOrder: pkg.sortOrder,
+          }))}
+        />
       )}
       <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
         <AddonManager productId={product.id} addons={addonRows} />

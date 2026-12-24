@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" role="img" aria-label="Yellow open-top 4x4">
+  <ellipse cx="240" cy="220" rx="195" ry="14" fill="#00000018"/>
+  <!-- roll bar + windshield frame (open top) -->
+  <rect x="176" y="96" width="8" height="52" rx="3" fill="#3a3d42"/>
+  <rect x="176" y="96" width="118" height="8" rx="4" fill="#3a3d42"/>
+  <path d="M286 100 L300 148 L292 150 L278 102 Z" fill="#3a3d42"/>
+  <!-- seats -->
+  <path d="M196 128 L214 128 L214 150 L196 150 Z" fill="#4a4d52"/>
+  <path d="M240 128 L258 128 L258 150 L240 150 Z" fill="#4a4d52"/>
+  <!-- open-top body -->
+  <path d="M52 200 L52 158 Q52 146 66 144 L110 140 L170 148 L330 148 L392 140 Q424 140 428 158 L428 200 L386 200 A44 44 0 0 0 298 200 L178 200 A44 44 0 0 0 90 200 L52 200 Z" fill="#e8b33c"/>
+  <path d="M52 178 L428 178 L428 200 L386 200 A44 44 0 0 0 298 200 L178 200 A44 44 0 0 0 90 200 L52 200 Z" fill="#c99a2e"/>
+  <!-- details -->
+  <rect x="150" y="156" width="24" height="6" rx="3" fill="#8a6a1e"/>
+  <rect x="262" y="156" width="24" height="6" rx="3" fill="#8a6a1e"/>
+  <path d="M410 148 L426 152 Q430 154 430 160 L412 158 Z" fill="#f6e7b2"/>
+  <rect x="52" y="152" width="9" height="11" rx="3" fill="#d96b5f"/>
+  <!-- chunky off-road wheels -->
+  <circle cx="134" cy="198" r="40" fill="#22252a"/>
+  <circle cx="134" cy="198" r="17" fill="#d7dade"/>
+  <circle cx="342" cy="198" r="40" fill="#22252a"/>
+  <circle cx="342" cy="198" r="17" fill="#d7dade"/>
+</svg>

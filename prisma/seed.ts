@@ -582,10 +582,599 @@ async function seedSampleBookings() {
   console.log("Seeded 3 sample bookings");
 }
 
+interface SeedCar {
+  slug: string;
+  name: string;
+  shortDescription: string;
+  description: string;
+  /** Destination key — home "Top destinations" tiles + listing Location. */
+  city: string;
+  /** Sub-area within the city — listing area chips. */
+  area: string;
+  country: string;
+  vehicleClass: string;
+  seats: number;
+  luggage: number;
+  transmission: "AUTOMATIC" | "MANUAL";
+  fuel: string;
+  amenities: string[];
+  selfDriveAvailable: boolean;
+  /** Fleet illustration under /images/cars/. */
+  image: string;
+  packages: {
+    name: string;
+    driverOption: "WITH_DRIVER" | "SELF_DRIVE";
+    hoursPerDay: number;
+    perDayUsd: number;
+    extraHourUsd: number;
+  }[];
+}
+
+// Fleet mirrors the reference rental marketplace: six units across four
+// vehicle classes in Bali, plus Jakarta, Japan (one car per service area),
+// Labuan Bajo and Malang so the home "Top destinations" tiles have data.
+const CARS: SeedCar[] = [
+  // --- Bali ---------------------------------------------------------------
+  {
+    slug: "car-rental-bali-avanza-class",
+    name: "Avanza / Xenia",
+    shortDescription:
+      "Economical 7-seat MPV for city trips and family holidays around Bali.",
+    description:
+      "A practical MPV for family holidays, business trips and everything in between on the Island of the Gods. The cabin seats up to seven passengers with room for luggage, air conditioning and audio for a comfortable ride. Available self-drive for maximum flexibility, or with an experienced local driver for a carefree journey. Suitable for routes to Kuta, Seminyak, Canggu, Ubud, Denpasar, Sanur, Nusa Dua and other Bali destinations.",
+    city: "Bali",
+    area: "Denpasar",
+    country: "Indonesia",
+    vehicleClass: "MPV",
+    seats: 7,
+    luggage: 4,
+    transmission: "MANUAL",
+    fuel: "Petrol",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: true,
+    image: "mpv-silver.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 21, extraHourUsd: 2.1 },
+      { name: "Half Day", driverOption: "WITH_DRIVER", hoursPerDay: 6, perDayUsd: 18, extraHourUsd: 2 },
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 16, extraHourUsd: 1.5 },
+    ],
+  },
+  {
+    slug: "car-rental-bali-xpander-cross",
+    name: "Xpander Cross",
+    shortDescription:
+      "Automatic crossover MPV with a tall, comfortable ride for south Bali.",
+    description:
+      "A crossover-styled MPV with automatic transmission, a high driving position and a quiet cabin for seven. A comfortable pick for Canggu, Seminyak and airport runs, self-drive or with a driver.",
+    city: "Bali",
+    area: "Canggu",
+    country: "Indonesia",
+    vehicleClass: "MPV",
+    seats: 7,
+    luggage: 4,
+    transmission: "AUTOMATIC",
+    fuel: "Petrol",
+    amenities: ["AC", "Audio", "USB charging"],
+    selfDriveAvailable: true,
+    image: "mpv-grey.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 24, extraHourUsd: 2.4 },
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 19, extraHourUsd: 1.9 },
+    ],
+  },
+  {
+    slug: "car-rental-bali-innova-premium",
+    name: "Innova Reborn",
+    shortDescription:
+      "Premium 7-seat MPV with captain-grade comfort for longer journeys.",
+    description:
+      "A step up in comfort: a premium MPV with a quiet cabin, generous legroom and luggage space for seven passengers. Ideal for airport transfers, multi-day tours and business travel. Choose self-drive or a professional driver who knows Bali's routes and timing.",
+    city: "Bali",
+    area: "Ubud",
+    country: "Indonesia",
+    vehicleClass: "MPV PREMIUM",
+    seats: 7,
+    luggage: 4,
+    transmission: "MANUAL",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio", "USB charging"],
+    selfDriveAvailable: true,
+    image: "mpv-grey.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 36, extraHourUsd: 3.6 },
+      { name: "Half Day", driverOption: "WITH_DRIVER", hoursPerDay: 6, perDayUsd: 30, extraHourUsd: 3 },
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 28, extraHourUsd: 2.5 },
+    ],
+  },
+  {
+    slug: "car-rental-bali-alphard-transformer",
+    name: "Alphard Transformer",
+    shortDescription:
+      "Executive luxury van with captain seats, always with a professional driver.",
+    description:
+      "The flagship of our Bali fleet: a luxury van with reclining captain seats, dual sunroofs and a whisper-quiet hybrid drivetrain. Rented with a uniformed professional driver for weddings, executives and VIP airport transfers.",
+    city: "Bali",
+    area: "Nusa Dua",
+    country: "Indonesia",
+    vehicleClass: "MPV PREMIUM",
+    seats: 7,
+    luggage: 3,
+    transmission: "AUTOMATIC",
+    fuel: "Hybrid",
+    amenities: ["AC", "Audio", "Leather seats", "USB charging"],
+    selfDriveAvailable: false,
+    image: "mpv-premium-black.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 95, extraHourUsd: 9.5 },
+      { name: "Half Day", driverOption: "WITH_DRIVER", hoursPerDay: 6, perDayUsd: 78, extraHourUsd: 7.8 },
+    ],
+  },
+  {
+    slug: "car-rental-bali-hiace-commuter",
+    name: "HiAce Commuter",
+    shortDescription:
+      "15-seat minibus for groups, always with a professional driver.",
+    description:
+      "A roomy minibus that moves up to fifteen passengers plus luggage in one vehicle — perfect for family groups, retreats and event shuttles. Rented with a professional driver only, with transparent daily rates.",
+    city: "Bali",
+    area: "Kuta",
+    country: "Indonesia",
+    vehicleClass: "Minivan",
+    seats: 15,
+    luggage: 10,
+    transmission: "MANUAL",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio", "Reclining seats"],
+    selfDriveAvailable: false,
+    image: "minivan-white.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 12, perDayUsd: 59, extraHourUsd: 5.9 },
+      { name: "Half Day", driverOption: "WITH_DRIVER", hoursPerDay: 6, perDayUsd: 45, extraHourUsd: 5 },
+    ],
+  },
+  {
+    slug: "car-rental-bali-elf-long",
+    name: "Elf Long",
+    shortDescription:
+      "19-seat long-wheelbase minibus for large groups and shuttles.",
+    description:
+      "The largest vehicle in our Bali fleet: nineteen seats, standing headroom and serious luggage capacity for big groups, wedding parties and daily shuttles. Always rented with a professional driver.",
+    city: "Bali",
+    area: "Sanur",
+    country: "Indonesia",
+    vehicleClass: "BUS",
+    seats: 19,
+    luggage: 12,
+    transmission: "MANUAL",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio", "Reclining seats"],
+    selfDriveAvailable: false,
+    image: "bus-white.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 12, perDayUsd: 42, extraHourUsd: 4.2 },
+      { name: "Half Day", driverOption: "WITH_DRIVER", hoursPerDay: 6, perDayUsd: 34, extraHourUsd: 4 },
+    ],
+  },
+  // --- Jakarta ------------------------------------------------------------
+  {
+    slug: "car-rental-jakarta-avanza",
+    name: "Avanza / Xenia",
+    shortDescription:
+      "Nimble 7-seat MPV for Jakarta traffic, self-drive or with driver.",
+    description:
+      "The workhorse of Indonesian cities: compact outside, seven seats inside, and easy to park. A sensible choice for business trips and family weekends around the capital.",
+    city: "Jakarta",
+    area: "South Jakarta",
+    country: "Indonesia",
+    vehicleClass: "MPV",
+    seats: 7,
+    luggage: 4,
+    transmission: "MANUAL",
+    fuel: "Petrol",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: true,
+    image: "mpv-silver.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 22, extraHourUsd: 2.2 },
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 17, extraHourUsd: 1.7 },
+    ],
+  },
+  {
+    slug: "car-rental-jakarta-innova-premium",
+    name: "Innova Reborn",
+    shortDescription:
+      "Automatic premium MPV for executive travel across the capital.",
+    description:
+      "A quiet, automatic premium MPV for meetings, airport runs and family travel across Jakarta, with room for seven and their luggage.",
+    city: "Jakarta",
+    area: "Central Jakarta",
+    country: "Indonesia",
+    vehicleClass: "MPV PREMIUM",
+    seats: 7,
+    luggage: 4,
+    transmission: "AUTOMATIC",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio", "USB charging"],
+    selfDriveAvailable: true,
+    image: "mpv-grey.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 38, extraHourUsd: 3.8 },
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 30, extraHourUsd: 3 },
+    ],
+  },
+  // --- Japan (one car per service area) ------------------------------------
+  {
+    slug: "car-rental-japan-tokyo-alphard",
+    name: "Alphard Executive",
+    shortDescription:
+      "Luxury hybrid van for Tokyo metropolitan journeys, self-drive or chauffeured.",
+    description:
+      "A flagship Japanese van with captain seats and a hybrid drivetrain, delivered within the 23 wards. Drive it yourself with an international permit, or take the chauffeured package.",
+    city: "Japan",
+    area: "Tokyo 23 wards",
+    country: "Japan",
+    vehicleClass: "MPV PREMIUM",
+    seats: 7,
+    luggage: 3,
+    transmission: "AUTOMATIC",
+    fuel: "Hybrid",
+    amenities: ["AC", "Audio", "Leather seats"],
+    selfDriveAvailable: true,
+    image: "mpv-premium-black.svg",
+    packages: [
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 38, extraHourUsd: 3.8 },
+      { name: "Chauffeured 10h", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 52, extraHourUsd: 5.2 },
+    ],
+  },
+  {
+    slug: "car-rental-japan-kyoto-hiace",
+    name: "HiAce Commuter",
+    shortDescription:
+      "Self-drive minivan for temple routes and group day trips from Kyoto.",
+    description:
+      "A comfortable minivan for groups exploring Kyoto's temples and the surrounding prefecture, with generous luggage space for overnight bags.",
+    city: "Japan",
+    area: "Kyoto",
+    country: "Japan",
+    vehicleClass: "Minivan",
+    seats: 10,
+    luggage: 8,
+    transmission: "AUTOMATIC",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: true,
+    image: "minivan-white.svg",
+    packages: [
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 45, extraHourUsd: 4.5 },
+    ],
+  },
+  {
+    slug: "car-rental-japan-osaka-elf",
+    name: "Elf Long",
+    shortDescription:
+      "Chauffeured microbus for Osaka group transfers and event shuttles.",
+    description:
+      "A nineteen-seat microbus with a professional driver for Osaka group transfers, factory tours and event shuttles. Japanese licensing rules mean this vehicle is always chauffeured.",
+    city: "Japan",
+    area: "OSAKA",
+    country: "Japan",
+    vehicleClass: "BUS",
+    seats: 19,
+    luggage: 12,
+    transmission: "MANUAL",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: false,
+    image: "bus-white.svg",
+    packages: [
+      { name: "Chauffeured 12h", driverOption: "WITH_DRIVER", hoursPerDay: 12, perDayUsd: 62, extraHourUsd: 6.2 },
+    ],
+  },
+  {
+    slug: "car-rental-japan-kyoto-city-sienta",
+    name: "Sienta Compact",
+    shortDescription:
+      "Compact 5-seat hybrid MPV, easy to park in central Kyoto.",
+    description:
+      "A compact hybrid MPV that slips into narrow city parking — the cheapest way to keep a car in central Kyoto while you explore.",
+    city: "Japan",
+    area: "Kyoto City",
+    country: "Japan",
+    vehicleClass: "MPV",
+    seats: 5,
+    luggage: 2,
+    transmission: "AUTOMATIC",
+    fuel: "Hybrid",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: true,
+    image: "mpv-silver.svg",
+    packages: [
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 21, extraHourUsd: 2.1 },
+    ],
+  },
+  {
+    slug: "car-rental-japan-fuji-innova",
+    name: "Innova Reborn",
+    shortDescription:
+      "Premium MPV for Fuji five-lake drives and mountain viewpoints.",
+    description:
+      "A premium MPV with the torque and comfort for Fuji-area slopes and lakeside roads, delivered to your hotel around the mountain.",
+    city: "Japan",
+    area: "Fuji",
+    country: "Japan",
+    vehicleClass: "MPV PREMIUM",
+    seats: 7,
+    luggage: 4,
+    transmission: "AUTOMATIC",
+    fuel: "Petrol",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: true,
+    image: "mpv-grey.svg",
+    packages: [
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 40, extraHourUsd: 4 },
+    ],
+  },
+  {
+    slug: "car-rental-japan-osaka-city-hiace",
+    name: "HiAce Premio",
+    shortDescription:
+      "Automatic minivan for Osaka city groups and Kansai airport runs.",
+    description:
+      "A well-equipped minivan for Osaka groups, with sliding doors and luggage room for Kansai airport transfers and day trips to Nara or Kobe.",
+    city: "Japan",
+    area: "Osaka City",
+    country: "Japan",
+    vehicleClass: "Minivan",
+    seats: 12,
+    luggage: 9,
+    transmission: "AUTOMATIC",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio", "USB charging"],
+    selfDriveAvailable: true,
+    image: "minivan-white.svg",
+    packages: [
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 48, extraHourUsd: 4.8 },
+    ],
+  },
+  {
+    slug: "car-rental-japan-sapporo-avanza",
+    name: "Avanza / Xenia",
+    shortDescription:
+      "Budget 7-seat MPV for Sapporo city stays and short hops.",
+    description:
+      "An affordable seven-seater for Sapporo city stays, with winter-ready tires on request during the snow season.",
+    city: "Japan",
+    area: "Saporo City",
+    country: "Japan",
+    vehicleClass: "MPV",
+    seats: 7,
+    luggage: 4,
+    transmission: "MANUAL",
+    fuel: "Petrol",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: true,
+    image: "mpv-silver.svg",
+    packages: [
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 24, extraHourUsd: 2.4 },
+    ],
+  },
+  {
+    slug: "car-rental-japan-sapporo-suburbs-elf",
+    name: "Elf Long",
+    shortDescription:
+      "Chauffeured microbus for Sapporo suburbs, ski fields and farm tours.",
+    description:
+      "A nineteen-seat microbus with driver for Sapporo's outskirts — ski fields in winter, flower farms in summer — where public transport thins out.",
+    city: "Japan",
+    area: "Sapporo (Luar / Suburbs)",
+    country: "Japan",
+    vehicleClass: "BUS",
+    seats: 19,
+    luggage: 12,
+    transmission: "MANUAL",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: false,
+    image: "bus-white.svg",
+    packages: [
+      { name: "Chauffeured 12h", driverOption: "WITH_DRIVER", hoursPerDay: 12, perDayUsd: 66, extraHourUsd: 6.6 },
+    ],
+  },
+  // --- Labuan Bajo ----------------------------------------------------------
+  {
+    slug: "car-rental-labuan-bajo-innova",
+    name: "Innova Reborn",
+    shortDescription:
+      "Premium MPV for Flores overland routes and Komodo trip logistics.",
+    description:
+      "A premium MPV suited to Flores' climbing roads — the standard choice for overland legs to Komodo National Park boat trips and inland waterfalls.",
+    city: "Labuan Bajo",
+    area: "Labuan Bajo Town",
+    country: "Indonesia",
+    vehicleClass: "MPV PREMIUM",
+    seats: 7,
+    luggage: 4,
+    transmission: "MANUAL",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: true,
+    image: "mpv-grey.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 40, extraHourUsd: 4 },
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 32, extraHourUsd: 3.2 },
+    ],
+  },
+  {
+    slug: "car-rental-labuan-bajo-hiace",
+    name: "HiAce Commuter",
+    shortDescription:
+      "15-seat minibus for dive groups and Komodo airport transfers.",
+    description:
+      "A fifteen-seat minibus for dive groups, liveaboard crews and cruise-terminal transfers, with a driver who knows the port timing.",
+    city: "Labuan Bajo",
+    area: "Komodo Airport",
+    country: "Indonesia",
+    vehicleClass: "Minivan",
+    seats: 15,
+    luggage: 10,
+    transmission: "MANUAL",
+    fuel: "Diesel",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: false,
+    image: "minivan-white.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 12, perDayUsd: 62, extraHourUsd: 6.2 },
+    ],
+  },
+  // --- Malang ---------------------------------------------------------------
+  {
+    slug: "car-rental-malang-jeep-bromo",
+    name: "Jeep Willys Open-Top",
+    shortDescription:
+      "Classic open-top 4x4 for Bromo sunrise convoys, with driver.",
+    description:
+      "The classic Bromo experience: an open-top 4x4 with a mountain driver for sunrise convoys across the sand sea, including rain covers and blankets.",
+    city: "Malang",
+    area: "Bromo",
+    country: "Indonesia",
+    vehicleClass: "JEEP",
+    seats: 4,
+    luggage: 2,
+    transmission: "MANUAL",
+    fuel: "Petrol",
+    amenities: ["Audio", "Rain cover"],
+    selfDriveAvailable: false,
+    image: "jeep-yellow.svg",
+    packages: [
+      { name: "Sunrise Trip", driverOption: "WITH_DRIVER", hoursPerDay: 12, perDayUsd: 55, extraHourUsd: 5.5 },
+      { name: "Full Day", driverOption: "WITH_DRIVER", hoursPerDay: 14, perDayUsd: 70, extraHourUsd: 7 },
+    ],
+  },
+  {
+    slug: "car-rental-malang-avanza",
+    name: "Avanza / Xenia",
+    shortDescription:
+      "Budget 7-seat MPV for Malang city, Batu and highland tea gardens.",
+    description:
+      "An economical seven-seater for Malang and Batu highland routes — cool climate, steep streets and plenty of cafes.",
+    city: "Malang",
+    area: "Malang City",
+    country: "Indonesia",
+    vehicleClass: "MPV",
+    seats: 7,
+    luggage: 4,
+    transmission: "MANUAL",
+    fuel: "Petrol",
+    amenities: ["AC", "Audio"],
+    selfDriveAvailable: true,
+    image: "mpv-silver.svg",
+    packages: [
+      { name: "Standard", driverOption: "WITH_DRIVER", hoursPerDay: 10, perDayUsd: 20, extraHourUsd: 2 },
+      { name: "Self-drive Daily", driverOption: "SELF_DRIVE", hoursPerDay: 24, perDayUsd: 15, extraHourUsd: 1.5 },
+    ],
+  },
+];
+
+async function seedCars() {
+  let count = 0;
+  for (const car of CARS) {
+    const product = await prisma.product.upsert({
+      where: { slug: car.slug },
+      update: {
+        name: car.name,
+        shortDescription: car.shortDescription,
+        description: car.description,
+        category: "CAR_RENTAL",
+        serviceType: null,
+        badge: car.vehicleClass,
+        locationLabel: `${car.area}, ${car.city} — delivery & pickup at your address`,
+        country: car.country,
+        priceAdultUsd: Math.min(...car.packages.map((p) => p.perDayUsd)),
+        minAdvanceHours: 8,
+        isActive: true,
+      },
+      create: {
+        slug: car.slug,
+        name: car.name,
+        shortDescription: car.shortDescription,
+        description: car.description,
+        category: "CAR_RENTAL",
+        badge: car.vehicleClass,
+        locationLabel: `${car.area}, ${car.city} — delivery & pickup at your address`,
+        country: car.country,
+        priceAdultUsd: Math.min(...car.packages.map((p) => p.perDayUsd)),
+        priceChildUsd: 0,
+        priceInfantUsd: 0,
+        minAdvanceHours: 8,
+        isActive: true,
+      },
+    });
+
+    // One deterministic fleet illustration per car (re-seed safe).
+    await prisma.productImage.deleteMany({ where: { productId: product.id } });
+    await prisma.productImage.create({
+      data: {
+        productId: product.id,
+        url: `/images/cars/${car.image}`,
+        alt: `${car.name} — ${car.vehicleClass} in ${car.city}`,
+        order: 0,
+      },
+    });
+
+    await prisma.carProfile.upsert({
+      where: { productId: product.id },
+      update: {
+        city: car.city,
+        area: car.area,
+        vehicleClass: car.vehicleClass,
+        seats: car.seats,
+        luggage: car.luggage,
+        transmission: car.transmission,
+        fuel: car.fuel,
+        amenities: car.amenities,
+        selfDriveAvailable: car.selfDriveAvailable,
+      },
+      create: {
+        productId: product.id,
+        city: car.city,
+        area: car.area,
+        vehicleClass: car.vehicleClass,
+        seats: car.seats,
+        luggage: car.luggage,
+        transmission: car.transmission,
+        fuel: car.fuel,
+        amenities: car.amenities,
+        selfDriveAvailable: car.selfDriveAvailable,
+      },
+    });
+
+    for (const [index, pkg] of car.packages.entries()) {
+      const existing = await prisma.carPackage.findFirst({
+        where: { productId: product.id, name: pkg.name, driverOption: pkg.driverOption },
+        select: { id: true },
+      });
+      if (existing) {
+        await prisma.carPackage.update({
+          where: { id: existing.id },
+          data: { ...pkg, isActive: true, sortOrder: index },
+        });
+      } else {
+        await prisma.carPackage.create({
+          data: { ...pkg, productId: product.id, isActive: true, sortOrder: index },
+        });
+      }
+    }
+
+    count += 1;
+  }
+  console.log(`Seeded ${count} car-rental products`);
+}
+
 async function main() {
   await seedAdmin();
   await seedCatalog();
   await ensureBaliCatalog(prisma);
+  await seedCars();
   await ensureAddonCatalog(prisma);
   await seedTours(prisma);
   await seedSampleBookings();

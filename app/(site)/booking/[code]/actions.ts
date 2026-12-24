@@ -130,6 +130,89 @@ export async function backToDetails(code: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Step 2 (car rental) — Booker Details
+// ---------------------------------------------------------------------------
+
+const rentalDetailsSchema = z.object({
+  contactFirstName: z.string().trim().min(1, "Required").max(60),
+  contactLastName: z.string().trim().min(1, "Required").max(60),
+  contactEmail: z.email("Enter a valid email"),
+  phoneCountryCode: z.enum(PHONE_COUNTRY_CODE_VALUES),
+  contactPhone: z
+    .string()
+    .trim()
+    .min(6, "Required")
+    .max(24)
+    .transform((value) => value.replace(/[^\d]/g, "")),
+  notes: z.string().trim().max(500).optional().or(z.literal("")),
+  bookingForSelf: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
+
+/**
+ * Checkout step 2 for car-rental bookings: booker contact details and the
+ * "I am the renter / booking for someone else" radio. The rental period and
+ * package are fixed at booking creation and are not editable here.
+ */
+export async function saveRentalDetails(
+  code: string,
+  _prevState: CheckoutStepState,
+  formData: FormData,
+): Promise<CheckoutStepState> {
+  const booking = await prisma.booking.findUnique({
+    where: { code: code.toUpperCase() },
+    select: { id: true, status: true, rentalStart: true, updatedAt: true },
+  });
+  if (!booking) return { error: "Booking not found." };
+  if (!booking.rentalStart) {
+    return { error: "This booking is not a car rental." };
+  }
+  if (booking.status !== "PENDING") {
+    return { error: "These details can no longer be changed." };
+  }
+
+  const parsed = rentalDetailsSchema.safeParse({
+    contactFirstName: formData.get("contactFirstName"),
+    contactLastName: formData.get("contactLastName"),
+    contactEmail: formData.get("contactEmail"),
+    phoneCountryCode: formData.get("phoneCountryCode") ?? DEFAULT_PHONE_COUNTRY_CODE,
+    contactPhone: formData.get("contactPhone"),
+    notes: formData.get("notes") ?? "",
+    bookingForSelf: formData.get("bookingForSelf") ?? "true",
+  });
+  if (!parsed.success) {
+    return { error: "Please complete the required fields.", fieldErrors: {} };
+  }
+  const details = parsed.data;
+
+  // Same guard as the other checkout writes: no edits while a payment
+  // attempt is live, and claim the booking version so a concurrent edit
+  // (or an open gateway attempt) fails closed instead of diverging.
+  const claimed = await prisma.booking.updateMany({
+    where: {
+      id: booking.id,
+      ...editableBooking,
+      updatedAt: booking.updatedAt,
+    },
+    data: {
+      contactFirstName: details.contactFirstName,
+      contactLastName: details.contactLastName,
+      contactEmail: details.contactEmail,
+      phoneCountryCode: details.phoneCountryCode,
+      contactPhone: details.contactPhone,
+      notes: details.notes || null,
+      bookingForSelf: details.bookingForSelf,
+      detailsCompletedAt: new Date(),
+    },
+  });
+  if (claimed.count === 0) {
+    return { error: "Booking changed. Refresh and try again." };
+  }
+
+  refresh();
+  return { error: null };
+}
+
+// ---------------------------------------------------------------------------
 // Step 2 — Booking Form (tondest-style: contact, flight, travelers)
 // ---------------------------------------------------------------------------
 
@@ -196,6 +279,9 @@ export async function saveBookingDetails(
     },
   });
   if (!booking) return { error: "Booking not found." };
+  if (booking.rentalStart) {
+    return { error: "Car-rental details are saved through the rental form." };
+  }
   if (booking.status !== "PENDING" || booking.payments.length) {
     return { error: "These details can no longer be changed." };
   }

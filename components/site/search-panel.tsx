@@ -1,6 +1,7 @@
 "use client";
 
 import { categories as productCategories } from "@/lib/categories";
+import type { CarCityOption } from "@/lib/cars";
 import type {
   TourCountryOption,
   TourDestinationOption,
@@ -9,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useSyncExternalStore } from "react";
 
+import { CarRentalSearch } from "@/components/home/car-rental-search";
 import {
   PassengerFields,
   passengerSummary,
@@ -96,11 +98,15 @@ function ClearButton({
 export function SearchPanel({
   airports,
   defaults,
+  carDestinations,
   tourCountries,
   tourDestinations,
 }: {
   airports: AirportOption[];
   defaults?: SearchDefaults;
+  /** Live city/car counts for the Car Rental tab's search panel; without
+   * them the tab falls back to the coming-soon panel with a directory link. */
+  carDestinations?: CarCityOption[];
   /** Live tour counts for the Tour Package tab's dropdown; without them
    * the tab falls back to the coming-soon panel with a directory link. */
   tourCountries?: TourCountryOption[];
@@ -434,6 +440,8 @@ export function SearchPanel({
               </button>
             </form>
           </>
+        ) : category === "car" && carDestinations ? (
+          <CarRentalSearch destinations={carDestinations} />
         ) : category === "tour" && tourCountries && tourDestinations ? (
           <TourSearch
             countries={tourCountries}

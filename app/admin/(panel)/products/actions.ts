@@ -528,3 +528,144 @@ export async function deleteTourTier(
   refresh();
   return { error: null };
 }
+// ---------------------------------------------------------------------------
+// Car rental management (profile + rate plans)
+// ---------------------------------------------------------------------------
+
+const carProfileSchema = z.object({
+  city: z.string().trim().min(2).max(80),
+  area: z.string().trim().min(2).max(80),
+  vehicleClass: z.string().trim().min(2).max(40),
+  seats: z.coerce.number().int().min(1).max(60),
+  luggage: z.coerce.number().int().min(0).max(60),
+  transmission: z.enum(["AUTOMATIC", "MANUAL"]),
+  fuel: z.string().trim().max(40).optional().or(z.literal("")),
+  amenities: z.string(),
+});
+
+/** Save the vehicle specs (CarProfile) of a car-rental product. */
+export async function saveCarProfile(
+  productId: string,
+  _prevState: ProductFormState,
+  formData: FormData,
+): Promise<ProductFormState> {
+  await requireAdmin();
+
+  const product = await prisma.product.findUnique({
+    where: { id: productId, category: "CAR_RENTAL" },
+    select: { id: true, slug: true },
+  });
+  if (!product) return { error: "Car product not found." };
+
+  const parsed = carProfileSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return { error: `${first.path.join(".")}: ${first.message}` };
+  }
+  const data = parsed.data;
+  const profile = {
+    city: data.city,
+    area: data.area,
+    vehicleClass: data.vehicleClass,
+    seats: data.seats,
+    luggage: data.luggage,
+    transmission: data.transmission,
+    fuel: data.fuel || null,
+    amenities: lines(data.amenities),
+    selfDriveAvailable: formData.get("selfDriveAvailable") === "on",
+  };
+
+  await prisma.carProfile.upsert({
+    where: { productId: product.id },
+    update: profile,
+    create: { ...profile, productId: product.id },
+  });
+  updateTag(TAG_PRODUCTS);
+  updateTag(`product:${product.slug}`);
+  refresh();
+  return { error: null };
+}
+
+const carPackageSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  driverOption: z.enum(["WITH_DRIVER", "SELF_DRIVE"]),
+  hoursPerDay: z.coerce.number().int().min(1).max(24),
+  perDayUsd: z.coerce.number().positive().max(100000),
+  extraHourUsd: z.coerce.number().min(0).max(10000),
+  sortOrder: z.coerce.number().int().min(0).max(9999),
+});
+
+/** Create or update a rental rate plan (CarPackage) on a car product. */
+export async function saveCarPackage(
+  productId: string,
+  packageId: string | undefined,
+  _prevState: ProductFormState,
+  formData: FormData,
+): Promise<ProductFormState> {
+  await requireAdmin();
+
+  const product = await prisma.product.findUnique({
+    where: { id: productId, category: "CAR_RENTAL" },
+    select: { id: true, slug: true },
+  });
+  if (!product) return { error: "Car product not found." };
+
+  const parsed = carPackageSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return { error: `${first.path.join(".")}: ${first.message}` };
+  }
+  const data = parsed.data;
+  const packageData = {
+    productId: product.id,
+    name: data.name,
+    driverOption: data.driverOption,
+    hoursPerDay: data.hoursPerDay,
+    perDayUsd: data.perDayUsd,
+    extraHourUsd: data.extraHourUsd,
+    sortOrder: data.sortOrder,
+    isActive: formData.get("isActive") === "on",
+  };
+
+  if (packageId) {
+    const updated = await prisma.carPackage.updateMany({
+      where: { id: packageId, productId: product.id },
+      data: packageData,
+    });
+    if (updated.count === 0) {
+      return { error: "That package no longer belongs to this car." };
+    }
+  } else {
+    await prisma.carPackage.create({ data: packageData });
+  }
+  updateTag(TAG_PRODUCTS);
+  updateTag(`product:${product.slug}`);
+  refresh();
+  return { error: null };
+}
+
+/** Delete a rental rate plan. Existing bookings keep their snapshot. */
+export async function deleteCarPackage(
+  packageId: string,
+): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const pkg = await prisma.carPackage.findUnique({
+    where: { id: packageId },
+    include: { product: { select: { slug: true } } },
+  });
+  if (!pkg) return { error: "Package not found." };
+  const booked = await prisma.booking.count({
+    where: { rentalPackageName: pkg.name, productId: pkg.productId },
+  });
+  if (booked > 0) {
+    return {
+      error:
+        "Bookings exist for this package. Deactivate it instead of deleting.",
+    };
+  }
+  await prisma.carPackage.delete({ where: { id: packageId } });
+  updateTag(TAG_PRODUCTS);
+  updateTag(`product:${pkg.product.slug}`);
+  refresh();
+  return { error: null };
+}

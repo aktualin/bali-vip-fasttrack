@@ -52,6 +52,18 @@ enum AddonPricing {
   PER_PERSON
 }
 
+// Car-rental specifics (category CAR_RENTAL; profile + packages hang off
+// Product so add-ons, bookings, admin and cache tags keep working as-is).
+enum Transmission {
+  AUTOMATIC
+  MANUAL
+}
+
+enum RentalDriverOption {
+  WITH_DRIVER
+  SELF_DRIVE
+}
+
 model Airport {
   id       String @id @default(cuid())
   code     String @unique // IATA: DPS, CGK, ...
@@ -86,6 +98,9 @@ model Product {
   importantInfo    String[]     @default([])
   images           ProductImage[]
   addons           ServiceAddon[]
+  // Present only for category CAR_RENTAL (vehicle specs + rental packages).
+  carProfile       CarProfile?
+  carPackages      CarPackage[]
   addonGroups      AddonGroup[]
   bookings         Booking[]
   // 1-1 tour extension (see TourPackageInfo below); null for non-tour products.
@@ -153,6 +168,54 @@ model ServiceAddon {
 }
 
 // ---------------------------------------------------------------------------
+// Car rental (category CAR_RENTAL)
+// ---------------------------------------------------------------------------
+
+// Vehicle specs for a car-rental product (1:1). City is the destination key
+// (home "Top destinations" tiles + listing Location); area is the sub-area
+// within the city (results-page area chips). vehicleClass drives the category
+// chips ("MPV", "BUS", …).
+model CarProfile {
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId    String       @id
+  city         String // e.g. "Bali", "Japan" — destination key
+  area         String // e.g. "Denpasar", "Tokyo 23 wards" — sub-area of city
+  vehicleClass String // e.g. "MPV", "MPV PREMIUM", "BUS"
+  seats        Int
+  luggage      Int
+  transmission Transmission
+  fuel         String? // e.g. "Petrol"
+  amenities    String[]     @default([]) // e.g. ["AC", "Audio"]
+  // Whether the car can be rented without a driver (lepas kunci).
+  selfDriveAvailable Boolean    @default(true)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  @@map("car_profiles")
+}
+
+// A bookable rate plan of a car: driver option × included hours per day.
+// Priced per day with an advertised overage rate per extra hour. The
+// booking stores a snapshot of the chosen package (see Booking.rental*).
+model CarPackage {
+  id           String             @id @default(cuid())
+  product      Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId    String
+  name         String // e.g. "Standard", "With Driver 10h"
+  driverOption RentalDriverOption
+  hoursPerDay  Int // included hours per rental day
+  perDayUsd    Decimal            @db.Decimal(10, 2)
+  extraHourUsd Decimal            @default(0) @db.Decimal(10, 2)
+  isActive     Boolean            @default(true)
+  sortOrder    Int                @default(0)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([productId, isActive])
+  @@map("car_packages")
+}
+
+// ---------------------------------------------------------------------------
 // Bookings & payments
 // ---------------------------------------------------------------------------
 
@@ -196,6 +259,17 @@ model Booking {
   priceChildUsd   Decimal @db.Decimal(10, 2)
   priceInfantUsd  Decimal @db.Decimal(10, 2)
   serviceDate     DateTime
+  // Car-rental bookings (category CAR_RENTAL): the rented period and a
+  // snapshot of the chosen package, so catalog edits never rewrite history.
+  // serviceDate mirrors rentalStart for listings/shared code.
+  rentalStart          DateTime?
+  rentalEnd            DateTime?
+  rentalDays           Int? // inclusive calendar days (28→30 Dec = 3)
+  rentalDriverOption   RentalDriverOption?
+  rentalPackageName    String?
+  rentalHoursPerDay    Int?
+  rentalPerDayUsd      Decimal?        @db.Decimal(10, 2)
+  rentalExtraHourUsd   Decimal?        @db.Decimal(10, 2)
   // Filled in checkout step 2 (Booking Form, tondest-style):
   airline            String?
   flightNumber       String?

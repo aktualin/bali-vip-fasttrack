@@ -5,6 +5,7 @@ import {
   SearchPanel,
   type AirportOption,
 } from "@/components/site/search-panel";
+import { getCarCities } from "@/lib/cars";
 import { getTourCountries, getTourDestinations } from "@/lib/tour-catalog";
 import { ServiceIcon } from "./service-icon";
 import styles from "./travel-hero.module.css";
@@ -16,10 +17,12 @@ const categories = [
 ] as const;
 
 export async function TravelHero({ airports }: { airports: AirportOption[] }) {
-  // Cached reads ("use cache" in lib/tour-catalog), prerender-safe. The
-  // SearchPanel pill rail is the single category tab bar: it owns every
-  // panel, including the tour destination search fed by these counts.
-  const [tourCountries, tourDestinations] = await Promise.all([
+  // Cached reads ("use cache" in lib/tour-catalog + lib/cars), prerender-safe.
+  // The SearchPanel pill rail is the single category tab bar: it owns every
+  // panel, including the car-rental city search and the tour destination
+  // search fed by these counts.
+  const [carCities, tourCountries, tourDestinations] = await Promise.all([
+    getCarCities(),
     getTourCountries(),
     getTourDestinations(),
   ]);
@@ -59,6 +62,7 @@ export async function TravelHero({ airports }: { airports: AirportOption[] }) {
         <div className={styles.finder}>
           <SearchPanel
             airports={airports}
+            carDestinations={carCities}
             tourCountries={tourCountries}
             tourDestinations={tourDestinations.slice(0, 5)}
           />
