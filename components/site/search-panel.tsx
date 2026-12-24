@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 import {
   PassengerFields,
@@ -37,12 +38,13 @@ function getTomorrowSnapshot(): string {
 const getEmptySnapshot = () => "";
 
 /**
- * tondest.com-style search card: category tabs (Airport Service / Car
- * Rental / Tour Package / Activities) above an airport + date & time +
- * passenger form that submits to /cari/airport-service. The airport picker
- * groups airports by country with a "List All" entry, like tondest. Only
- * Airport Service has a live form today; the other categories are not
- * launched yet and say so instead of dead-ending.
+ * tiket.com-style search card: a white pill tab bar (Airport Service /
+ * Car Rental / Tour Package / Activities) stacked over the top edge of a
+ * floating white card holding an airport + date & time + passenger form
+ * that submits to /cari/airport-service. The airport picker groups
+ * airports by country with a "List All" entry. Only Airport Service has a
+ * live form today; the other categories are not launched yet and say so
+ * instead of dead-ending.
  */
 const categories = [
   { key: "airport", icon: "✈️", label: "Airport Service" },
@@ -52,6 +54,37 @@ const categories = [
 ] as const;
 
 type CategoryKey = (typeof categories)[number]["key"];
+
+/** Small grey circle with an ×, clears one field (tiket.com clear affordance). */
+function ClearButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-[#dfe5ec] text-[#5a6a80] transition hover:bg-[#cfd8e2] hover:text-[#112038]"
+    >
+      <svg
+        width="11"
+        height="11"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        aria-hidden
+      >
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  );
+}
 
 export function SearchPanel({
   airports,
@@ -71,6 +104,7 @@ export function SearchPanel({
     infants: defaults?.infants ?? 0,
   });
   const [showPassengers, setShowPassengers] = useState(false);
+  const tabRail = useRef<HTMLDivElement>(null);
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -105,200 +139,324 @@ export function SearchPanel({
   const activeCategory = categories.find((item) => item.key === category);
 
   return (
-    <div className="rounded-2xl border border-ivory-200 bg-white/95 p-4 text-left shadow-[0_14px_44px_#071b3324] backdrop-blur sm:p-5">
-      <div
-        role="tablist"
-        aria-label="Search category"
-        className="flex flex-wrap items-center gap-1 rounded-full bg-ivory-100 p-1"
-      >
-        {categories.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={category === item.key}
-            onClick={() => setCategory(item.key)}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition sm:px-4 sm:text-sm ${
-              category === item.key
-                ? "bg-blue-50 text-blue-700"
-                : "text-navy-900/60 hover:text-navy-900"
-            }`}
+    <div className="relative">
+      {/* Product tab bar: white pill with its own shadow, stacked over the
+          top edge of the card; scrolls horizontally with an arrow button
+          on narrow screens. */}
+      <div className="absolute -top-7 left-1/2 z-20 flex w-max max-w-full -translate-x-1/2 items-center rounded-full bg-white p-1.5 shadow-[0_10px_30px_#071b3347]">
+        <div
+          ref={tabRail}
+          role="tablist"
+          aria-label="Search category"
+          className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible"
+        >
+          {categories.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={category === item.key}
+              onClick={() => setCategory(item.key)}
+              className={`flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm transition sm:px-4 ${
+                category === item.key
+                  ? "bg-[#e3efff] font-bold text-[#1668c9]"
+                  : "font-semibold text-[#5a6a80] hover:bg-[#f2f6fb] hover:text-[#112038]"
+              }`}
+            >
+              <span aria-hidden className="text-base leading-none">
+                {item.icon}
+              </span>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          aria-label="Scroll categories"
+          onClick={() => {
+            const rail = tabRail.current;
+            if (rail)
+              rail.scrollBy({
+                left: rail.clientWidth - 56,
+                behavior: "smooth",
+              });
+          }}
+          className="mr-0.5 ml-1 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-white text-[#112038] shadow-[0_3px_12px_#071b3329] ring-1 ring-[#e4e9f0] transition hover:text-[#1668c9] md:hidden"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
           >
-            <span aria-hidden>{item.icon}</span>
-            {item.label}
-          </button>
-        ))}
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
       </div>
 
-      {category === "airport" ? (
-        <form onSubmit={handleSubmit} className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div
-            className="relative"
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget))
-                setAirportOpen(false);
-            }}
-          >
-            <span className="field-label">Airport :</span>
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={airportOpen}
-              onClick={() => setAirportOpen((open) => !open)}
-              className="field flex items-center justify-between gap-2 text-left"
-            >
-              <span className={selected ? "" : "text-slate-400"}>
-                {selected
-                  ? `${selected.code} · ${selected.city} · ${selected.name
-                      .replace("I Gusti ", "")
-                      .replace(" International Airport", "")}`
-                  : "Select airport"}
-              </span>
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className={airportOpen ? "rotate-180" : ""}
-                aria-hidden
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </button>
-            {airportOpen && (
-              <div
-                role="listbox"
-                aria-label="Airport"
-                className="absolute inset-x-0 z-30 mt-2 max-h-80 overflow-auto rounded-xl border border-ivory-200 bg-white py-1 shadow-lg"
-              >
+      <div className="rounded-3xl bg-white px-4 pt-12 pb-5 shadow-[0_24px_70px_#05182e59] sm:px-8 sm:pb-6 lg:px-10">
+        {category === "airport" ? (
+          <>
+            {/* Option row: passenger selector with icon + chevron, divider,
+                advance-booking note. */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-1">
+              <div className="relative">
                 <button
                   type="button"
-                  role="option"
-                  aria-selected={airport === ""}
-                  onClick={() => {
-                    setAirport("");
-                    setAirportOpen(false);
-                  }}
-                  className={`block w-full px-3 py-2.5 text-center text-sm font-semibold ${
-                    airport === ""
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-navy-900 hover:bg-ivory-50"
-                  }`}
+                  onClick={() => setShowPassengers((open) => !open)}
+                  aria-expanded={showPassengers}
+                  className="flex cursor-pointer items-center gap-2.5 rounded-full py-1 text-[15px] font-bold text-[#112038]"
                 >
-                  List All
+                  <svg
+                    width="19"
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    className="text-[#41506b]"
+                    aria-hidden
+                  >
+                    <path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2.2c-4.1 0-7.5 2.3-7.5 5.1V21h15v-1.7c0-2.8-3.4-5.1-7.5-5.1Z" />
+                  </svg>
+                  {passengerSummary(counts)}
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className={`text-[#41506b] transition ${showPassengers ? "rotate-180" : ""}`}
+                    aria-hidden
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
                 </button>
-                {groups.map((group) => (
-                  <div key={group.country}>
-                    <p className="bg-ivory-100 px-3 py-1.5 text-xs font-semibold text-slate-500">
-                      {group.country}
-                    </p>
-                    {group.items.map((option) => (
-                      <button
-                        key={option.code}
-                        type="button"
-                        role="option"
-                        aria-selected={airport === option.code}
-                        onClick={() => {
-                          setAirport(option.code);
-                          setAirportOpen(false);
-                        }}
-                        className={`block w-full px-3 py-2 text-left transition hover:bg-ivory-50 ${
-                          airport === option.code ? "bg-blue-50/60" : ""
+                {showPassengers && (
+                  <div className="absolute left-0 z-30 mt-3 w-[290px] rounded-2xl border border-ivory-200 bg-white p-4 shadow-[0_18px_50px_#071b3329]">
+                    <PassengerFields counts={counts} onChange={setCounts} />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassengers(false)}
+                      className="mt-3 w-full cursor-pointer rounded-xl border border-blue-100 bg-white py-2 text-sm font-semibold text-blue-600"
+                    >
+                      Done
+                    </button>
+                  </div>
+                )}
+              </div>
+              <span aria-hidden className="hidden h-6 w-px bg-[#e4e9f0] sm:block" />
+              <p className="flex items-center gap-2 text-sm text-[#71829a]">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="shrink-0 text-[#8a97a8]"
+                  aria-hidden
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3.2 2" strokeLinecap="round" />
+                </svg>
+                Advance booking — earliest slot tomorrow.
+              </p>
+            </div>
+
+            <form
+              onSubmit={handleSubmit}
+              className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]"
+            >
+              <div
+                className="relative"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget))
+                    setAirportOpen(false);
+                }}
+              >
+                <div className="flex min-h-16 items-center gap-1.5 rounded-[10px] bg-[#f5f7fa] px-4 py-2">
+                  <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={airportOpen}
+                    onClick={() => setAirportOpen((open) => !open)}
+                    className="flex min-w-0 flex-1 cursor-pointer flex-col items-start justify-center py-0.5 text-left"
+                  >
+                    <span className="text-xs font-medium text-[#8a97a8]">
+                      Airport
+                    </span>
+                    <span className="flex w-full items-center gap-2">
+                      <span
+                        className={`truncate text-[15px] font-bold ${
+                          selected ? "text-[#112038]" : "text-[#7d8ba0]"
                         }`}
                       >
-                        <span className="block text-sm font-semibold text-navy-900">
-                          {option.country}, {option.city}
-                        </span>
-                        <span className="block text-xs text-slate-500">
-                          {option.code} - {option.name}
-                        </span>
-                      </button>
+                        {selected
+                          ? `${selected.code} · ${selected.city} · ${selected.name
+                              .replace("I Gusti ", "")
+                              .replace(" International Airport", "")}`
+                          : "Select airport"}
+                      </span>
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        className={`shrink-0 text-[#41506b] ${airportOpen ? "rotate-180" : ""}`}
+                        aria-hidden
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </span>
+                  </button>
+                  {selected && (
+                    <ClearButton
+                      label="Clear airport"
+                      onClick={() => setAirport("")}
+                    />
+                  )}
+                </div>
+                {airportOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Airport"
+                    className="absolute inset-x-0 z-30 mt-2 max-h-80 overflow-auto rounded-2xl border border-ivory-200 bg-white py-1 shadow-[0_18px_50px_#071b3329]"
+                  >
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={airport === ""}
+                      onClick={() => {
+                        setAirport("");
+                        setAirportOpen(false);
+                      }}
+                      className={`block w-full px-3 py-2.5 text-center text-sm font-semibold ${
+                        airport === ""
+                          ? "bg-blue-50 text-blue-700"
+                          : "text-navy-900 hover:bg-ivory-50"
+                      }`}
+                    >
+                      List All
+                    </button>
+                    {groups.map((group) => (
+                      <div key={group.country}>
+                        <p className="bg-ivory-100 px-3 py-1.5 text-xs font-semibold text-slate-500">
+                          {group.country}
+                        </p>
+                        {group.items.map((option) => (
+                          <button
+                            key={option.code}
+                            type="button"
+                            role="option"
+                            aria-selected={airport === option.code}
+                            onClick={() => {
+                              setAirport(option.code);
+                              setAirportOpen(false);
+                            }}
+                            className={`block w-full px-3 py-2 text-left transition hover:bg-ivory-50 ${
+                              airport === option.code ? "bg-blue-50/60" : ""
+                            }`}
+                          >
+                            <span className="block text-sm font-semibold text-navy-900">
+                              {option.country}, {option.city}
+                            </span>
+                            <span className="block text-xs text-slate-500">
+                              {option.code} - {option.name}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     ))}
                   </div>
-                ))}
+                )}
               </div>
-            )}
-          </div>
 
-          <label className="block">
-            <span className="field-label">Date & Time :</span>
-            <input
-              type="datetime-local"
-              value={dateTime}
-              min={minDate || undefined}
-              onChange={(event) => setDateTime(event.target.value)}
-              className="field"
-            />
-          </label>
+              <label className="flex min-h-16 items-center gap-1.5 rounded-[10px] bg-[#f5f7fa] px-4 py-2">
+                <span className="flex min-w-0 flex-1 flex-col justify-center py-0.5">
+                  <span className="text-xs font-medium text-[#8a97a8]">
+                    Date & Time
+                  </span>
+                  <input
+                    type="datetime-local"
+                    value={dateTime}
+                    min={minDate || undefined}
+                    onChange={(event) => setDateTime(event.target.value)}
+                    className={`w-full bg-transparent text-[15px] font-bold outline-none ${
+                      dateTime ? "text-[#112038]" : "text-[#7d8ba0]"
+                    }`}
+                  />
+                </span>
+                {dateTime && (
+                  <ClearButton
+                    label="Clear date & time"
+                    onClick={() => setDateTime("")}
+                  />
+                )}
+              </label>
 
-          <div className="relative">
-            <span className="field-label">Passenger :</span>
-            <button
-              type="button"
-              onClick={() => setShowPassengers((open) => !open)}
-              aria-expanded={showPassengers}
-              className="field flex items-center justify-between gap-2 text-left"
-            >
-              <span>{passengerSummary(counts)}</span>
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className={showPassengers ? "rotate-180" : ""}
-                aria-hidden
+              <button
+                type="submit"
+                className="flex min-h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#2b7de9] px-8 text-[15px] font-bold text-white transition hover:bg-[#1f6bd2] sm:col-span-2 lg:col-span-1 lg:w-auto"
               >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </button>
-            {showPassengers && (
-              <div className="absolute inset-x-0 z-30 mt-2 rounded-xl border border-ivory-200 bg-white p-4 shadow-lg">
-                <PassengerFields counts={counts} onChange={setCounts} />
-                <button
-                  type="button"
-                  onClick={() => setShowPassengers(false)}
-                  className="mt-3 w-full rounded-xl border border-blue-100 bg-white py-2 text-sm font-semibold text-blue-600"
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden
                 >
-                  Done
-                </button>
-              </div>
-            )}
-          </div>
+                  <circle cx="10.5" cy="10.5" r="7.5" />
+                  <path d="m16 16 6 6" strokeLinecap="round" />
+                </svg>
+                Search Airport Service
+              </button>
+            </form>
+          </>
+        ) : (
+          <p
+            role="status"
+            className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800"
+          >
+            {activeCategory?.label} is coming soon — airport services are open
+            for booking now.
+          </p>
+        )}
 
-          <div className="flex sm:col-span-3 sm:justify-end">
-            <button
-              type="submit"
-              className="primary-action flex w-full items-center justify-center gap-2 sm:w-auto"
+        {/* Info row under a thin divider: real site feature (booking lookup),
+            no invented discounts. */}
+        <div className="mt-6 flex items-start gap-2.5 border-t border-[#edf1f6] px-1 pt-4 text-sm text-[#71829a]">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className="mt-0.5 shrink-0 text-[#2b7de9]"
+            aria-hidden
+          >
+            <path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4ZM15 6v12" />
+          </svg>
+          <p>
+            Already have a booking code? Look up your voucher anytime.{" "}
+            <Link
+              href="/cek-booking"
+              className="font-bold text-[#2b7de9] hover:underline"
             >
-              <svg
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden
-              >
-                <circle cx="10.5" cy="10.5" r="7.5" />
-                <path d="m16 16 6 6" strokeLinecap="round" />
-              </svg>
-              Search Airport Service
-            </button>
-          </div>
-        </form>
-      ) : (
-        <p
-          role="status"
-          className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800"
-        >
-          {activeCategory?.label} is coming soon — airport services are open
-          for booking now.
-        </p>
-      )}
+              Check booking
+            </Link>
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

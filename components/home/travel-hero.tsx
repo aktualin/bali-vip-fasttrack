@@ -1,10 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import {
   SearchPanel,
   type AirportOption,
 } from "@/components/site/search-panel";
-import { IslandSketch } from "./island-sketch";
 import { ServiceIcon } from "./service-icon";
 import styles from "./travel-hero.module.css";
 
@@ -17,11 +17,22 @@ const categories = [
 export function TravelHero({ airports }: { airports: AirportOption[] }) {
   return (
     <section className={styles.hero}>
-      <div className={styles.panorama}>
-        <IslandSketch />
+      <div className={styles.photo} aria-hidden>
+        <Image
+          src="/images/home/bali.webp"
+          alt=""
+          fill
+          priority
+          unoptimized
+          sizes="100vw"
+          className="object-cover"
+        />
       </div>
+      <div className={styles.overlay} aria-hidden />
       <div className={styles.center}>
-        <h1>Bali airport services</h1>
+        <h1>
+          Bali <strong>airport services</strong>
+        </h1>
         <p className={styles.subtitle}>
           <svg
             width="17"
