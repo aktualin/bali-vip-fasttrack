@@ -126,6 +126,7 @@ async function EditProductForm({ params }: Props) {
           profile={
             product.carProfile
               ? {
+                  city: product.carProfile.city,
                   area: product.carProfile.area,
                   vehicleClass: product.carProfile.vehicleClass,
                   seats: product.carProfile.seats,

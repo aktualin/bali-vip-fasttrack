@@ -25,6 +25,7 @@ export type CarDriverOption = "WITH_DRIVER" | "SELF_DRIVE";
 export type CarSort = "recommended" | "price-asc" | "price-desc" | "seats-desc";
 
 export interface CarFilters {
+  city?: string;
   area?: string;
   driver?: CarDriverOption;
   vehicleClass?: string;
@@ -123,19 +124,43 @@ function queryCars() {
   });
 }
 
-/** Distinct areas offered by active cars (search + area chips). */
-export async function getCarAreas() {
+export interface CarCityOption {
+  city: string;
+  count: number;
+  /** Representative photo: the first listed car of the city. */
+  imageUrl: string | null;
+  imageAlt: string | null;
+}
+
+/**
+ * Destinations offered by active cars, busiest first — the home hero
+ * "Top destinations" tiles and the listing Location picker. The tile photo
+ * is the city's first listed car (fleet shot), like the reference design.
+ */
+export async function getCarCities(): Promise<CarCityOption[]> {
   "use cache";
   cacheTag(TAG_PRODUCTS);
   cacheLife("hours");
 
-  const rows = await prisma.carProfile.findMany({
-    where: { product: carScope },
-    select: { area: true },
-    distinct: ["area"],
-    orderBy: { area: "asc" },
-  });
-  return rows.map((row) => row.area);
+  const rows = await queryCars();
+  const cities = new Map<string, CarCityOption>();
+  for (const row of rows) {
+    const card = toCard(row);
+    if (!card || !isListable(card)) continue;
+    const city = card.profile.city;
+    const entry = cities.get(city);
+    if (entry) entry.count += 1;
+    else
+      cities.set(city, {
+        city,
+        count: 1,
+        imageUrl: card.image?.url ?? null,
+        imageAlt: card.image?.alt ?? null,
+      });
+  }
+  return Array.from(cities.values()).sort(
+    (a, b) => b.count - a.count || a.city.localeCompare(b.city),
+  );
 }
 
 /**
@@ -150,6 +175,7 @@ export async function listCars(filters: CarFilters = {}) {
   const rows = await queryCars();
   let cars = rows.map(toCard).filter(isListable);
 
+  if (filters.city) cars = cars.filter((car) => car.profile.city === filters.city);
   if (filters.area) cars = cars.filter((car) => car.profile.area === filters.area);
   if (filters.vehicleClass)
     cars = cars.filter((car) => car.profile.vehicleClass === filters.vehicleClass);
@@ -194,15 +220,21 @@ export async function listCars(filters: CarFilters = {}) {
   return cars;
 }
 
-/** Facet counts/prices for the chips above the results (area & class). */
-/** Facet counts/prices for the chips (area & class) + price ceiling. */
-export async function carFacets(driver?: CarDriverOption) {
+/**
+ * Facet counts/prices for the chips (area & class) + price ceiling, scoped
+ * to the selected city so "All · N units" and the class from-prices describe
+ * the destination the guest is browsing (reference design).
+ */
+export async function carFacets(driver?: CarDriverOption, city?: string) {
   "use cache";
   cacheTag(TAG_PRODUCTS);
   cacheLife("hours");
 
   const rows = await queryCars();
-  const cars = rows.map(toCard).filter(isListable);
+  const cars = rows
+    .map(toCard)
+    .filter(isListable)
+    .filter((car) => !city || car.profile.city === city);
 
   const forDriver = (car: (typeof cars)[number]) =>
     driver

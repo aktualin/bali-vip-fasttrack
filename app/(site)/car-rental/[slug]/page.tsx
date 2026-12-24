@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const car = await getCarBySlug(slug);
   if (!car) return { title: "Car not found" };
   return {
-    title: `${car.name} — Car Rental ${car.carProfile.area}`,
+    title: `${car.name} — Car Rental ${car.carProfile.city}`,
     description: car.shortDescription,
   };
 }
@@ -80,10 +80,10 @@ async function Detail({ params, searchParams }: Props) {
         </Link>{" "}
         ›{" "}
         <Link
-          href={`/car-rental?city=${encodeURIComponent(profile.area)}`}
+          href={`/car-rental?city=${encodeURIComponent(profile.city)}`}
           className="hover:text-blue-600"
         >
-          {profile.area}
+          {profile.city}
         </Link>{" "}
         › <span className="font-semibold text-navy-900">{car.name}</span>
       </nav>
@@ -174,7 +174,10 @@ async function Detail({ params, searchParams }: Props) {
           <span className="font-semibold text-navy-900">
             {profile.luggage} Luggage
           </span>
-          <span>📍 {profile.area}</span>
+          <span>
+            📍 {profile.area}
+            {profile.area !== profile.city ? `, ${profile.city}` : ""}
+          </span>
           <span>
             🔄 {profile.transmission === "AUTOMATIC" ? "Automatic" : "Manual"}
           </span>

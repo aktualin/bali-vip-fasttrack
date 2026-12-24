@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" role="img" aria-label="White minivan">
+  <ellipse cx="240" cy="216" rx="210" ry="14" fill="#00000018"/>
+  <!-- long minibus body -->
+  <path d="M36 200 L36 138 Q36 116 58 112 L92 106 Q118 74 168 70 L330 70 Q368 74 386 104 L424 116 Q444 122 444 144 L444 200 L398 200 A42 42 0 0 0 314 200 L166 200 A42 42 0 0 0 82 200 L36 200 Z" fill="#f4f6f8"/>
+  <path d="M36 176 L444 176 L444 200 L398 200 A42 42 0 0 0 314 200 L166 200 A42 42 0 0 0 82 200 L36 200 Z" fill="#d9dee3"/>
+  <!-- window band -->
+  <path d="M104 104 Q126 80 168 77 L204 77 L204 108 L104 108 Z" fill="#b9cfe8"/>
+  <rect x="212" y="77" width="52" height="31" fill="#b9cfe8"/>
+  <rect x="272" y="77" width="52" height="31" fill="#b9cfe8"/>
+  <path d="M332 77 Q362 81 378 104 L378 108 L332 108 Z" fill="#b9cfe8"/>
+  <!-- details -->
+  <rect x="140" y="140" width="26" height="6" rx="3" fill="#9aa2ab"/>
+  <rect x="250" y="140" width="26" height="6" rx="3" fill="#9aa2ab"/>
+  <path d="M424 124 L442 129 Q446 131 446 138 L426 136 Z" fill="#f6e7b2"/>
+  <rect x="36" y="134" width="10" height="12" rx="3" fill="#d96b5f"/>
+  <!-- wheels -->
+  <circle cx="124" cy="200" r="34" fill="#23262b"/>
+  <circle cx="124" cy="200" r="15" fill="#d7dade"/>
+  <circle cx="356" cy="200" r="34" fill="#23262b"/>
+  <circle cx="356" cy="200" r="15" fill="#d7dade"/>
+</svg>

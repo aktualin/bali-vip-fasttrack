@@ -171,12 +171,15 @@ model ServiceAddon {
 // Car rental (category CAR_RENTAL)
 // ---------------------------------------------------------------------------
 
-// Vehicle specs for a car-rental product (1:1). Area drives the results-page
-// area chips; vehicleClass drives the category chips ("MPV", "BUS", …).
+// Vehicle specs for a car-rental product (1:1). City is the destination key
+// (home "Top destinations" tiles + listing Location); area is the sub-area
+// within the city (results-page area chips). vehicleClass drives the category
+// chips ("MPV", "BUS", …).
 model CarProfile {
   product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
   productId    String       @id
-  area         String // e.g. "Bali" — search & filter key
+  city         String // e.g. "Bali", "Japan" — destination key
+  area         String // e.g. "Denpasar", "Tokyo 23 wards" — sub-area of city
   vehicleClass String // e.g. "MPV", "MPV PREMIUM", "BUS"
   seats        Int
   luggage      Int

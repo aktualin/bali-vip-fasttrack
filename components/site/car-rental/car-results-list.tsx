@@ -8,6 +8,15 @@ import type { CarCard } from "@/lib/cars";
 import { formatUsd } from "@/lib/format";
 import { PER_PAGE } from "@/lib/pagination";
 
+/** Small glyphs for the spec chips (reference design). */
+const AMENITY_ICONS: Record<string, string> = {
+  AC: "❄️",
+  Audio: "🎵",
+  "USB charging": "🔌",
+  "Leather seats": "💺",
+  "Reclining seats": "💺",
+};
+
 /**
  * Scroll-down car listing (owner decision: user pages never show numbered
  * pagination). The full filtered list arrives server-rendered; `shown`
@@ -72,7 +81,7 @@ function CarCard({ car, cardQuery }: { car: CarCard; cardQuery: string }) {
       href={href}
       className="form-panel group flex flex-col overflow-hidden !p-0 transition hover:shadow-[0_16px_44px_#071b3320]"
     >
-      <div className="flex h-40 items-center justify-center bg-ivory-100">
+      <div className="relative flex h-40 items-center justify-center bg-ivory-100">
         {car.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -85,6 +94,10 @@ function CarCard({ car, cardQuery }: { car: CarCard; cardQuery: string }) {
             🚗
           </span>
         )}
+        {/* Reference design: lead-time badge over the fleet photo. */}
+        <span className="absolute top-2 left-2 rounded-md bg-[#000000a6] px-2.5 py-1 text-[11px] font-semibold text-white">
+          ⏳ Minimum booking {car.minAdvanceHours} hrs in advance
+        </span>
       </div>
       <div className="flex flex-1 flex-col p-4">
         <p className="font-display text-lg font-semibold text-navy-900">
@@ -94,11 +107,15 @@ function CarCard({ car, cardQuery }: { car: CarCard; cardQuery: string }) {
           </span>
         </p>
         <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
-          <span>👥 {profile.seats}</span>
+          <span title="Seats">👥 {profile.seats}</span>
+          <span title="Luggage">🧳 {profile.luggage}</span>
           <span>
             🔄 {profile.transmission === "AUTOMATIC" ? "Automatic" : "Manual"}
           </span>
-          <span>📍 {profile.area}</span>
+        </p>
+        <p className="mt-1 text-xs text-slate-600">
+          📍 {profile.city}
+          {profile.area !== profile.city ? ` · ${profile.area}` : ""}
         </p>
         <p className="mt-2 flex flex-wrap gap-1.5">
           {profile.amenities.slice(0, 3).map((amenity) => (
@@ -106,9 +123,15 @@ function CarCard({ car, cardQuery }: { car: CarCard; cardQuery: string }) {
               key={amenity}
               className="rounded-full bg-ivory-100 px-2.5 py-1 text-[11px] font-medium text-navy-900/70"
             >
+              {AMENITY_ICONS[amenity] ? `${AMENITY_ICONS[amenity]} ` : ""}
               {amenity}
             </span>
           ))}
+          {profile.fuel && (
+            <span className="rounded-full bg-ivory-100 px-2.5 py-1 text-[11px] font-medium text-navy-900/70">
+              ⛽ {profile.fuel}
+            </span>
+          )}
           <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
             {car.packages.some((pkg) => pkg.driverOption === "WITH_DRIVER")
               ? "🧑‍✈️ With Driver"

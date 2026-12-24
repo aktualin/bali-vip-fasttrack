@@ -533,6 +533,7 @@ export async function deleteTourTier(
 // ---------------------------------------------------------------------------
 
 const carProfileSchema = z.object({
+  city: z.string().trim().min(2).max(80),
   area: z.string().trim().min(2).max(80),
   vehicleClass: z.string().trim().min(2).max(40),
   seats: z.coerce.number().int().min(1).max(60),
@@ -563,6 +564,7 @@ export async function saveCarProfile(
   }
   const data = parsed.data;
   const profile = {
+    city: data.city,
     area: data.area,
     vehicleClass: data.vehicleClass,
     seats: data.seats,

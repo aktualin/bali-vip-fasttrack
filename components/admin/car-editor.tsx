@@ -10,6 +10,7 @@ import {
 } from "@/app/admin/(panel)/products/actions";
 
 export interface CarProfileRow {
+  city: string;
   area: string;
   vehicleClass: string;
   seats: number;
@@ -89,7 +90,16 @@ function ProfileForm({
       </h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <label className="block">
-          <span className={labelClass}>Area (city / region)</span>
+          <span className={labelClass}>City / destination</span>
+          <input
+            name="city"
+            required
+            defaultValue={profile?.city ?? ""}
+            className={inputClass}
+          />
+        </label>
+        <label className="block">
+          <span className={labelClass}>Area (sub-region)</span>
           <input
             name="area"
             required

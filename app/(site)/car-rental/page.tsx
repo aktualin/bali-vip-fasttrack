@@ -10,6 +10,7 @@ import { CarResultsList } from "@/components/site/car-rental/car-results-list";
 import { CarSearchBar } from "@/components/site/car-rental/car-search-bar";
 import {
   carFacets,
+  getCarCities,
   listCars,
   type CarDriverOption,
   type CarSort,
@@ -50,7 +51,16 @@ function chipHref(
   const query = new URLSearchParams(current);
   if (value === null) query.delete(key);
   else query.set(key, value);
+  // A new destination invalidates the sub-area selection; chip changes
+  // restart the scroll-down list from chunk 1.
+  if (key === "city") query.delete("area");
+  query.delete("page");
   return `/car-rental?${query.toString()}`;
+}
+
+/** "All" chip: clears the chip dimension (and any stranded sub-area). */
+function chipHrefAll(current: URLSearchParams, key: string): string {
+  return chipHref(current, key, null);
 }
 
 async function Results({ searchParams }: Props) {
@@ -63,7 +73,8 @@ async function Results({ searchParams }: Props) {
 
   const driverParam = params.get("driver");
   const filters = {
-    area: params.get("city") ?? undefined,
+    city: params.get("city") ?? undefined,
+    area: params.get("area") ?? undefined,
     driver:
       driverParam === "self"
         ? ("SELF_DRIVE" as CarDriverOption)
@@ -89,13 +100,21 @@ async function Results({ searchParams }: Props) {
   const initialPage = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   const cardQuery = params.toString();
 
-  const [cars, facets] = await Promise.all([
+  const [cars, facets, cities] = await Promise.all([
     listCars(filters),
-    carFacets(filters.driver),
+    carFacets(filters.driver, filters.city),
+    getCarCities(),
   ]);
 
-  const activeArea = params.get("city");
+  const activeCity = params.get("city");
+  const activeArea = params.get("area");
   const activeClass = params.get("cls");
+
+  // Chip row: sub-areas inside the selected city, or the destinations
+  // themselves while browsing unscoped (reference design).
+  const areaChips = activeCity
+    ? facets.areas.map((item) => ({ key: "area", name: item.name }))
+    : cities.map((item) => ({ key: "city", name: item.city }));
 
   return (
     <main className="mx-auto max-w-[1232px] px-4 py-8 lg:px-7">
@@ -116,9 +135,9 @@ async function Results({ searchParams }: Props) {
 
       <div className="mt-6">
         <CarSearchBar
-          areas={facets.areas.map((area) => area.name)}
+          cities={cities.map((city) => city.city)}
           initial={{
-            city: params.get("city") ?? undefined,
+            city: activeCity ?? undefined,
             driver: params.get("driver") === "self" ? "self" : "with",
             from: params.get("from") ?? undefined,
             to: params.get("to") ?? undefined,
@@ -128,32 +147,36 @@ async function Results({ searchParams }: Props) {
         />
       </div>
 
-      {/* Area chips */}
+      {/* Area chips: sub-areas of the selected city, else destinations */}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-slate-500">📍 Area :</span>
         <Link
-          href={chipHref(params, "city", null)}
+          href={chipHrefAll(params, activeCity ? "area" : "city")}
           className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-            !activeArea
+            (activeCity ? activeArea : activeCity) === null
               ? "border-orange-400 bg-orange-50 text-orange-600"
               : "border-ivory-300 bg-white text-navy-900/70 hover:border-blue-300"
           }`}
         >
           All
         </Link>
-        {facets.areas.map((area) => (
-          <Link
-            key={area.name}
-            href={chipHref(params, "city", area.name)}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-              activeArea === area.name
-                ? "border-orange-400 bg-orange-50 text-orange-600"
-                : "border-ivory-300 bg-white text-navy-900/70 hover:border-blue-300"
-            }`}
-          >
-            {area.name}
-          </Link>
-        ))}
+        {areaChips.map((chip) => {
+          const active =
+            chip.key === "area" ? activeArea === chip.name : activeCity === chip.name;
+          return (
+            <Link
+              key={`${chip.key}-${chip.name}`}
+              href={chipHref(params, chip.key, chip.name)}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? "border-orange-400 bg-orange-50 text-orange-600"
+                  : "border-ivory-300 bg-white text-navy-900/70 hover:border-blue-300"
+              }`}
+            >
+              {chip.name}
+            </Link>
+          );
+        })}
       </div>
 
       {/* Vehicle class chips with from-price + unit count */}
