@@ -186,6 +186,20 @@ async function supersedePayment(paymentId: string, reason: string) {
   });
 }
 
+/**
+ * Close a live Xendit attempt whose session would charge a stale rate — the
+ * checkout page now quotes a different IDR and the guest must never pay a
+ * figure the page no longer shows. The caller cancels the session (confirmed
+ * CANCELED) BEFORE calling, so no chargeable link outlives its ledger row.
+ * Conditional on PENDING: a concurrent settle still wins and records PAID.
+ */
+export async function supersedeStaleRate(paymentId: string) {
+  await prisma.payment.updateMany({
+    where: { id: paymentId, status: "PENDING" },
+    data: { status: "FAILED", rawNotification: { superseded: "stale-rate" } },
+  });
+}
+
 /** Close only when unclaimed — the PayPal-side half of the capture mutex. */
 async function supersedeUnclaimed(paymentId: string, reason: string) {
   const closed = await prisma.payment.updateMany({
@@ -523,7 +537,9 @@ async function releasePaypal(pending: LedgerRow): Promise<ReleaseOutcome> {
   }
 
   // Authoritative read: an order that completed (or whose capture is still
-  // settling) must never be superseded blindly.
+  // settling) must never be superseded blindly. The non-terminal-capture
+  // check MUST come first — a COMPLETED order can still carry a PENDING
+  // capture (eCheck), and money in flight blocks the switch.
   try {
     const order = await getOrder(current.sessionId);
     if (
@@ -533,12 +549,12 @@ async function releasePaypal(pending: LedgerRow): Promise<ReleaseOutcome> {
         Math.round(Number(current.amountUsd) * 100),
       )
     ) {
-      if (order.status === "COMPLETED")
-        return (await settleOrder(order)) === "ok" ? "settled" : "failed";
       if (order.purchase_units[0]?.payments?.captures?.[0]?.status === "PENDING") {
         await awaitCaptureSettlement(current.id);
         return "busy";
       }
+      if (order.status === "COMPLETED")
+        return (await settleOrder(order)) === "ok" ? "settled" : "failed";
     }
   } catch {
     // PayPal unreachable: ledger-side closing is still safe — a capture
