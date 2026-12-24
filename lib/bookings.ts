@@ -13,7 +13,21 @@ export async function getBookingByCode(code: string) {
       passengers: { orderBy: { type: "asc" } },
       addons: { orderBy: { name: "asc" } },
       payments: { orderBy: { createdAt: "desc" } },
-      product: { select: { slug: true, name: true, locationLabel: true } },
+      product: {
+        select: {
+          slug: true,
+          name: true,
+          locationLabel: true,
+          minAdvanceHours: true,
+          airport: { select: { code: true, name: true } },
+          // Active catalog add-ons drive the "Additional Service" step; the
+          // request-time read (never cached) keeps it fresh after admin edits.
+          addons: {
+            where: { isActive: true },
+            orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          },
+        },
+      },
     },
   });
 }

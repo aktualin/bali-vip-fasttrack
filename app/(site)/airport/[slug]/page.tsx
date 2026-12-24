@@ -181,7 +181,6 @@ async function ProductContent({ params, searchParams }: Props) {
             priceChildUsd={Number(product.priceChildUsd)}
             priceInfantUsd={Number(product.priceInfantUsd)}
             minAdvanceHours={product.minAdvanceHours}
-            addons={product.addons}
             defaults={{
               date: dateParam,
               adults: int(sp.adults, 1),

@@ -7,14 +7,6 @@ import { formatUsd } from "@/lib/format";
 
 import { PassengerFields, type PassengerCounts } from "./passenger-counter";
 
-export interface BookingPanelAddon {
-  id: string;
-  name: string;
-  description: string | null;
-  priceUsd: number;
-  pricing: "PER_BOOKING" | "PER_PERSON";
-}
-
 interface BookingPanelProps {
   testRates: boolean;
   productId: string;
@@ -22,7 +14,6 @@ interface BookingPanelProps {
   priceChildUsd: number;
   priceInfantUsd: number;
   minAdvanceHours: number;
-  addons?: BookingPanelAddon[];
   defaults?: {
     date?: string;
     adults?: number;
@@ -40,7 +31,6 @@ export function BookingPanel({
   priceChildUsd,
   priceInfantUsd,
   minAdvanceHours,
-  addons = [],
   defaults,
 }: BookingPanelProps) {
   const [pending, startTransition] = useTransition();
@@ -53,30 +43,13 @@ export function BookingPanel({
     children: defaults?.children ?? 0,
     infants: defaults?.infants ?? 0,
   });
-  const [addonIds, setAddonIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const passengerCount = counts.adults + counts.children + counts.infants;
-  const selectedAddons = addons.filter((addon) => addonIds.includes(addon.id));
-
+  // Add-ons moved to the tondest-style "Additional Service" checkout step.
   const total =
     counts.adults * priceAdultUsd +
     counts.children * priceChildUsd +
-    counts.infants * priceInfantUsd +
-    selectedAddons.reduce(
-      (sum, addon) =>
-        sum +
-        addon.priceUsd * (addon.pricing === "PER_PERSON" ? passengerCount : 1),
-      0,
-    );
-
-  function toggleAddon(id: string) {
-    setAddonIds((current) =>
-      current.includes(id)
-        ? current.filter((value) => value !== id)
-        : [...current, id],
-    );
-  }
+    counts.infants * priceInfantUsd;
 
   // Current time must not be read during render (cacheComponents prerender).
   // useSyncExternalStore keeps Date.now() client-only: the static shell gets
@@ -111,7 +84,6 @@ export function BookingPanel({
         adults: counts.adults,
         children: counts.children,
         infants: counts.infants,
-        addonIds,
       });
       // On success the action redirects; we only get here on error.
       if (result?.error) setError(result.error);
@@ -164,54 +136,6 @@ export function BookingPanel({
         <PassengerFields counts={counts} onChange={setCounts} />
       </div>
 
-      {addons.length > 0 && (
-        <fieldset className="mt-4">
-          <legend className="field-label">Add-ons (optional)</legend>
-          <div className="space-y-2">
-            {addons.map((addon) => {
-              const checked = addonIds.includes(addon.id);
-              return (
-                <label
-                  key={addon.id}
-                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 transition ${
-                    checked
-                      ? "border-blue-400 bg-blue-100/40"
-                      : "border-ivory-200 hover:border-blue-300"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleAddon(addon.id)}
-                    className="mt-0.5 h-4 w-4 accent-blue-600"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-medium text-navy-900">
-                        {addon.name}
-                      </span>
-                      <span className="shrink-0 text-sm font-semibold text-blue-600">
-                        +{formatUsd(addon.priceUsd)}
-                      </span>
-                    </span>
-                    {addon.description && (
-                      <span className="mt-0.5 block text-xs leading-5 text-slate-600">
-                        {addon.description}
-                      </span>
-                    )}
-                    <span className="mt-0.5 block text-xs text-slate-500">
-                      {addon.pricing === "PER_PERSON"
-                        ? "per passenger"
-                        : "per booking"}
-                    </span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
-
       <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-4">
         <span className="text-sm font-medium text-slate-600">Total</span>
         <span className="font-display text-xl font-semibold text-blue-600">
@@ -228,13 +152,19 @@ export function BookingPanel({
         </p>
       )}
 
+      {/* tondest-style: the CTA reads "Select date & time" (disabled) until a
+          date is chosen, then "Book Now". */}
       <button
         type="button"
         onClick={handleBook}
-        disabled={pending}
-        className="primary-action mt-5 w-full"
+        disabled={pending || !date}
+        className="primary-action mt-5 w-full disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {pending ? "Preparing your booking…" : "Continue to booking"}
+        {pending
+          ? "Preparing your booking…"
+          : date
+            ? "Book Now"
+            : "Select date & time"}
       </button>
       <p className="mt-2 text-center text-xs text-slate-500">
         No payment yet — you&rsquo;ll review the details first.

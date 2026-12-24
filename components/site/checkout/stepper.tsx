@@ -1,4 +1,5 @@
-const STEPS = ["Details", "Payment", "Confirmation"] as const;
+// tondest.com wizard: Additional Service → Booking Form → Payment → Result.
+const STEPS = ["Additional Service", "Booking Form", "Payment", "Result"] as const;
 
 export function Stepper({ current }: { current: number }) {
   return (

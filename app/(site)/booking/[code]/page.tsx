@@ -4,7 +4,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import {
+  AddonsStep,
+  type AddonOptionDTO,
+  type CheckoutSummaryDTO,
+} from "@/components/site/checkout/addons-step";
+import {
   DetailsForm,
+  type DetailsFormInitial,
   type PassengerSlot,
 } from "@/components/site/checkout/details-form";
 import { PaymentStep } from "@/components/site/checkout/payment-step";
@@ -34,6 +40,27 @@ export default function BookingPage(props: Props) {
   );
 }
 
+type BookingRow = NonNullable<Awaited<ReturnType<typeof getBookingByCode>>>;
+
+/** Bali-local (WITA, UTC+8) parts of the service date, for form inputs. */
+function baliDateParts(date: Date): { date: string; time: string } {
+  const shifted = new Date(date.getTime() + 8 * 3600000).toISOString();
+  return { date: shifted.slice(0, 10), time: shifted.slice(11, 16) };
+}
+
+function paxSubtotalUsd(booking: BookingRow): number {
+  return (
+    booking.adults * Number(booking.priceAdultUsd) +
+    booking.children * Number(booking.priceChildUsd) +
+    booking.infants * Number(booking.priceInfantUsd)
+  );
+}
+
+function airportLabel(booking: BookingRow): string {
+  const { airport, locationLabel } = booking.product;
+  return airport ? `${airport.code} — ${airport.name}` : locationLabel;
+}
+
 async function Checkout({ params }: Props) {
   const { code } = await params;
   const booking = await getBookingByCode(code);
@@ -42,12 +69,15 @@ async function Checkout({ params }: Props) {
   const latestPayment = booking.payments[0];
   const paymentPaid =
     booking.status !== "PENDING" && booking.status !== "CANCELLED";
+  const hasAddons = booking.product.addons.length > 0;
 
-  // Step resolution: details → payment → confirmation
-  let step: 1 | 2 | 3 = 3;
-  if (booking.status === "CANCELLED") step = 3;
-  else if (!booking.detailsCompletedAt) step = 1;
-  else if (!paymentPaid) step = 2;
+  // Step resolution (tondest wizard): Additional Service → Booking Form →
+  // Payment → Result. Products without active add-ons skip step 1.
+  let step: 1 | 2 | 3 | 4 = 4;
+  if (booking.status === "CANCELLED") step = 4;
+  else if (hasAddons && !booking.addonsCompletedAt) step = 1;
+  else if (!booking.detailsCompletedAt) step = 2;
+  else if (!paymentPaid) step = 3;
 
   const slots: PassengerSlot[] = [];
   let index = 0;
@@ -80,88 +110,200 @@ async function Checkout({ params }: Props) {
           Test rates · Local preview only. No real charges.
         </p>
       )}
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="min-w-0">
-          {booking.status === "CANCELLED" ? (
-            <CancelledNotice code={booking.code} />
-          ) : step === 1 ? (
-            <DetailsForm bookingCode={booking.code} slots={slots} />
-          ) : step === 2 ? (
-            <PaymentStepWrapper booking={booking} />
-          ) : (
-            <Confirmation booking={booking} />
-          )}
-        </div>
 
-        <aside className="form-panel h-fit lg:sticky lg:top-6">
-          <h2 className="text-lg font-semibold text-navy-900">Your booking</h2>
-          <p className="mt-4 border-t border-slate-100 pt-4 text-sm font-semibold text-navy-900">
-            {booking.productName}
-          </p>
-          <dl className="mt-4 space-y-2.5 text-sm">
-            <div className="flex justify-between gap-3">
-              <dt className="text-slate-600">Date & time</dt>
-              <dd className="text-right font-medium text-navy-900">
-                {formatDateTime(booking.serviceDate)}
-              </dd>
+      <div className="mt-6">
+        {booking.status === "CANCELLED" ? (
+          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+            <div className="min-w-0">
+              <CancelledNotice code={booking.code} />
             </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-slate-600">Passengers</dt>
-              <dd className="text-right font-medium text-navy-900">
-                {passengerBreakdown(
+            <BookingSummary booking={booking} step={step} />
+          </div>
+        ) : step === 1 ? (
+          <AddonsStep
+            bookingCode={booking.code}
+            addons={booking.product.addons.map(
+              (addon): AddonOptionDTO => ({
+                id: addon.id,
+                name: addon.name,
+                description: addon.description,
+                priceUsd: Number(addon.priceUsd),
+                groupName: addon.groupName,
+                maxQuantity: addon.maxQuantity,
+              }),
+            )}
+            initialQuantities={Object.fromEntries(
+              booking.addons
+                .filter((row) => row.addonId)
+                .map((row) => [row.addonId as string, row.quantity]),
+            )}
+            summary={
+              {
+                productName: booking.productName,
+                airportLabel: airportLabel(booking),
+                dateTimeLabel: formatDateTime(booking.serviceDate),
+                passengerLabel: passengerBreakdown(
                   booking.adults,
                   booking.children,
                   booking.infants,
-                )}
-              </dd>
+                ),
+                subtotalUsd: paxSubtotalUsd(booking),
+              } satisfies CheckoutSummaryDTO
+            }
+          />
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+            <div className="min-w-0">
+              {step === 2 ? (
+                <DetailsForm
+                  bookingCode={booking.code}
+                  slots={slots}
+                  initial={detailsInitial(booking, slots, hasAddons)}
+                />
+              ) : step === 3 ? (
+                <PaymentStepWrapper booking={booking} />
+              ) : (
+                <Confirmation booking={booking} />
+              )}
             </div>
-            {booking.flightNumber && (
-              <div className="flex justify-between gap-3">
-                <dt className="text-slate-600">Flight</dt>
-                <dd className="text-right font-medium text-navy-900">
-                  {booking.airline} {booking.flightNumber}
-                </dd>
-              </div>
-            )}
-            {booking.addons.map((addon) => (
-              <div key={addon.id} className="flex justify-between gap-3">
-                <dt className="text-slate-600">
-                  {addon.name}
-                  <span className="block text-[11px] text-slate-500">
-                    {addon.pricing === "PER_PERSON"
-                      ? `${formatUsd(Number(addon.unitPriceUsd))} × ${addon.quantity} passenger${addon.quantity === 1 ? "" : "s"}`
-                      : "per booking"}
-                  </span>
-                </dt>
-                <dd className="text-right font-medium text-navy-900">
-                  {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
-                </dd>
-              </div>
-            ))}
-            <div className="flex justify-between gap-3 border-t border-ivory-200 pt-2.5">
-              <dt className="font-medium text-slate-600">Total</dt>
-              <dd className="font-display text-lg font-semibold text-blue-600">
-                {formatUsd(Number(booking.totalUsd))}
-              </dd>
-            </div>
-          </dl>
-          {latestPayment && step >= 2 && (
-            <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-3">
-              <span className="text-xs text-slate-500">Payment</span>
-              <StatusBadge value={latestPayment.status} kind="payment" />
-            </div>
-          )}
-        </aside>
+            <BookingSummary booking={booking} step={step} latestPayment={latestPayment} />
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-async function PaymentStepWrapper({
+function detailsInitial(
+  booking: BookingRow,
+  slots: PassengerSlot[],
+  hasAddons: boolean,
+): DetailsFormInitial {
+  // Saved traveler names by slot index: slots are ordered adults → children
+  // → infants, so pick per type in encounter order.
+  const namesByType: Record<PassengerSlot["type"], string[]> = {
+    ADULT: [],
+    CHILD: [],
+    INFANT: [],
+  };
+  for (const pax of booking.passengers) namesByType[pax.type].push(pax.fullName);
+  const seen: Record<PassengerSlot["type"], number> = {
+    ADULT: 0,
+    CHILD: 0,
+    INFANT: 0,
+  };
+  const travelerNames: Record<number, string> = {};
+  for (const slot of slots) {
+    const name = namesByType[slot.type][seen[slot.type]++];
+    if (name) travelerNames[slot.index] = name;
+  }
+
+  const parts = baliDateParts(booking.serviceDate);
+  return {
+    airportLabel: airportLabel(booking),
+    locationAddress: booking.locationAddress ?? "",
+    airline: booking.airline ?? "",
+    flightNumber: booking.flightNumber ?? "",
+    serviceDate: parts.date,
+    serviceTime: parts.time,
+    contactFirstName: booking.contactFirstName ?? "",
+    contactLastName: booking.contactLastName ?? "",
+    contactEmail: booking.contactEmail ?? "",
+    phoneCountryCode: booking.phoneCountryCode,
+    contactPhone: booking.contactPhone ?? "",
+    notes: booking.notes ?? "",
+    bookingForSelf: booking.bookingForSelf,
+    travelerNames,
+    minAdvanceHours: booking.product.minAdvanceHours,
+    showBackToAddons: hasAddons,
+  };
+}
+
+/** Right sidebar for steps 2–4 ("Service Details", tondest-style). */
+function BookingSummary({
   booking,
+  step,
+  latestPayment,
 }: {
-  booking: Awaited<ReturnType<typeof getBookingByCode>> & object;
+  booking: BookingRow;
+  step: number;
+  latestPayment?: BookingRow["payments"][number];
 }) {
+  const subtotal = paxSubtotalUsd(booking);
+  return (
+    <aside className="form-panel h-fit lg:sticky lg:top-6">
+      <h2 className="text-lg font-semibold text-navy-900">Service Details</h2>
+      <p className="mt-4 border-t border-slate-100 pt-4 text-sm font-semibold text-navy-900">
+        {booking.productName}
+      </p>
+      <p className="mt-1 text-sm text-slate-600">
+        📍 {airportLabel(booking)}
+      </p>
+      <dl className="mt-4 space-y-2.5 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt className="text-slate-600">Date & time</dt>
+          <dd className="text-right font-medium text-navy-900">
+            {formatDateTime(booking.serviceDate)}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-slate-600">Passengers</dt>
+          <dd className="text-right font-medium text-navy-900">
+            {passengerBreakdown(
+              booking.adults,
+              booking.children,
+              booking.infants,
+            )}
+          </dd>
+        </div>
+        {booking.flightNumber && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-slate-600">Flight</dt>
+            <dd className="text-right font-medium text-navy-900">
+              {booking.airline} {booking.flightNumber}
+            </dd>
+          </div>
+        )}
+        {booking.addons.map((addon) => (
+          <div key={addon.id} className="flex justify-between gap-3">
+            <dt className="text-slate-600">
+              {addon.name}
+              <span className="block text-[11px] text-slate-500">
+                {formatUsd(Number(addon.unitPriceUsd))} × {addon.quantity}
+              </span>
+            </dt>
+            <dd className="text-right font-medium text-navy-900">
+              {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
+            </dd>
+          </div>
+        ))}
+        <div className="flex justify-between gap-3 border-t border-ivory-200 pt-2.5">
+          <dt className="text-slate-600">Sub Total</dt>
+          <dd className="font-medium text-navy-900">{formatUsd(subtotal)}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="font-medium text-slate-600">Total</dt>
+          <dd className="font-display text-lg font-semibold text-blue-600">
+            {formatUsd(Number(booking.totalUsd))}
+          </dd>
+        </div>
+      </dl>
+      {step === 3 && (
+        <p className="mt-3 text-xs text-slate-500">
+          Full payment — no deposit.
+        </p>
+      )}
+      {latestPayment && step >= 3 && (
+        <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-3">
+          <span className="text-xs text-slate-500">Payment</span>
+          <StatusBadge value={latestPayment.status} kind="payment" />
+        </div>
+      )}
+    </aside>
+  );
+}
+
+async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
   const totalUsd = Number(booking.totalUsd);
   const pending = booking.payments.find(
     (p) => p.status === "PENDING" && p.provider === "XENDIT",
@@ -179,11 +321,7 @@ async function PaymentStepWrapper({
   );
 }
 
-function Confirmation({
-  booking,
-}: {
-  booking: NonNullable<Awaited<ReturnType<typeof getBookingByCode>>>;
-}) {
+function Confirmation({ booking }: { booking: BookingRow }) {
   return (
     <div className="rounded-3xl border border-ivory-200 border-t-2 border-t-blue-500 bg-white p-6 shadow-[0_10px_30px_#071b3314]">
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-navy-900 text-2xl text-blue-300">

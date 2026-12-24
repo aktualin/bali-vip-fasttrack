@@ -41,7 +41,7 @@
 }
 .finder {
   position: relative;
-  max-width: 680px;
+  max-width: 780px;
   margin: 32px auto 24px;
   text-align: left;
 }
@@ -167,7 +167,7 @@
   justify-content: center;
   gap: 32px;
 }
-.categories button {
+.categories :is(a, button) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -176,7 +176,7 @@
   font-weight: 550;
   padding-block: 8px;
 }
-.categories button:hover,
+.categories :is(a, button):hover,
 .icon {
   color: var(--color-blue-600);
 }
@@ -261,7 +261,7 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 0;
   }
-  .categories button {
+  .categories :is(a, button) {
     flex-direction: column;
     gap: 7px;
     font-size: clamp(11px, 3.2vw, 14px);

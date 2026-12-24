@@ -480,9 +480,12 @@ async function seedSampleBookings() {
       serviceDate,
       airline: "Garuda Indonesia",
       flightNumber: "GA882",
-      contactName: "Michael Chen",
+      contactFirstName: "Michael",
+      contactLastName: "Chen",
       contactEmail: "michael.chen@example.com",
-      contactPhone: "+6581234567",
+      phoneCountryCode: "+65",
+      contactPhone: "81234567",
+      addonsCompletedAt: new Date(),
       detailsCompletedAt: new Date(),
       adults: 2,
       children: 1,
@@ -492,9 +495,9 @@ async function seedSampleBookings() {
       status: "PAYMENT_PAID",
       passengers: {
         create: [
-          { type: "ADULT", firstName: "Michael", lastName: "Chen", passportNumber: "E12345678" },
-          { type: "ADULT", firstName: "Li", lastName: "Wang" },
-          { type: "CHILD", firstName: "Emma", lastName: "Chen" },
+          { type: "ADULT", fullName: "Michael Chen" },
+          { type: "ADULT", fullName: "Li Wang" },
+          { type: "CHILD", fullName: "Emma Chen" },
         ],
       },
       payments: {
@@ -530,9 +533,12 @@ async function seedSampleBookings() {
       serviceDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
       airline: "Singapore Airlines",
       flightNumber: "SQ942",
-      contactName: "Sarah Miller",
+      contactFirstName: "Sarah",
+      contactLastName: "Miller",
       contactEmail: "sarah.miller@example.com",
-      contactPhone: "+61412345678",
+      phoneCountryCode: "+61",
+      contactPhone: "412345678",
+      addonsCompletedAt: new Date(),
       detailsCompletedAt: new Date(),
       adults: 1,
       children: 0,
@@ -542,7 +548,7 @@ async function seedSampleBookings() {
       voucherCode: "SAMPLEVCH01",
       voucherIssuedAt: new Date(),
       passengers: {
-        create: [{ type: "ADULT", firstName: "Sarah", lastName: "Miller" }],
+        create: [{ type: "ADULT", fullName: "Sarah Miller" }],
       },
       payments: {
         create: [
@@ -589,6 +595,8 @@ const ADDONS: {
   description: string;
   priceUsd: number;
   pricing: "PER_BOOKING" | "PER_PERSON";
+  groupName: string | null;
+  maxQuantity: number;
   sortOrder: number;
 }[] = [
   {
@@ -597,6 +605,8 @@ const ADDONS: {
     description: "Drive straight from the lounge to the aircraft door.",
     priceUsd: 12,
     pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 5,
     sortOrder: 0,
   },
   {
@@ -605,6 +615,8 @@ const ADDONS: {
     description: "Bring one more companion into the lounge per pass.",
     priceUsd: 18,
     pricing: "PER_PERSON",
+    groupName: "Other Service",
+    maxQuantity: 10,
     sortOrder: 1,
   },
   {
@@ -613,14 +625,61 @@ const ADDONS: {
     description: "Traditional Balinese garland for each guest at meet-up.",
     priceUsd: 9,
     pricing: "PER_PERSON",
+    groupName: "Other Service",
+    maxQuantity: 10,
     sortOrder: 2,
   },
+  // tondest.com-style samples on the visible DPS departure fast-track product.
+  {
+    slug: "fast-track-departure-dps",
+    name: "Police Escort",
+    description:
+      "Escorted transfer through the airport with police assistance for VIP movements.",
+    priceUsd: 135,
+    pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 10,
+    sortOrder: 3,
+  },
+  {
+    slug: "fast-track-departure-dps",
+    name: "Baby Seat Car",
+    description: "Certified baby seat fitted in the transfer vehicle.",
+    priceUsd: 13.5,
+    pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 5,
+    sortOrder: 4,
+  },
+  ...[
+    { zone: 1, priceUsd: 13.5 },
+    { zone: 2, priceUsd: 14.85 },
+    { zone: 3, priceUsd: 18.9 },
+    { zone: 4, priceUsd: 16.2 },
+    { zone: 5, priceUsd: 29.7 },
+    { zone: 6, priceUsd: 40.5 },
+    { zone: 7, priceUsd: 45.9 },
+  ].map(
+    ({ zone, priceUsd }) =>
+      ({
+        slug: "fast-track-departure-dps",
+        name: `Zone ${zone} : Car Capacity (1 - 3 pax)`,
+        description: `Private airport transfer, zone ${zone} (up to 3 passengers per car).`,
+        priceUsd,
+        pricing: "PER_BOOKING",
+        groupName: "Airport Transfer",
+        maxQuantity: 10,
+        sortOrder: 10 + zone,
+      }) satisfies (typeof ADDONS)[number],
+  ),
   {
     slug: "meet-greet-arrival-with-transfer-dps",
     name: "Child car seat",
     description: "Certified child seat fitted in the transfer vehicle.",
     priceUsd: 5,
     pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 5,
     sortOrder: 0,
   },
   {
@@ -629,6 +688,8 @@ const ADDONS: {
     description: "Swap to a van for more than 4 large suitcases.",
     priceUsd: 20,
     pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 1,
     sortOrder: 1,
   },
   {
@@ -637,6 +698,8 @@ const ADDONS: {
     description: "Agent installs and activates an Indonesian eSIM/SIM.",
     priceUsd: 7,
     pricing: "PER_PERSON",
+    groupName: "Other Service",
+    maxQuantity: 10,
     sortOrder: 2,
   },
   {
@@ -645,6 +708,8 @@ const ADDONS: {
     description: "Priority queue with the immigration desk, 24h turnaround.",
     priceUsd: 35,
     pricing: "PER_PERSON",
+    groupName: "Other Service",
+    maxQuantity: 10,
     sortOrder: 0,
   },
   {
@@ -653,6 +718,8 @@ const ADDONS: {
     description: "Manual review of passport scans before submission.",
     priceUsd: 10,
     pricing: "PER_BOOKING",
+    groupName: "Other Service",
+    maxQuantity: 1,
     sortOrder: 1,
   },
 ];
@@ -680,6 +747,8 @@ async function seedAddons() {
         description: addon.description,
         priceUsd: addon.priceUsd,
         pricing: addon.pricing,
+        groupName: addon.groupName,
+        maxQuantity: addon.maxQuantity,
         sortOrder: addon.sortOrder,
         isActive: true,
       },
@@ -689,6 +758,8 @@ async function seedAddons() {
         description: addon.description,
         priceUsd: addon.priceUsd,
         pricing: addon.pricing,
+        groupName: addon.groupName,
+        maxQuantity: addon.maxQuantity,
         sortOrder: addon.sortOrder,
         isActive: true,
       },

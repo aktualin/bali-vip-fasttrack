@@ -14,6 +14,8 @@ export interface AdminAddonRow {
   description: string | null;
   priceUsd: number;
   pricing: "PER_BOOKING" | "PER_PERSON";
+  groupName: string | null;
+  maxQuantity: number;
   isActive: boolean;
   sortOrder: number;
 }
@@ -85,6 +87,27 @@ function AddonForm({
           <option value="PER_PERSON">Per passenger</option>
         </select>
       </label>
+      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        Group (optional)
+        <input
+          name="groupName"
+          defaultValue={addon?.groupName ?? ""}
+          placeholder="e.g. Other Service, Airport Transfer"
+          className={`mt-1 w-full ${inputClass}`}
+        />
+      </label>
+      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        Max quantity
+        <input
+          name="maxQuantity"
+          type="number"
+          min="1"
+          max="99"
+          required
+          defaultValue={addon?.maxQuantity ?? 10}
+          className={`mt-1 w-24 ${inputClass}`}
+        />
+      </label>
       <div className="flex flex-wrap items-end gap-4 sm:col-span-2">
         <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
           Order
@@ -125,9 +148,10 @@ export function AddonManager({ productId, addons }: AddonManagerProps) {
           Add-ons ({addons.length})
         </h2>
         <p className="text-xs text-zinc-500">
-          Optional priced extras guests can tick at booking. PER_PERSON
-          multiplies by the passenger count; prices are stored in USD and
-          charged in IDR at the live rate.
+          Optional priced extras guests pick (with a Qty dropdown) in the
+          tondest-style “Additional Service” checkout step. Group names render
+          as collapsible sections; max quantity caps the Qty dropdown. Prices
+          are stored in USD and charged in IDR at the live rate.
         </p>
       </div>
 

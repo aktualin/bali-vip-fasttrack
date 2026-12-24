@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+
+import { backToDetails } from "@/app/(site)/booking/[code]/actions";
 import { formatIdr, formatUsd } from "@/lib/format";
 
 interface PaymentStepProps {
@@ -12,6 +14,14 @@ interface PaymentStepProps {
   hasPendingPayment: boolean;
 }
 
+type Method = "card" | "paypal";
+
+/**
+ * Checkout step 3 — "Choose Payment Method" (tondest-style): an accordion
+ * radio list of methods. Card is served by the configured gateway (Xendit
+ * checkout); PayPal is listed but not wired yet (lib/payments/paypal.ts is a
+ * stub), so it stays disabled.
+ */
 export function PaymentStep({
   bookingCode,
   totalUsd,
@@ -22,7 +32,7 @@ export function PaymentStep({
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
 
-  // Submitting the longer passenger form preserves its scroll position.
+  // Returning from a longer form preserves scroll; jump back to the top.
   useEffect(() => {
     const title = heading.current;
     if (title && title.getBoundingClientRect().top < 0) {
@@ -30,8 +40,11 @@ export function PaymentStep({
       title.focus({ preventScroll: true });
     }
   }, []);
+  const [method, setMethod] = useState<Method>("card");
+  const [openMethod, setOpenMethod] = useState<Method | null>("card");
   const [opening, setOpening] = useState(false);
   const [message, setMessage] = useState("");
+  const [backPending, startBackTransition] = useTransition();
   const url = "/api/bookings/" + bookingCode;
 
   useEffect(() => {
@@ -79,15 +92,82 @@ export function PaymentStep({
     setOpening(false);
   }
 
+  function handleBack() {
+    startBackTransition(async () => {
+      await backToDetails(bookingCode);
+    });
+  }
+
   return (
     <section className="form-panel">
-      <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
-        Payment
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="font-display text-xl font-semibold text-navy-900 outline-none"
+      >
+        Choose Payment Method
       </h2>
-      <p className="mt-2 text-sm text-slate-600">
-        Review your total, then choose a payment method on Xendit.
-      </p>
-      <dl className="my-5 space-y-3 rounded-2xl bg-slate-50 p-4">
+
+      <div className="mt-5 space-y-3">
+        {/* Credit / Debit Card — served by the configured Xendit checkout. */}
+        <div className="overflow-hidden rounded-2xl border border-ivory-200">
+          <button
+            type="button"
+            aria-expanded={openMethod === "card"}
+            onClick={() => {
+              setMethod("card");
+              setOpenMethod(openMethod === "card" ? null : "card");
+            }}
+            className="flex w-full items-center justify-between bg-slate-50 px-4 py-3 text-left text-sm font-semibold text-navy-900 transition hover:bg-slate-100"
+          >
+            Credit / Debit Card
+            <span aria-hidden>{openMethod === "card" ? "▲" : "▼"}</span>
+          </button>
+          {openMethod === "card" && (
+            <label className="flex cursor-pointer items-center gap-3 bg-white px-4 py-3.5 text-sm text-navy-900">
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="card"
+                checked={method === "card"}
+                onChange={() => setMethod("card")}
+                className="h-4 w-4 accent-blue-600"
+              />
+              Credit / Debit Card
+            </label>
+          )}
+        </div>
+
+        {/* PayPal — listed like tondest, but the adapter is still a stub. */}
+        <div className="overflow-hidden rounded-2xl border border-ivory-200 opacity-70">
+          <button
+            type="button"
+            aria-expanded={openMethod === "paypal"}
+            onClick={() =>
+              setOpenMethod(openMethod === "paypal" ? null : "paypal")
+            }
+            className="flex w-full items-center justify-between bg-slate-50 px-4 py-3 text-left text-sm font-semibold text-navy-900 transition hover:bg-slate-100"
+          >
+            PayPal
+            <span aria-hidden>{openMethod === "paypal" ? "▲" : "▼"}</span>
+          </button>
+          {openMethod === "paypal" && (
+            <div className="flex items-center gap-3 bg-white px-4 py-3.5 text-sm text-slate-500">
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="paypal"
+                disabled
+                className="h-4 w-4 accent-blue-600"
+              />
+              Pay with PayPal (you&rsquo;ll be redirected) —{" "}
+              <span className="font-semibold">coming soon</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <dl className="my-5 space-y-3 rounded-2xl bg-slate-50 p-4 text-sm">
         <div className="flex justify-between">
           <dt>Booking total</dt>
           <dd>{formatUsd(totalUsd)}</dd>
@@ -97,16 +177,17 @@ export function PaymentStep({
           <dd>{formatIdr(chargeAmountIdr)}</dd>
         </div>
       </dl>
+
       {!configured ? (
         <p role="status" className="text-sm text-amber-800">
-          Xendit checkout is not configured for this booking. No payment has
+          Online checkout is not configured for this booking. No payment has
           been taken.
         </p>
       ) : (
         hasPendingPayment && (
           <p role="status" className="text-sm text-slate-600">
-            Waiting for Xendit to confirm payment. If you already paid, check My
-            Booking before trying again.
+            Waiting for the payment provider to confirm. If you already paid,
+            check My Booking before trying again.
           </p>
         )
       )}
@@ -115,18 +196,32 @@ export function PaymentStep({
           {message}
         </p>
       )}
-      <button
-        type="button"
-        onClick={pay}
-        disabled={!configured || opening}
-        className="primary-action mt-5 w-full"
-      >
-        {opening
-          ? "Opening Xendit…"
-          : hasPendingPayment
-            ? "Resume Xendit checkout"
-            : "Pay with Xendit"}
-      </button>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={handleBack}
+          disabled={backPending}
+          className="rounded-full border border-ivory-300 px-5 py-3 text-sm font-semibold text-navy-900 transition hover:border-blue-300 hover:text-blue-700"
+        >
+          {backPending ? "Loading…" : "← Back"}
+        </button>
+        <button
+          type="button"
+          onClick={pay}
+          disabled={!configured || method !== "card" || opening}
+          className="primary-action min-w-48 flex-1 sm:flex-none"
+        >
+          {opening
+            ? "Opening secure checkout…"
+            : hasPendingPayment
+              ? "Resume checkout"
+              : "Book Now"}
+        </button>
+      </div>
+      <p className="mt-3 text-center text-xs text-slate-500 sm:text-left">
+        Full payment — no deposit.
+      </p>
     </section>
   );
 }

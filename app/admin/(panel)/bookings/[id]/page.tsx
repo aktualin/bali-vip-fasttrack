@@ -89,11 +89,9 @@ async function BookingDetail({ params }: Props) {
                     <ul className="mt-1 space-y-0.5">
                       {booking.addons.map((addon) => (
                         <li key={addon.id}>
-                          {addon.name} — {formatUsd(Number(addon.unitPriceUsd))}
-                          {addon.pricing === "PER_PERSON"
-                            ? ` × ${addon.quantity}`
-                            : ""}{" "}
-                          = {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
+                          {addon.name} — {formatUsd(Number(addon.unitPriceUsd))}{" "}
+                          × {addon.quantity} ={" "}
+                          {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
                         </li>
                       ))}
                     </ul>
@@ -117,7 +115,7 @@ async function BookingDetail({ params }: Props) {
             </h2>
             {booking.passengers.length === 0 ? (
               <p className="mt-2 text-sm text-zinc-400">
-                Details not submitted yet (checkout step 1 pending).
+                Details not submitted yet (Booking Form step pending).
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-zinc-100 text-sm dark:divide-zinc-900">
@@ -127,11 +125,10 @@ async function BookingDetail({ params }: Props) {
                     className="flex items-center justify-between py-2"
                   >
                     <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                      {pax.firstName} {pax.lastName}
+                      {pax.fullName}
                     </span>
                     <span className="text-xs text-zinc-400">
                       {pax.type.toLowerCase()}
-                      {pax.passportNumber ? ` · ${pax.passportNumber}` : ""}
                     </span>
                   </li>
                 ))}
@@ -180,7 +177,9 @@ async function BookingDetail({ params }: Props) {
               <div>
                 <dt className="text-xs text-zinc-400">Name</dt>
                 <dd className="font-medium text-zinc-900 dark:text-zinc-100">
-                  {booking.contactName ?? "—"}
+                  {[booking.contactFirstName, booking.contactLastName]
+                    .filter(Boolean)
+                    .join(" ") || "—"}
                 </dd>
               </div>
               <div>
@@ -192,7 +191,23 @@ async function BookingDetail({ params }: Props) {
               <div>
                 <dt className="text-xs text-zinc-400">WhatsApp / phone</dt>
                 <dd className="font-medium text-zinc-900 dark:text-zinc-100">
-                  {booking.contactPhone ?? "—"}
+                  {booking.contactPhone
+                    ? `${booking.phoneCountryCode} ${booking.contactPhone}`
+                    : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-zinc-400">Location / address</dt>
+                <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+                  {booking.locationAddress ?? "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-zinc-400">Booked by</dt>
+                <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+                  {booking.bookingForSelf
+                    ? "The guest themselves"
+                    : "Someone else (booking for another person)"}
                 </dd>
               </div>
             </dl>

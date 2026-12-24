@@ -87,13 +87,14 @@ export function createSession(
   booking: {
     code: string;
     testRates: boolean;
-    contactName: string | null;
+    contactFirstName: string | null;
+    contactLastName: string | null;
     contactEmail: string | null;
     productName: string;
   },
 ) {
   const origin = checkoutOrigin(booking.testRates);
-  if (!origin || !booking.contactName)
+  if (!origin || !booking.contactFirstName)
     throw new Error("Checkout not configured");
   const returnUrl = origin + "/booking/" + encodeURIComponent(booking.code);
   return requestSession("", {
@@ -113,7 +114,10 @@ export function createSession(
         booking.contactEmail && booking.contactEmail.length <= 50
           ? booking.contactEmail
           : undefined,
-      individual_detail: { given_names: booking.contactName },
+      individual_detail: {
+        given_names: booking.contactFirstName,
+        surname: booking.contactLastName ?? undefined,
+      },
     },
     success_return_url: returnUrl,
     cancel_return_url: returnUrl,

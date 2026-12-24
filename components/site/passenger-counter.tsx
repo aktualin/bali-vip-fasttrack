@@ -67,16 +67,17 @@ export function PassengerFields({
 }): ReactNode {
   return (
     <div className="divide-y divide-zinc-100">
+      {/* Labels mirror tondest.com's booking widget. */}
       <CounterRow
         label="Adult"
-        hint="At least one adult"
+        hint="min 1 person"
         value={counts.adults}
         min={1}
         onChange={(adults) => onChange({ ...counts, adults })}
       />
       <CounterRow
         label="Child"
-        hint="2 – 14 years"
+        hint="2 - 14 ages"
         value={counts.children}
         onChange={(children) => onChange({ ...counts, children })}
       />
@@ -90,17 +91,7 @@ export function PassengerFields({
   );
 }
 
+/** tondest.com-style summary: "1 adult, 0 Child, 0 Infant". */
 export function passengerSummary(counts: PassengerCounts): string {
-  const parts = [
-    `${counts.adults} ${counts.adults === 1 ? "adult" : "adults"}`,
-  ];
-  if (counts.children > 0)
-    parts.push(
-      `${counts.children} ${counts.children === 1 ? "child" : "children"}`,
-    );
-  if (counts.infants > 0)
-    parts.push(
-      `${counts.infants} ${counts.infants === 1 ? "infant" : "infants"}`,
-    );
-  return parts.join(", ");
+  return `${counts.adults} adult, ${counts.children} Child, ${counts.infants} Infant`;
 }

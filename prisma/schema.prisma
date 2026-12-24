@@ -119,6 +119,11 @@ model ServiceAddon {
   description String?
   priceUsd    Decimal      @db.Decimal(10, 2)
   pricing     AddonPricing @default(PER_BOOKING)
+  // Collapsible group heading in the "Additional Service" checkout step
+  // (tondest-style, e.g. "Other Service", "Airport Transfer").
+  groupName   String?
+  // Upper bound for the Qty dropdown (0..maxQuantity) at checkout.
+  maxQuantity Int          @default(10)
   isActive    Boolean      @default(true)
   sortOrder   Int          @default(0)
   createdAt   DateTime     @default(now())
@@ -173,12 +178,18 @@ model Booking {
   priceChildUsd   Decimal @db.Decimal(10, 2)
   priceInfantUsd  Decimal @db.Decimal(10, 2)
   serviceDate     DateTime
-  // Filled in checkout step 1:
-  airline         String?
-  flightNumber    String?
-  contactName     String?
-  contactEmail    String?
-  contactPhone    String?
+  // Filled in checkout step 2 (Booking Form, tondest-style):
+  airline            String?
+  flightNumber       String?
+  locationAddress    String? // optional hotel / destination line
+  contactFirstName   String?
+  contactLastName    String?
+  contactEmail       String?
+  phoneCountryCode   String  @default("+62") // e.g. "+62" (ID)
+  contactPhone       String?
+  bookingForSelf     Boolean @default(true) // radio: "I am the guest" vs "I'm booking another person"
+  // Checkout progress markers (wizard: Additional Service → Booking Form → Payment → Result):
+  addonsCompletedAt  DateTime?
   detailsCompletedAt DateTime?
   adults          Int     @default(1)
   children        Int     @default(0)
@@ -200,13 +211,12 @@ model Booking {
 }
 
 model Passenger {
-  id             String        @id @default(cuid())
-  booking        Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  bookingId      String
-  type           PassengerType
-  firstName      String
-  lastName       String
-  passportNumber String?
+  id        String        @id @default(cuid())
+  booking   Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId String
+  type      PassengerType
+  // Single full name as per tondest.com's booking form ("Name as per ID").
+  fullName  String
 
   @@map("passengers")
 }
@@ -222,7 +232,7 @@ model BookingAddon {
   name         String // snapshot of ServiceAddon.name
   pricing      AddonPricing // snapshot of how the price applied
   unitPriceUsd Decimal      @db.Decimal(10, 2) // snapshot of ServiceAddon.priceUsd
-  quantity     Int // 1 for PER_BOOKING, passenger count for PER_PERSON
+  quantity     Int // user-chosen Qty (tondest-style dropdown); rows exist only for qty >= 1
 
   @@index([bookingId])
   @@map("booking_addons")

@@ -68,6 +68,8 @@ async function EditProductForm({ params }: Props) {
     description: addon.description,
     priceUsd: Number(addon.priceUsd),
     pricing: addon.pricing,
+    groupName: addon.groupName,
+    maxQuantity: addon.maxQuantity,
     isActive: addon.isActive,
     sortOrder: addon.sortOrder,
   }));

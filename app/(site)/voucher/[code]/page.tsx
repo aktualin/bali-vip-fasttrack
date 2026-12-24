@@ -118,11 +118,8 @@ async function Voucher({ params }: Props) {
               <ul className="mt-0.5 space-y-0.5 font-medium text-zinc-900">
                 {booking.addons.map((addon) => (
                   <li key={addon.id}>
-                    {addon.name}
-                    {addon.pricing === "PER_PERSON"
-                      ? ` × ${addon.quantity}`
-                      : ""}{" "}
-                    — {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
+                    {addon.name} × {addon.quantity} —{" "}
+                    {formatUsd(Number(addon.unitPriceUsd) * addon.quantity)}
                   </li>
                 ))}
               </ul>
@@ -145,7 +142,7 @@ async function Voucher({ params }: Props) {
           <ul className="mt-2 grid gap-1 text-sm text-zinc-700 sm:grid-cols-2">
             {booking.passengers.map((pax) => (
               <li key={pax.id}>
-                {pax.firstName} {pax.lastName}{" "}
+                {pax.fullName}{" "}
                 <span className="text-xs text-slate-500">
                   ({pax.type.toLowerCase()})
                 </span>

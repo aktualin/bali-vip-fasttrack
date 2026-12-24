@@ -151,7 +151,7 @@ async function Lookup({ searchParams }: Props) {
               <ul className="mt-2 space-y-1 text-sm text-zinc-700">
                 {booking.passengers.map((pax) => (
                   <li key={pax.id}>
-                    {pax.firstName} {pax.lastName}{" "}
+                    {pax.fullName}{" "}
                     <span className="text-xs text-slate-500">({pax.type.toLowerCase()})</span>
                   </li>
                 ))}

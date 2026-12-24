@@ -151,6 +151,8 @@ const addonSchema = z.object({
   description: z.string().trim().max(300).optional().or(z.literal("")),
   priceUsd: z.coerce.number().min(0).max(100000),
   pricing: z.enum(["PER_BOOKING", "PER_PERSON"]),
+  groupName: z.string().trim().max(80).optional().or(z.literal("")),
+  maxQuantity: z.coerce.number().int().min(1).max(99),
   sortOrder: z.coerce.number().int().min(0).max(9999),
 });
 
@@ -185,6 +187,8 @@ export async function saveAddon(
     description: data.description || null,
     priceUsd: data.priceUsd,
     pricing: data.pricing,
+    groupName: data.groupName || null,
+    maxQuantity: data.maxQuantity,
     sortOrder: data.sortOrder,
     isActive: formData.get("isActive") === "on",
   };
