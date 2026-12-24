@@ -1,0 +1,94 @@
+/**
+ * Shared pagination helpers — pure functions, safe to import from Server and
+ * Client Components.
+ *
+ * Project-wide conventions (coordinated across agent branches):
+ * - The URL parameter is always `page`, 1-based; page 1 omits the param so
+ *   canonical URLs stay clean.
+ * - Default page size is 12 items everywhere (matches the Activities
+ *   catalog's "12 per page" navigation).
+ *
+ * Server-rendered lists (admin tables, Activities-style catalogs) paginate
+ * with `pageHref()` + <Link>. Client-filtered catalogs (ServiceDirectory)
+ * keep filter state in the client and paginate with `components/site/
+ * list-pagination.tsx`, optionally mirroring the page into the URL via
+ * `window.history.replaceState` (never during render).
+ */
+
+/** Default items per page across admin tables and public catalogs. */
+export const PER_PAGE = 12;
+
+export type SearchParamValue = string | string[] | undefined;
+
+/** Parse a `?page=` search param into a 1-based page number; invalid → 1. */
+export function parsePage(value: SearchParamValue): number {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const parsed = Number.parseInt(raw ?? "", 10);
+  return Number.isInteger(parsed) && parsed > 1 ? parsed : 1;
+}
+
+/** Number of pages needed for `total` items; always at least 1. */
+export function getPageCount(total: number, perPage: number): number {
+  return Math.max(1, Math.ceil(total / perPage));
+}
+
+/** Prisma `skip`/`take` for a 1-based page. */
+export function pageToSkipTake(page: number, perPage: number) {
+  const safe = Math.max(1, page);
+  return { skip: (safe - 1) * perPage, take: perPage };
+}
+
+/** 1-based `from`–`to` display range for "Showing X–Y of Z"; 0–0 if empty. */
+export function getRange(page: number, perPage: number, total: number) {
+  if (total <= 0) return { from: 0, to: 0 };
+  const safe = Math.max(1, page);
+  return { from: (safe - 1) * perPage + 1, to: Math.min(safe * perPage, total) };
+}
+
+/**
+ * Windowed page numbers with "…" gaps: [1, "…", 4, 5, 6, "…", 20].
+ * Returns plain 1..pages when the range is short.
+ */
+export function pageItems(
+  current: number,
+  pages: number,
+  radius = 1,
+): (number | "…")[] {
+  if (pages <= 7) {
+    return Array.from({ length: pages }, (_, index) => index + 1);
+  }
+  const shown = new Set<number>([1, pages, current]);
+  for (let delta = 1; delta <= radius; delta += 1) {
+    if (current - delta > 1) shown.add(current - delta);
+    if (current + delta < pages) shown.add(current + delta);
+  }
+  const sorted = Array.from(shown).sort((a, b) => a - b);
+  const items: (number | "…")[] = [];
+  for (const page of sorted) {
+    const previous = items[items.length - 1];
+    if (typeof previous === "number" && page - previous > 1) items.push("…");
+    items.push(page);
+  }
+  return items;
+}
+
+/**
+ * Build an href that preserves the current query (e.g. status filters) and
+ * sets `page`; page 1 drops the param. The incoming `page` key in `query`
+ * is always ignored in favor of the explicit argument.
+ */
+export function pageHref(
+  pathname: string,
+  query: Record<string, SearchParamValue> = {},
+  page = 1,
+): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (key === "page") continue;
+    const raw = Array.isArray(value) ? value[0] : value;
+    if (raw) params.set(key, raw);
+  }
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}

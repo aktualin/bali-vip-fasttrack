@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { BookingStatus } from "@/lib/generated/prisma/enums";
+import { pageToSkipTake } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import { bookableService, serviceScope } from "@/lib/service-scope";
 
@@ -97,15 +98,26 @@ export async function getRecentBookings(take = 8) {
   });
 }
 
-export async function getAdminProducts() {
-  return prisma.product.findMany({
-    where: serviceScope,
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: {
-      airport: { select: { code: true, city: true } },
-      _count: { select: { bookings: true, images: true } },
-    },
-  });
+export interface PageOptions {
+  /** 1-based page number. */
+  page: number;
+  perPage: number;
+}
+
+export async function getAdminProducts({ page, perPage }: PageOptions) {
+  const [items, total] = await Promise.all([
+    prisma.product.findMany({
+      where: serviceScope,
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      ...pageToSkipTake(page, perPage),
+      include: {
+        airport: { select: { code: true, city: true } },
+        _count: { select: { bookings: true, images: true } },
+      },
+    }),
+    prisma.product.count({ where: serviceScope }),
+  ]);
+  return { items, total };
 }
 
 export async function getAdminProduct(id: string) {
@@ -119,19 +131,27 @@ export async function getAdminProduct(id: string) {
   });
 }
 
-export async function getAdminBookings(status?: BookingStatus) {
-  return prisma.booking.findMany({
-    where: status ? { status } : undefined,
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: {
-      payments: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: { status: true, provider: true },
+export async function getAdminBookings(
+  status: BookingStatus | undefined,
+  { page, perPage }: PageOptions,
+) {
+  const where = status ? { status } : undefined;
+  const [items, total] = await Promise.all([
+    prisma.booking.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      ...pageToSkipTake(page, perPage),
+      include: {
+        payments: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { status: true, provider: true },
+        },
       },
-    },
-  });
+    }),
+    prisma.booking.count({ where }),
+  ]);
+  return { items, total };
 }
 
 export async function getAdminBooking(id: string) {
@@ -146,9 +166,14 @@ export async function getAdminBooking(id: string) {
   });
 }
 
-export async function getAdminUsers() {
-  return prisma.adminUser.findMany({
-    orderBy: { createdAt: "asc" },
-    select: { id: true, email: true, name: true, createdAt: true },
-  });
+export async function getAdminUsers({ page, perPage }: PageOptions) {
+  const [items, total] = await Promise.all([
+    prisma.adminUser.findMany({
+      orderBy: { createdAt: "asc" },
+      ...pageToSkipTake(page, perPage),
+      select: { id: true, email: true, name: true, createdAt: true },
+    }),
+    prisma.adminUser.count(),
+  ]);
+  return { items, total };
 }

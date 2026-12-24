@@ -1,20 +1,32 @@
 import { Suspense } from "react";
 
 import { AdminsPanel } from "@/components/admin/admins-panel";
+import { AdminPagination } from "@/components/admin/pagination";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminUsers } from "@/lib/admin-data";
+import { parsePage, PER_PAGE } from "@/lib/pagination";
 
-export default function AdminAdminsPage() {
+interface Props {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default function AdminAdminsPage(props: Props) {
   return (
     <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
-      <AdminsManagement />
+      <AdminsManagement searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function AdminsManagement() {
+async function AdminsManagement({ searchParams }: Props) {
   const session = await requireAdmin();
-  const admins = await getAdminUsers();
+  const params = await searchParams;
+  const page = parsePage(params.page);
+
+  const { items: admins, total } = await getAdminUsers({
+    page,
+    perPage: PER_PAGE,
+  });
 
   return (
     <div className="space-y-6">
@@ -32,6 +44,13 @@ async function AdminsManagement() {
           name: admin.name,
         }))}
         currentAdminId={session.user.id}
+      />
+      <AdminPagination
+        page={page}
+        perPage={PER_PAGE}
+        total={total}
+        pathname="/admin/admins"
+        unitLabel="admins"
       />
     </div>
   );
