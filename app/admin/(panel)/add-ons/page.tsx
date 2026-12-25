@@ -4,9 +4,8 @@ import { AddonsPanel } from "@/components/admin/addons-panel";
 import { AdminPagination } from "@/components/admin/pagination";
 import { requireAdmin } from "@/lib/auth-guard";
 import {
-  getAdminAddonById,
-  getAdminAddons,
-  getAdminProductOptions,
+  getAdminAddonGroupNames,
+  getAdminAddonMasters,
 } from "@/lib/admin-data";
 import { ADMIN_PER_PAGE, parsePage } from "@/lib/pagination";
 
@@ -18,47 +17,47 @@ export default function AdminAddonsPage(props: Props) {
   // searchParams read inside Suspense (cacheComponents rule).
   return (
     <Suspense fallback={<p className="text-sm text-zinc-500">Loading add-ons…</p>}>
-      <AddonsList searchParams={props.searchParams} />
+      <MasterList searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function AddonsList({ searchParams }: Props) {
+async function MasterList({ searchParams }: Props) {
   await requireAdmin();
   const params = await searchParams;
   const page = parsePage(params.page);
-  const category = typeof params.category === "string" ? params.category : undefined;
-  const productId = typeof params.product === "string" ? params.product : undefined;
+  const groupName = typeof params.group === "string" ? params.group : undefined;
+  const search = typeof params.q === "string" ? params.q.trim().slice(0, 80) : undefined;
   const active =
     params.active === "active" || params.active === "inactive" ? params.active : "all";
   const editId = typeof params.edit === "string" ? params.edit : undefined;
   const mode = editId ? "edit" : params.new === "1" ? "new" : "none";
 
-  const [{ items, total }, products, editing] = await Promise.all([
-    getAdminAddons({ page, perPage: ADMIN_PER_PAGE }, { category, productId, active }),
-    getAdminProductOptions(),
-    editId ? getAdminAddonById(editId) : Promise.resolve(null),
+  const [{ items, total }, groups] = await Promise.all([
+    getAdminAddonMasters({ page, perPage: ADMIN_PER_PAGE }, { groupName, search, active }),
+    getAdminAddonGroupNames(),
   ]);
+  const editing = mode === "edit" ? items.find((item) => item.id === editId) ?? null : null;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-          Add-ons
+          Add-ons master catalog
         </h1>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          Every priced extra offered on the user checkout pages, across all
-          products. Guests pick these at checkout step 1 — nothing here is
-          hard-coded in the site.
+          Define every add-on ONCE here, then paste them onto products from the
+          product editor. A change to a master updates every product using it;
+          per-product price overrides live on the product itself.
         </p>
       </div>
 
       <AddonsPanel
         items={items}
-        products={products}
-        editing={mode === "edit" ? editing : null}
-        mode={mode}
-        filters={{ category, productId, active, page }}
+        groups={groups}
+        editing={editing}
+        mode={editing ? "edit" : mode}
+        filters={{ groupName, search, active }}
       />
 
       <AdminPagination
@@ -67,11 +66,11 @@ async function AddonsList({ searchParams }: Props) {
         total={total}
         pathname="/admin/add-ons"
         query={{
-          category,
-          product: productId,
+          group: groupName,
+          q: search,
           active: active === "all" ? undefined : active,
         }}
-        unitLabel="add-ons"
+        unitLabel="masters"
       />
     </div>
   );

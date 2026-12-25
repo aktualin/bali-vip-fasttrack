@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { addonSelectionSchema, quoteBooking } from "../lib/addon-selection";
-import { activeAddons, addonOption } from "../lib/addon-catalog";
+import { activeAddonLinks, addonOption } from "../lib/addon-catalog";
 import {
   addonCents,
   passengerCount,
@@ -16,33 +16,54 @@ import { Prisma } from "../lib/generated/prisma/client";
 const counts = { adults: 2, children: 1, infants: 1 };
 const rates = { priceAdultUsd: 22.4, priceChildUsd: 11, priceInfantUsd: 0 };
 const passengers = passengerCount(counts);
-const pickup = {
-  id: "pickup",
-  productId: "activity",
+// Master rows are global; products paste them via ProductAddon links (thin
+// overrides: priceUsd null = master default, sortOrder = display order).
+const masterPickup = {
+  id: "m-pickup",
   name: "Hotel pickup",
   description: null,
   priceUsd: new Prisma.Decimal("4.25"),
   pricing: "PER_PERSON",
   groupName: "Transport",
-  group: { name: "Transport", productId: "activity", selectMode: "MULTIPLE" },
+  selectMode: "MULTIPLE",
   isActive: true,
   sortOrder: 0,
   createdAt: new Date(0),
   updatedAt: new Date(0),
 } as const;
 
-const seat = {
-  ...pickup,
-  id: "seat",
+const masterSeat = {
+  ...masterPickup,
+  id: "m-seat",
   name: "Baby seat",
   priceUsd: new Prisma.Decimal("5.10"),
   pricing: "PER_BOOKING",
 } as const;
+
+const pickup = {
+  productId: "activity",
+  masterId: "m-pickup",
+  priceUsd: null,
+  sortOrder: 0,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+  master: masterPickup,
+} as const;
+
+const seat = {
+  productId: "activity",
+  masterId: "m-seat",
+  priceUsd: null,
+  sortOrder: 1,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+  master: masterSeat,
+} as const;
 const options = [pickup, seat].map(addonOption);
 const product = { category: "ACTIVITY" as const, addons: [pickup, seat] };
 const chosen = [
-  { addonId: "pickup", quantity: 2 },
-  { addonId: "seat", quantity: 1 },
+  { addonId: "m-pickup", quantity: 2 },
+  { addonId: "m-seat", quantity: 1 },
 ];
 
 test("the server uses catalog prices and bills every guest including infants exactly once", () => {
@@ -98,7 +119,7 @@ test("no extras and explicit zero preserve the base total", () => {
   const base = { rows: [], totalUsd: 55.8 };
   assert.deepEqual(quoteBooking(product, rates, counts, []), base);
   assert.deepEqual(
-    quoteBooking(product, rates, counts, [{ addonId: "pickup", quantity: 0 }]),
+    quoteBooking(product, rates, counts, [{ addonId: "m-pickup", quantity: 0 }]),
     base,
   );
 });
@@ -106,20 +127,34 @@ test("no extras and explicit zero preserve the base total", () => {
 test("quantities are unlimited: stepper values beyond any old cap price exactly", () => {
   const result = priceAddons(
     options,
-    [{ addonId: "pickup", quantity: 40 }],
+    [{ addonId: "m-pickup", quantity: 40 }],
     passengers,
   );
   assert.ok("rows" in result);
   assert.equal(result.rows[0].quantity, 160); // 40 chosen × 4 guests, PER_PERSON
   assert.equal(result.cents, 68_000);
   assert.deepEqual(restoreSelection(options, result.rows, passengers), {
-    selection: [{ addonId: "pickup", quantity: 40 }],
+    selection: [{ addonId: "m-pickup", quantity: 40 }],
     changed: false,
   });
 });
 
+test("per-product price override beats the master default; drift is detected", () => {
+  const overridden = { ...pickup, priceUsd: new Prisma.Decimal("6.00") };
+  const opts = [overridden, seat].map(addonOption);
+  assert.equal(opts[0].priceUsd, 6, "override wins over master default");
+  const quote = priceAddons(opts, [{ addonId: "m-pickup", quantity: 1 }], passengers);
+  assert.ok("rows" in quote);
+  assert.equal(quote.rows[0].unitPriceUsd, 6);
+  // A snapshot charged at the old default now drifts against the override.
+  const snapshot = { ...quote.rows[0], unitPriceUsd: new Prisma.Decimal("4.25") };
+  assert.equal(restoreSelection(opts, [snapshot], passengers).changed, true);
+  // Clearing the override returns to the master price.
+  assert.equal([pickup].map(addonOption)[0].priceUsd, 4.25);
+});
+
 test("only active product rows are eligible, and ids must be unique", () => {
-  assert.equal(activeAddons.where.isActive, true);
+  assert.equal(activeAddonLinks.where.master.isActive, true);
   for (const items of [
     [{ addonId: "other-product", quantity: 1 }],
     [chosen[0], chosen[0]],
@@ -133,12 +168,12 @@ test("only active product rows are eligible, and ids must be unique", () => {
 
 test("enforce whole-number quantities and request limits", () => {
   for (const quantity of [-1, -40, 2.5]) {
-    const request = [{ addonId: "pickup", quantity }];
+    const request = [{ addonId: "m-pickup", quantity }];
     assert.ok("error" in priceAddons(options, request, passengers));
   }
   for (const quantity of [-1, 1.5, 10_001, "2"]) {
     assert.equal(
-      addonSelectionSchema.safeParse([{ addonId: "pickup", quantity }]).success,
+      addonSelectionSchema.safeParse([{ addonId: "m-pickup", quantity }]).success,
       false,
     );
   }
@@ -267,13 +302,18 @@ test("rental snapshots recompute to the stored total for the payment guard", () 
 
 test("editing rental add-ons keeps the per-car base and re-prices extras", () => {
   const carAddons = [
-    { ...pickup, id: "seat", name: "Baby car seat", priceUsd: new Prisma.Decimal("5.00") },
+    {
+      ...pickup,
+      productId: "car",
+      masterId: "m-seat",
+      master: { ...masterSeat, name: "Baby car seat", priceUsd: new Prisma.Decimal("5.00") },
+    },
   ];
   const quote = quoteBooking(
     { category: "CAR_RENTAL" as const, addons: carAddons },
     rentalBooking,
     rentalBooking,
-    [{ addonId: "seat", quantity: 1 }],
+    [{ addonId: "m-seat", quantity: 1 }],
   );
   assert.equal("totalUsd" in quote, true);
   if ("totalUsd" in quote) assert.equal(quote.totalUsd, 68);

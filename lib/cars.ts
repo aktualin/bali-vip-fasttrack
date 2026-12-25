@@ -3,6 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { activeAddonLinks, addonOption } from "@/lib/addon-catalog";
 import { prisma } from "@/lib/prisma";
 import { TAG_PRODUCTS } from "@/lib/catalog";
 
@@ -284,10 +285,7 @@ export async function getCarBySlug(slug: string) {
         where: { isActive: true },
         orderBy: [{ sortOrder: "asc" }, { perDayUsd: "asc" }],
       },
-      addons: {
-        where: { isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      },
+      addons: activeAddonLinks,
     },
   });
   if (!product || !product.carProfile) return null;
@@ -303,9 +301,7 @@ export async function getCarBySlug(slug: string) {
       perDayUsd: Number(pkg.perDayUsd),
       extraHourUsd: Number(pkg.extraHourUsd),
     })),
-    addons: product.addons.map((addon) => ({
-      ...addon,
-      priceUsd: Number(addon.priceUsd),
-    })),
+    // Unified AddonOption shape (master text + effective link price).
+    addons: product.addons.map(addonOption),
   };
 }
