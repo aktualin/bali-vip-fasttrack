@@ -225,6 +225,21 @@ async function resumeXendit(
     )
       return error("Payment details could not be verified.");
     if (session.status === "ACTIVE") {
+      // Legacy hosted-link session (predates embedded checkout): it carries no
+      // components_sdk_key, so it cannot be resumed inline. Provably close it
+      // (confirmed cancel via releaseAttempt) and fall through to recreate a
+      // COMPONENTS session at the current quote.
+      if (!session.components_sdk_key) {
+        const released = await releaseAttempt(pending);
+        if (released === "busy") return error(BUSY);
+        if (released === "failed")
+          return error(
+            "Could not refresh your payment link. Please try again.",
+            502,
+          );
+        if (released === "settled") return Response.json({ refresh: true });
+        return null;
+      }
       if (session.amount === quoteIdr)
         return Response.json({ sdkKey: componentsSdkKey(session) });
       // Stale rate: the page now quotes a different IDR than this live
