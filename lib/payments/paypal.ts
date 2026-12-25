@@ -2,7 +2,11 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import { paypalCheckoutOrigin, paypalLiveMode } from "./config";
+import {
+  paypalCheckoutOrigin,
+  paypalLiveMode,
+  paypalReturnUrls,
+} from "./config";
 
 /**
  * PayPal Orders v2 — self-contained gateway module (mirror of xendit.ts).
@@ -187,6 +191,7 @@ export async function createOrder(
   if (!origin) throw new Error("Checkout not configured");
   if (!Number.isSafeInteger(amountUsdCents) || amountUsdCents <= 0)
     throw new Error("Invalid payment amount");
+  const urls = paypalReturnUrls(origin, booking.code);
   const created = createdOrderSchema.parse(
     await request("/v2/checkout/orders", {
       method: "POST",
@@ -198,15 +203,11 @@ export async function createOrder(
               brand_name: "Bali VIP Fasttrack",
               user_action: "PAY_NOW",
               shipping_preference: "NO_SHIPPING",
-              // Server route captures on return; the booking page is the
-              // cancel landing. Both are UX only — state comes from settle.
-              return_url:
-                origin +
-                "/api/bookings/" +
-                encodeURIComponent(booking.code) +
-                "/paypal",
-              cancel_url:
-                origin + "/booking/" + encodeURIComponent(booking.code),
+              // The return route captures + settles on return; the booking
+              // page is the cancel landing. Both are UX only — state comes
+              // from settle (unit-tested in tests/gateway-config.test.ts).
+              return_url: urls.returnUrl,
+              cancel_url: urls.cancelUrl,
             },
           },
         },

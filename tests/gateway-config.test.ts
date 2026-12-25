@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   paypalCheckoutOrigin,
   paypalLiveMode,
+  paypalReturnUrls,
   xenditCheckoutOrigin,
 } from "../lib/payments/config";
 
@@ -165,6 +166,31 @@ test("paypal: test-rate bookings never touch live mode", () => {
       { testRates: true },
     ),
     "https://shop.example.com",
+  );
+});
+
+test("paypal success returns through the capture route; cancel to the booking page", () => {
+  const urls = paypalReturnUrls(paypalEnv.appUrl!, "BVF-M6HG6P3Q");
+  // Settling on return means a paid guest lands on the receipt, not /payments.
+  assert.equal(
+    urls.returnUrl,
+    "https://shop.example.com/api/bookings/BVF-M6HG6P3Q/paypal",
+  );
+  assert.equal(
+    urls.cancelUrl,
+    "https://shop.example.com/booking/BVF-M6HG6P3Q",
+  );
+});
+
+test("paypal return URLs percent-encode the code", () => {
+  const urls = paypalReturnUrls("https://shop.example.com", "a b/c");
+  assert.equal(
+    urls.returnUrl,
+    "https://shop.example.com/api/bookings/a%20b%2Fc/paypal",
+  );
+  assert.equal(
+    urls.cancelUrl,
+    "https://shop.example.com/booking/a%20b%2Fc",
   );
 });
 

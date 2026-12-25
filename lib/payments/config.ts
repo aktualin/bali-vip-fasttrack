@@ -55,6 +55,21 @@ export function xenditCheckoutOrigin(
   return publicHttpsOrigin(env.appUrl);
 }
 
+/**
+ * PayPal Orders v2 return/cancel URLs. Success returns through the capture
+ * route (/api/bookings/<code>/paypal) which settles server-side BEFORE
+ * redirecting to the booking page — so a paid guest lands on the invoice
+ * receipt, never on the payment page with a "Resume" button. Cancel lands on
+ * the booking page (still payable → payment step).
+ */
+export function paypalReturnUrls(origin: string, code: string) {
+  const c = encodeURIComponent(code);
+  return {
+    returnUrl: origin + "/api/bookings/" + c + "/paypal",
+    cancelUrl: origin + "/booking/" + c,
+  };
+}
+
 export function paypalCheckoutOrigin(
   env: PaypalEnv,
   opts: { testRates: boolean },
