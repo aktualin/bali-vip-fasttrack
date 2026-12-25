@@ -35,6 +35,8 @@ npm run db:seed             # admin awal + 8 bandara + katalog dan add-on + 3 bo
 npm run dev                 # http://localhost:3000
 ```
 
+Jika `prisma/schema.prisma` berubah saat server aktif, hentikan server lalu jalankan kembali `npm run dev` agar Prisma Client dibuat ulang dan dimuat dari skema terbaru.
+
 **Login admin:** http://localhost:3000/admin/_/signin —
 `admin@bali-vip-fasttrack.test` / `Admin123!`
 (override: `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
@@ -94,7 +96,8 @@ Status booking: `PENDING → PAYMENT_PAID → CONFIRMED → COMPLETED`
 
 | Script | Fungsi |
 | --- | --- |
-| `npm run dev` / `build` / `start` / `lint` | dev / build produksi (+prisma generate) / serve / eslint |
+| `npm run dev` / `npm run build` | Jalankan `prisma generate` sebelum memulai server dev atau build produksi |
+| `npm start` / `npm run lint` | Jalankan server produksi / ESLint |
 | `npm test` | uji perhitungan, validasi, serta pemulihan pilihan add-on |
 | `npm run db:migrate` | `prisma migrate dev` |
 | `npm run db:deploy` | `prisma migrate deploy` (produksi) |
