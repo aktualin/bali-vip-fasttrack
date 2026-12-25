@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { BookingPanel } from "@/components/site/booking-panel";
+import { RichText } from "@/components/site/rich-text";
 import { getActivity, type ActivityParams } from "@/lib/activities";
 import { formatUsd } from "@/lib/format";
 
@@ -81,9 +82,10 @@ async function Activity({ params, searchParams }: Props) {
               ))}
             </div>
           )}
-          <p className="whitespace-pre-line leading-7 text-navy-700">
-            {product.description.trim() || product.shortDescription}
-          </p>
+          <RichText
+            value={product.description.trim() || product.shortDescription}
+            className="leading-7 text-navy-700"
+          />
           {sections.map(
             ([heading, items]) =>
               items.length > 0 && (

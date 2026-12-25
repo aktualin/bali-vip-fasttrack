@@ -1,5 +1,6 @@
 import { packages, baliAirport } from "../lib/bali-services";
 import type { PrismaClient } from "../lib/generated/prisma/client";
+import { seedMediaUrl } from "./seed-media";
 
 // Only create missing packages. Never overwrite prices or activation set by the operator.
 export async function ensureBaliCatalog(prisma: PrismaClient) {
@@ -32,7 +33,7 @@ export async function ensureBaliCatalog(prisma: PrismaClient) {
         sortOrder: index,
         images: {
           create: {
-            url: "/images/home/" + option.photo + ".webp",
+            url: seedMediaUrl("/images/home/" + option.photo + ".webp"),
             alt: title,
             order: 0,
           },

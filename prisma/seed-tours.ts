@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../lib/generated/prisma/client";
+import { seedMediaUrl } from "./seed-media";
 
 /**
  * Tour-package catalog seed (tondest-style flow): Product rows with category
@@ -361,7 +362,7 @@ export async function seedTours(prisma: PrismaClient) {
   for (const tour of TOURS) {
     const images = tour.images.map((entry, index) => {
       const [url, ...altParts] = entry.split("|");
-      return { url: url.trim(), alt: altParts.join("|").trim() || null, order: index };
+      return { url: seedMediaUrl(url.trim()), alt: altParts.join("|").trim() || null, order: index };
     });
 
     const product = await prisma.product.upsert({

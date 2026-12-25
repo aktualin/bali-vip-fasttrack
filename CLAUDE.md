@@ -21,6 +21,27 @@ npm run db:studio    # prisma studio
 
 Unit suite: `npm test` (`tsx --test tests/*.test.ts` — node:test, pure logic, no DB/network). Verification is build + lint + unit + runtime E2E (see Verification below).
 
+## Media (product images → Supabase Storage)
+
+- Images are served from **Supabase Storage via its S3-compatible endpoint** (bucket is public-read). `.env` names: `SUPABASE_ENDPOINT` (…/storage/v1/s3), `SUPABASE_REGION`, `SUPABASE_ACCESS_KEY_ID`, `SUPABASE_SECRET_ACCESS_KEY`, `SUPABASE_BUCKET_NAME` (`ali-vip-fast-track` — NOTE the old value `bali-vip-fast-track` was WRONG), and the client-visible `NEXT_PUBLIC_SUPABASE_MEDIA_URL` (public object base; falls back to derivation from SUPABASE_ENDPOINT on the server).
+- `lib/media-url.ts` = client-safe URL helpers (`mediaPublicUrl`, `sharedMediaUrl`, `productImageKey`, `sharedImageKey`, `isManagedMediaUrl`, `mediaKeyFromUrl`) — no SDK, usable in client components. `lib/media.ts` = `import "server-only"` S3 client (`uploadImage`, `deleteManagedImage`, `objectExists`, `listKeys`, `contentTypeFor`).
+- Object layout: product images `images/{productId}/{file}` (stored full public URL in `ProductImage.url`), shared hero/fallback assets (ex-`public/images`) `images/shared/{home|cars|tours|products}/...`. `public/images/**` was uploaded then **deleted via git rm**; `public/brand/` stays local.
+- `scripts/migrate-images.ts` (npx tsx) performs the one-time upload+DB rewrite (use `--dry-run`; `--rm` only after code switch). Re-running it on a DB already holding absolute URLs is a no-op on rows.
+- Seed files write Supabase URLs, not local paths: `prisma/seed-media.ts` `seedMediaUrl("/images/x")` → shared URL. `lib/catalog.ts` `displayImage()` matches by basename so the seed-svg→home-webp swap survives both legacy and absolute URLs.
+- `next.config.ts`: `images.remotePatterns` for `*.storage.supabase.co`/`*.supabase.co` + `dangerouslyAllowSVG` (bucket holds operator SVGs) with a sandbox CSP, and `experimental.serverActions.bodySizeLimit = "12mb"` for the admin image upload action.
+
+## Rich text (descriptions)
+
+- Admin description inputs use **Tiptap** (`components/admin/rich-text-editor.tsx`, StarterKit v3 which already bundles Link/Underline — do NOT add extension-link separately; `immediatelyRender:false` for SSR). Applied to product description, tour terms, tour-stop description, add-on description. HTML is stored in the same plain `String` columns (no schema change).
+- `lib/richtext.ts` (NOT server-only: unit tests import `addon-catalog → sanitizeRichHtml` in plain node) = `looksLikeHtml()` + `sanitizeRichHtml()` (allowlist, forces `rel=noopener noreferrer`, strips scripts/handlers/`javascript:`). `normalizeRich()` in `products/actions.ts` collapses Tiptap's empty `<p></p>` to "".
+- Public render: `components/site/rich-text.tsx` (server) sanitizes HTML else falls back to `whitespace-pre-line` for legacy plain text (no backfill needed). Client islands (checkout add-on picker) use `components/site/rich-text-content.tsx`, which renders values ALREADY sanitized server-side in `addonOption()` — never import `lib/richtext.ts` into a client bundle.
+
+## Admin panel specifics
+
+- `lib/pagination.ts`: `PER_PAGE = 12` is the PUBLIC contract (activities/cars/infinite-scroll). `ADMIN_PER_PAGE = 5` is separate — use it for every `/admin` table (bookings, products, add-ons, dashboard recent list). Do NOT change PER_PAGE for admin needs.
+- `/admin/add-ons` (page.tsx + `components/admin/addons-panel.tsx`) is a cross-product add-on CRUD with category/product/status filters; it reuses the product-page `saveAddon`/`deleteAddon` server actions (bound to the selected product; product is pinned on edit). Per-product `AddonManager` remains on the product editor.
+- Dashboard (`/admin`) renders Recharts (client, `components/admin/charts.tsx`) from plain pre-bucketed props computed in `lib/admin-data.ts` `getAdminCharts()` — Decimal→Number before the RSC boundary.
+
 ## Critical environment notes
 
 - **This is NOT the Next.js you know** (from AGENTS.md): modified Next 16.5.3 — read the relevant guide in `node_modules/next/dist/docs/` before using unfamiliar APIs. Commit the auto-regenerated AGENTS.md blocks.
@@ -67,8 +88,8 @@ Unit suite: `npm test` (`tsx --test tests/*.test.ts` — node:test, pure logic, 
 ### Car rental (category CAR_RENTAL)
 - Vehicles are `Product` rows with a 1:1 `CarProfile` (city + area two-level location, class, seats, luggage, transmission, amenities) and `CarPackage` rate plans (driverOption × hoursPerDay, perDayUsd, extraHourUsd); queries in `lib/cars.ts` (`'use cache'` + TAG_PRODUCTS). `city` drives the home hero "Top destinations" tiles (`getCarCities`, tile photo = city's first listed car) and the listing Location; `area` drives the results-page chips, scoped to the selected city (`carFacets(driver, city)` also scopes the class chips + unit counts). Bookings snapshot the package in `rental*` columns AND store the fully-computed rental base (perDay × inclusive days) in `priceAdultUsd` so `lib/booking-pricing.serviceCents` (CAR_RENTAL = one car, no passenger multiplier) recomputes the exact total in every guard — tour-tier precedent; do not price rentals per passenger.
 - Days are inclusive calendar days (28→30 = 3). `createRentalBooking` (app/(site)/car-rental/actions.ts) recomputes money server-side in integer cents; checkout wizard is rental-aware (add-ons step, `saveRentalDetails` Booker Details form, rental summary labels).
-- Admin: product form category Car Rental + `CarEditor` (specs + packages) beside the add-on manager; every car mutation calls `updateTag(TAG_PRODUCTS)` + `updateTag("product:<slug>")`. Car add-ons are seeded via `prisma/addon-catalog.ts` (ensureAddonCatalog), never with min/maxQuantity (columns dropped on main).
-- Home hero Car Rental tab = `components/home/car-rental-search.tsx` (city field with Top-destinations tile dropdown, driver radio box, start/end date+time) submitting GET `/car-rental?city&driver&from&to&ft&rt`; the listing search strip is `components/site/car-rental/car-search-bar.tsx`. Seed fleet (20 cars) covers Bali, Jakarta, Japan, Labuan Bajo, Malang with flat SVG illustrations in `public/images/cars/` (repo convention, like `images/tours/`).
+- Admin: product form category Car Rental + `CarEditor` (specs + packages) beside the add-on manager; every car mutation calls `updateTag(TAG_PRODUCTS)` + `updateTag("product:<slug>")`. Car add-ons are seeded via `prisma/addon-catalog.ts` (ensureAddonCatalog + ensureExampleAddons — the latter backfills 2–3 example add-ons onto EVERY product that has none, house rule "every CRUD has contoh add-on"), never with min/maxQuantity (columns dropped on main). Product images are uploaded via `ImageManager` (see Media section), not the old url|alt textarea.
+- Home hero Car Rental tab = `components/home/car-rental-search.tsx` (city field with Top-destinations tile dropdown, driver radio box, start/end date+time) submitting GET `/car-rental?city&driver&from&to&ft&rt`; the listing search strip is `components/site/car-rental/car-search-bar.tsx`. Seed fleet (20 cars) covers Bali, Jakarta, Japan, Labuan Bajo, Malang with fleet SVG illustrations (migrated to Supabase `images/shared/cars/…`; per-product copies under `images/{productId}/…`).
 - User-facing listings scroll down via `components/site/infinite-scroll.tsx` (PER_PAGE=12, `?page=N` deep links); admin lists keep numbered AdminPagination.
 
 ### Add-ons (dynamic priced extras)
@@ -86,8 +107,7 @@ Unit suite: `npm test` (`tsx --test tests/*.test.ts` — node:test, pure logic, 
 ## Route map
 
 - Public home `/` uses `app/page.tsx` with its own navigation. Public `(site)` group: `/cari/airport-service`, `/airport/[slug]`, `/tour-package` (+`/[slug]`, tondest-style listing `?loc=`/`?country=`/`?q=` and detail with group-size tiers), `/activity` (+`/[slug]`), `/booking/[code]` (checkout steps 1–2 + Result) & `/booking/[code]/payments` (step 3 — countdown-bound Credit Card (embedded) / PayPal accordion + order summary + cancel; the parent redirects there while payable), `/cek-booking`, `/voucher/[code]`, `/page/[slug]` (static content map in the page file), `/car-rental` (results + filters, scroll-down listing) & `/car-rental/[slug]` (detail + package/date configurator).
-- Admin `(panel)` group under `/admin`: dashboard, `products` (+`new`, `[id]`), `bookings` (+`[id]`), `admins`; login at `/admin/_/signin` (outside the panel group — folder on disk is `app/admin/%5F/signin` because a bare `_` folder is a Next *private folder*; `%5F` is the escape hatch for a literal-underscore URL segment).
-- API: `/api/auth/[...nextauth]`, `/api/bookings/[code]/payment|status`, `/api/bookings/[code]/paypal` (PayPal return/capture route), `/api/webhooks/xendit`, `/api/webhooks/paypal`, `/api/admin/users` (legacy example), `/api/health`.
+- Admin `(panel)` group under `/admin`: dashboard, `products` (+`new`, `[id]`), `bookings` (+`[id]`), `add-ons` (cross-product CRUD), `admins`; login at `/admin/_/signin` (outside the panel group — folder on disk is `app/admin/%5F/signin` because a bare `_` folder is a Next *private folder*; `%5F` is the escape hatch for a literal-underscore URL segment).- API: `/api/auth/[...nextauth]`, `/api/bookings/[code]/payment|status`, `/api/bookings/[code]/paypal` (PayPal return/capture route), `/api/webhooks/xendit`, `/api/webhooks/paypal`, `/api/admin/users` (legacy example), `/api/health`.
 - Route group layouts use plain `{ children }: { children: ReactNode }`; global helper types (`PageProps<"/...">`, `LayoutProps<"/admin">`) exist per generated route (`.next/types/routes.d.ts`) — do NOT import them from `"next"`.
 
 ## Verification (how changes were proven)

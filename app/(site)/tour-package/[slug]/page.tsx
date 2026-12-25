@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { TourBookingPanel } from "@/components/site/tour/tour-booking-panel";
+import { RichText } from "@/components/site/rich-text";
 import { getTourBySlug, type TourDetailDto } from "@/lib/tour-catalog";
 
 interface Props {
@@ -90,7 +91,10 @@ async function TourDetail({ params }: Props) {
               <span>🗓️ {tour.durationDays} day{tour.durationDays > 1 ? "s" : ""}</span>
               <span>🏙️ {tour.destination}</span>
             </div>
-            <p className="mt-4 leading-relaxed text-slate-700">{tour.description}</p>
+            <RichText
+              value={tour.description}
+              className="mt-4 leading-relaxed text-slate-700"
+            />
           </div>
 
           {tour.highlights.length > 0 && (
@@ -161,8 +165,12 @@ async function TourDetail({ params }: Props) {
               </summary>
               <p className="mt-2 text-sm text-slate-600">
                 By placing an order, you are deemed to accept the terms &amp;
-                conditions. {tour.termsAndConditions}
+                conditions.
               </p>
+              <RichText
+                value={tour.termsAndConditions}
+                className="mt-1 text-sm text-slate-600"
+              />
             </details>
           )}
         </div>
@@ -220,7 +228,7 @@ function StopList({ tour, day }: { tour: TourDetailDto; day: number }) {
         <li key={stop.name} className="border-l-2 border-emerald-200 pl-4">
           <p className="font-medium">✓ {stop.name}</p>
           {stop.description && (
-            <p className="mt-1 text-sm text-slate-600">{stop.description}</p>
+            <RichText value={stop.description} className="mt-1 text-sm text-slate-600" />
           )}
           {stop.tags.length > 0 && (
             <p className="mt-1 flex flex-wrap gap-2">

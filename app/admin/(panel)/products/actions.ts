@@ -7,6 +7,8 @@ import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { requireAdmin } from "@/lib/auth-guard";
 import { TAG_PRODUCTS } from "@/lib/catalog";
+import { contentTypeFor, deleteManagedImage, uploadImage } from "@/lib/media";
+import { isManagedMediaUrl, productImageKey } from "@/lib/media-url";
 import { prisma } from "@/lib/prisma";
 import { serviceScope, serviceTypes } from "@/lib/service-scope";
 
@@ -47,7 +49,6 @@ const productSchema = z.object({
   inclusions: z.string(),
   exclusions: z.string(),
   importantInfo: z.string(),
-  images: z.string(),
   sortOrder: z.coerce.number().int().min(0).max(9999),
 });
 
@@ -59,14 +60,10 @@ function lines(value: string): string[] {
     .filter(Boolean);
 }
 
-/** "url|alt" per line → image rows */
-function imageRows(
-  value: string,
-): { url: string; alt: string | null; order: number }[] {
-  return lines(value).map((line, order) => {
-    const [url, alt] = line.split("|").map((part) => part.trim());
-    return { url, alt: alt || null, order };
-  });
+/** Tiptap's empty editor submits <p></p> / <p><br></p> — store that as "empty". */
+function normalizeRich(value: string | null | undefined): string {
+  const trimmed = (value ?? "").trim();
+  return /^<p>(\s*<br\s*\/?>\s*)?<\/p>$/i.test(trimmed) ? "" : trimmed;
 }
 
 function slugify(name: string): string {
@@ -125,7 +122,6 @@ export async function saveProduct(
     isFeatured: formData.get("isFeatured") === "on",
     sortOrder: data.sortOrder,
   };
-  const images = imageRows(data.images);
 
   if (id) {
     // The category determines booking rules and how the base rate is applied.
@@ -143,16 +139,12 @@ export async function saveProduct(
         error: "A product with bookings must keep its original category.",
       };
     }
-    await prisma.$transaction([
-      prisma.product.update({
-        where: { id, ...serviceScope },
-        data: productData,
-      }),
-      prisma.productImage.deleteMany({ where: { productId: id } }),
-      prisma.productImage.createMany({
-        data: images.map((image) => ({ ...image, productId: id })),
-      }),
-    ]);
+    // Images are managed by the image manager (upload/delete/reorder actions
+    // below) — saveProduct must never rewrite ProductImage rows.
+    await prisma.product.update({
+      where: { id, ...serviceScope },
+      data: productData,
+    });
     updateTag(TAG_PRODUCTS);
     updateTag(`product:${slug}`);
     if (current.slug !== slug) updateTag(`product:${current.slug}`);
@@ -164,7 +156,7 @@ export async function saveProduct(
   try {
     created = await prisma.product.create({
       select: { id: true },
-      data: { ...productData, images: { create: images } },
+      data: productData,
     });
   } catch (error) {
     if (
@@ -182,7 +174,7 @@ export async function saveProduct(
 
 const addonSchema = z.object({
   name: z.string().trim().min(2, "Name is too short").max(120),
-  description: z.string().trim().max(300).optional().or(z.literal("")),
+  description: z.string().trim().max(1000).optional().or(z.literal("")),
   priceUsd: z.coerce.number().min(0).max(100000),
   pricing: z.enum(["PER_BOOKING", "PER_PERSON"]),
   groupName: z.string().trim().max(80).optional().or(z.literal("")),
@@ -218,7 +210,7 @@ export async function saveAddon(
   const addonData = {
     productId: product.id,
     name: data.name,
-    description: data.description || null,
+    description: normalizeRich(data.description) || null,
     priceUsd: data.priceUsd,
     pricing: data.pricing,
     groupName: data.groupName || null,
@@ -341,10 +333,11 @@ const tourInfoSchema = z.object({
   // One highlight per line (emoji prefixes allowed), same convention as
   // inclusions/exclusions on the product form.
   highlights: z.string(),
+  // Rich text: HTML wrapper tags add overhead to the visible length.
   termsAndConditions: z
     .string()
     .trim()
-    .max(5000)
+    .max(8000)
     .optional()
     .or(z.literal("")),
 });
@@ -371,7 +364,7 @@ export async function saveTourInfo(
     nights: data.nights,
     packageTag: data.packageTag || null,
     highlights: lines(data.highlights),
-    termsAndConditions: data.termsAndConditions || null,
+    termsAndConditions: normalizeRich(data.termsAndConditions) || null,
   };
 
   await prisma.tourPackageInfo.upsert({
@@ -387,7 +380,7 @@ export async function saveTourInfo(
 const tourStopSchema = z.object({
   day: z.coerce.number().int().min(1).max(60),
   name: z.string().trim().min(2, "Name is too short").max(140),
-  description: z.string().trim().max(600).optional().or(z.literal("")),
+  description: z.string().trim().max(2000).optional().or(z.literal("")),
   // One tag per line, e.g. "Admission Ticket Included".
   tags: z.string(),
   sortOrder: z.coerce.number().int().min(0).max(9999),
@@ -420,7 +413,7 @@ export async function saveTourStop(
     tourInfoId: product.id,
     day: data.day,
     name: data.name,
-    description: data.description || null,
+    description: normalizeRich(data.description) || null,
     tags: lines(data.tags),
     sortOrder: data.sortOrder,
   };
@@ -666,6 +659,147 @@ export async function deleteCarPackage(
   await prisma.carPackage.delete({ where: { id: packageId } });
   updateTag(TAG_PRODUCTS);
   updateTag(`product:${pkg.product.slug}`);
+  refresh();
+  return { error: null };
+}
+
+/* ------------------------------------------------------------------------ */
+/* Product images (Supabase Storage) — upload / alt / reorder / delete        */
+/* ------------------------------------------------------------------------ */
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGES_PER_PRODUCT = 10;
+
+export interface ImageManagerState {
+  error: string | null;
+}
+
+async function findImageProduct(productId: string) {
+  return prisma.product.findUnique({
+    where: { id: productId, ...serviceScope },
+    select: { id: true, slug: true },
+  });
+}
+
+function invalidateProductCache(slug: string) {
+  updateTag(TAG_PRODUCTS);
+  updateTag(`product:${slug}`);
+}
+
+/** Accepts File entries under "files" (multi-select upload). */
+export async function uploadProductImages(
+  productId: string,
+  _prevState: ImageManagerState,
+  formData: FormData,
+): Promise<ImageManagerState> {
+  await requireAdmin();
+  const product = await findImageProduct(productId);
+  if (!product) return { error: "Product not found." };
+
+  const files = formData
+    .getAll("files")
+    .filter((entry): entry is File => entry instanceof File && entry.size > 0);
+  if (files.length === 0) return { error: "Choose at least one image file." };
+
+  const existing = await prisma.productImage.count({ where: { productId } });
+  if (existing + files.length > MAX_IMAGES_PER_PRODUCT) {
+    return {
+      error: `A product can have at most ${MAX_IMAGES_PER_PRODUCT} images (${existing} stored now).`,
+    };
+  }
+
+  let order = existing;
+  for (const file of files) {
+    const contentType = contentTypeFor(file.name);
+    if (!contentType) {
+      return { error: `"${file.name}": unsupported file type (png/jpg/webp/gif/svg/avif only).` };
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      return { error: `"${file.name}" is larger than 5 MB.` };
+    }
+    const ext = file.name.slice(file.name.lastIndexOf("."));
+    const stem = file.name
+      .slice(0, file.name.lastIndexOf("."))
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/(^-|-$)+/g, "")
+      .slice(0, 60);
+    const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const key = productImageKey(productId, `${stem || "image"}-${unique}${ext.toLowerCase()}`);
+    const url = await uploadImage(key, new Uint8Array(await file.arrayBuffer()), contentType);
+    await prisma.productImage.create({
+      data: { productId, url, alt: null, order: order++ },
+    });
+  }
+  invalidateProductCache(product.slug);
+  refresh();
+  return { error: null };
+}
+
+export async function saveProductImageAlt(
+  productId: string,
+  imageId: string,
+  formData: FormData,
+): Promise<void> {
+  await requireAdmin();
+  const product = await findImageProduct(productId);
+  if (!product) return;
+  const alt = String(formData.get("alt") ?? "").trim().slice(0, 200);
+  await prisma.productImage.updateMany({
+    where: { id: imageId, productId },
+    data: { alt: alt || null },
+  });
+  invalidateProductCache(product.slug);
+  refresh();
+}
+
+/** ids = image ids in the desired order (cover first). */
+export async function reorderProductImages(
+  productId: string,
+  ids: string[],
+): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const product = await findImageProduct(productId);
+  if (!product) return { error: "Product not found." };
+  const rows = await prisma.productImage.findMany({
+    where: { productId },
+    select: { id: true },
+  });
+  const known = new Set(rows.map((row) => row.id));
+  const sorted = ids.filter((id) => known.has(id));
+  // Any row missing from the payload goes last (keeps every image visible).
+  for (const row of rows) if (!sorted.includes(row.id)) sorted.push(row.id);
+  await prisma.$transaction(
+    sorted.map((id, order) =>
+      prisma.productImage.updateMany({ where: { id, productId }, data: { order } }),
+    ),
+  );
+  invalidateProductCache(product.slug);
+  refresh();
+  return { error: null };
+}
+
+export async function deleteProductImage(
+  productId: string,
+  imageId: string,
+): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const product = await findImageProduct(productId);
+  if (!product) return { error: "Product not found." };
+  const image = await prisma.productImage.findFirst({
+    where: { id: imageId, productId },
+    select: { url: true },
+  });
+  if (!image) return { error: "Image not found on this product." };
+  await prisma.productImage.delete({ where: { id: imageId } });
+  // S3 cleanup only for our bucket, and only when no other row shares the key.
+  if (isManagedMediaUrl(image.url)) {
+    const others = await prisma.productImage.count({
+      where: { url: image.url, id: { not: imageId } },
+    });
+    if (others === 0) await deleteManagedImage(image.url);
+  }
+  invalidateProductCache(product.slug);
   refresh();
   return { error: null };
 }

@@ -6,7 +6,7 @@ import { ProductRowActions } from "@/components/admin/product-row-actions";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminProducts } from "@/lib/admin-data";
 import { formatUsd, humanizeEnum } from "@/lib/format";
-import { PER_PAGE, parsePage } from "@/lib/pagination";
+import { ADMIN_PER_PAGE, parsePage } from "@/lib/pagination";
 
 interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -30,7 +30,7 @@ async function ProductsList({ searchParams }: Props) {
   const page = parsePage(params.page);
   const { items: products, total } = await getAdminProducts({
     page,
-    perPage: PER_PAGE,
+    perPage: ADMIN_PER_PAGE,
   });
 
   return (
@@ -115,7 +115,7 @@ async function ProductsList({ searchParams }: Props) {
 
       <AdminPagination
         page={page}
-        perPage={PER_PAGE}
+        perPage={ADMIN_PER_PAGE}
         total={total}
         pathname="/admin/products"
         unitLabel="products"

@@ -25,7 +25,6 @@ const EMPTY_VALUES: ProductFormValues = {
   inclusions: "",
   exclusions: "",
   importantInfo: "",
-  images: "",
   isActive: true,
   isFeatured: false,
   sortOrder: "0",

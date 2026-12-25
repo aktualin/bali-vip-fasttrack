@@ -79,6 +79,16 @@ function PackageIcon({ className }: IconProps) {
   );
 }
 
+function AddonIcon({ className }: IconProps) {
+  return (
+    <IconBase className={className}>
+      <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0l-7-7V3.5h10l7 7a2 2 0 0 1 0 2.9Z" />
+      <circle cx="7.8" cy="7.8" r="1.3" />
+      <path d="M11 12h6M14 9v6" />
+    </IconBase>
+  );
+}
+
 function UsersIcon({ className }: IconProps) {
   return (
     <IconBase className={className}>
@@ -160,6 +170,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: DashboardIcon, exact: true },
   { href: "/admin/bookings", label: "Bookings", icon: CalendarIcon },
   { href: "/admin/products", label: "Products", icon: PackageIcon },
+  { href: "/admin/add-ons", label: "Add-ons", icon: AddonIcon },
   { href: "/admin/admins", label: "Admins", icon: UsersIcon },
 ];
 
