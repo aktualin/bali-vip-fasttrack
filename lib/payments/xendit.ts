@@ -38,6 +38,12 @@ const sessionSchema = z.object({
   amount: z.number().int().positive(),
   payment_link_url: z.string().nullish(),
   components_sdk_key: z.string().nullish(),
+  components_configuration: z
+    .object({
+      origins: z.array(z.string()).optional(),
+      return_url: z.string().optional(),
+    })
+    .nullish(),
   payment_id: z.string().nullish(),
 });
 
@@ -113,7 +119,9 @@ export function cancelSession(id: string) {
  * modal — no redirect to a hosted checkout. The session entity, and therefore
  * settle.ts and the payment_session.* webhooks, is unchanged from the old
  * hosted-link flow. `components_configuration.origins` must exactly match the
- * page origin (the https APP_URL); `return_url` brings redirect channels back.
+ * origin the guest is BROWSING (the SDK enforces it), so it is taken from the
+ * request origin — NOT from APP_URL, which may be a different webhook/return
+ * host. `checkoutOrigin(APP_URL)` remains the availability gate (keys + https).
  * The components_sdk_key is handed to the client and NEVER persisted/logged —
  * only the session id is stored (re-fetch the key via GET /sessions/{id}).
  */
@@ -128,11 +136,14 @@ export function createCardSession(
     contactEmail: string | null;
     productName: string;
   },
+  pageOrigin: string,
 ) {
-  const origin = checkoutOrigin(booking.testRates);
-  if (!origin || !booking.contactFirstName)
+  if (!checkoutOrigin(booking.testRates) || !booking.contactFirstName)
     throw new Error("Checkout not configured");
-  return requestSession("", cardSessionRequest(origin, orderId, amount, booking));
+  return requestSession(
+    "",
+    cardSessionRequest(pageOrigin, orderId, amount, booking),
+  );
 }
 
 /** Client SDK key of an ACTIVE embedded session — never logged or stored. */

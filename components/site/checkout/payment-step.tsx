@@ -172,8 +172,14 @@ export function PaymentStep({
         setSdkKey(null);
         setPhase("idle");
       });
-      on("fatal-error", () => {
-        setMessage("Payment could not be completed. Please try again.");
+      on("fatal-error", (ev) => {
+        // Developer detail to the console (never shown to guests); the SDK's
+        // localized user message is shown when it provides one.
+        console.error("[xendit-components] fatal-error:", ev.message);
+        setMessage(
+          ev.userErrorMessage?.join(" ") ||
+            "Payment could not be completed. Please try again.",
+        );
         setSdkKey(null);
         setPhase("idle");
       });

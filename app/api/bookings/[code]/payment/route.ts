@@ -86,6 +86,11 @@ export async function POST(
   const origin = checkoutOrigin(booking.testRates);
   if (!origin)
     return error("Online payment is temporarily unavailable.", 503);
+  // The embedded SDK requires components_configuration.origins to exactly match
+  // the origin the guest is BROWSING, which may differ from APP_URL (e.g. a
+  // webhook/return host). Derive it from the request, not from APP_URL.
+  const pageOrigin =
+    request.headers.get("origin") || new URL(request.url).origin;
 
   const pending: LedgerRow | undefined = booking.payments.find(
     (p) => p.status === "PENDING",
@@ -118,7 +123,7 @@ export async function POST(
 
   if (pending) {
     if (pending.provider === "XENDIT") {
-      const resumed = await resumeXendit(pending, chargeIdr);
+      const resumed = await resumeXendit(pending, chargeIdr, pageOrigin);
       if (resumed) return resumed;
       // null: a stale husk or a stale-rate session was closed — fall through
       // to a fresh attempt at the current quote.
@@ -175,7 +180,7 @@ export async function POST(
   if (!attempt) return error("Booking or payment changed. Please refresh.");
 
   try {
-    const session = await createCardSession(orderId, chargeIdr, booking);
+    const session = await createCardSession(orderId, chargeIdr, booking, pageOrigin);
     if (session.reference_id !== orderId || session.amount !== chargeIdr)
       throw new Error("Payment mismatch");
     const sdkKey = componentsSdkKey(session);
@@ -208,6 +213,7 @@ export async function POST(
 async function resumeXendit(
   pending: LedgerRow,
   quoteIdr: number,
+  pageOrigin: string,
 ): Promise<Response | null> {
   if (!pending.sessionId) {
     const released = await releaseAttempt(pending);
@@ -225,11 +231,17 @@ async function resumeXendit(
     )
       return error("Payment details could not be verified.");
     if (session.status === "ACTIVE") {
-      // Legacy hosted-link session (predates embedded checkout): it carries no
-      // components_sdk_key, so it cannot be resumed inline. Provably close it
-      // (confirmed cancel via releaseAttempt) and fall through to recreate a
-      // COMPONENTS session at the current quote.
-      if (!session.components_sdk_key) {
+      const origins = session.components_configuration?.origins ?? [];
+      const resumable =
+        !!session.components_sdk_key && origins.includes(pageOrigin);
+      if (resumable && session.amount === quoteIdr)
+        return Response.json({ sdkKey: componentsSdkKey(session) });
+      if (!resumable) {
+        // Legacy hosted-link session (no SDK key), or a session bound to a
+        // different browsing origin than the current page: it cannot be
+        // resumed inline here. Provably close it (confirmed cancel via
+        // releaseAttempt) and fall through to recreate a COMPONENTS session
+        // bound to this page origin at the current quote.
         const released = await releaseAttempt(pending);
         if (released === "busy") return error(BUSY);
         if (released === "failed")
@@ -240,8 +252,6 @@ async function resumeXendit(
         if (released === "settled") return Response.json({ refresh: true });
         return null;
       }
-      if (session.amount === quoteIdr)
-        return Response.json({ sdkKey: componentsSdkKey(session) });
       // Stale rate: the page now quotes a different IDR than this live
       // session would charge. Never send the guest to pay a figure the page
       // no longer shows — kill the old session first (confirmed cancel, same

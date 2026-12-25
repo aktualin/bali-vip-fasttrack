@@ -77,9 +77,10 @@ export interface CardSessionBooking {
 /**
  * Pure request body for a COMPONENTS-mode, CARDS-only Payment Session. The
  * guest fills Xendit's hosted card fields inline on our page; `origins` must
- * exactly match the page origin (the https APP_URL) or the SDK refuses to
- * load, and `return_url` brings redirect channels back to the booking. The
- * server adds Basic auth and POSTs this to /sessions.
+ * exactly match the origin the guest BROWSES (passed in from the request —
+ * not necessarily APP_URL, which may be a separate webhook/return host) or the
+ * SDK refuses to load, and `return_url` brings redirect channels back to the
+ * booking. The server adds Basic auth and POSTs this to /sessions.
  */
 export function cardSessionRequest(
   origin: string,
