@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ArrowLeftIcon, SearchIcon } from "lucide-react";
 
 import { ActivityDirectory } from "@/components/site/activity-directory";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { listActivities, type ActivityParams } from "@/lib/activities";
 
 export const metadata = {
@@ -16,19 +21,22 @@ export default function Activities({
 }) {
   return (
     <main className="mx-auto max-w-[1232px] px-4 py-10 lg:px-7">
-      <Link href="/" className="text-sm font-medium text-blue-700">
-        ← Home
+      <Link
+        href="/"
+        className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        <ArrowLeftIcon className="size-4" />
+        Home
       </Link>
-      <h1 className="my-6 text-3xl font-semibold sm:text-4xl">Activities</h1>
-      <Suspense fallback={<p role="status">Loading activities…</p>}>
+      <h1 className="mt-3 mb-6 text-3xl font-semibold tracking-tight sm:text-4xl">
+        Activities
+      </h1>
+      <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Loading activities…</p>}>
         <Catalog searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
-
-const control =
-  "mt-2 block h-11 w-full rounded-xl border border-ivory-300 bg-white px-3 font-normal";
 
 async function Catalog({
   searchParams,
@@ -43,25 +51,27 @@ async function Catalog({
 
   return (
     <>
+      {/* Native GET form: input/select NAMES (q, category, country, max,
+          sort) are the server filter contract — keep them identical. */}
       <form
         key={query.toString()}
         action="/activity"
-        className="grid grid-cols-2 items-end gap-4 rounded-2xl bg-ivory-100 p-5 text-sm font-medium md:grid-cols-3 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]"
+        className="grid grid-cols-2 items-end gap-4 rounded-xl border bg-muted/40 p-5 text-sm font-medium md:grid-cols-3 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]"
       >
-        <label className="col-span-2 md:col-span-1">
+        <label className="col-span-2 grid gap-1.5 md:col-span-1">
           Search
-          <input
-            className={control}
+          <Input
+            className="h-9"
             name="q"
             type="search"
             placeholder="Activity, city or country"
             defaultValue={filters.q}
           />
         </label>
-        <label>
+        <label className="grid gap-1.5">
           Category
-          <select
-            className={control}
+          <NativeSelect
+            className="w-full [&>select]:h-9"
             name="category"
             defaultValue={filters.category}
           >
@@ -69,12 +79,12 @@ async function Catalog({
             {categories.map((value) => (
               <option key={value}>{value}</option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
-        <label>
+        <label className="grid gap-1.5">
           Country
-          <select
-            className={control}
+          <NativeSelect
+            className="w-full [&>select]:h-9"
             name="country"
             defaultValue={filters.country}
           >
@@ -82,12 +92,12 @@ async function Catalog({
             {countries.map((value) => (
               <option key={value}>{value}</option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
-        <label>
+        <label className="grid gap-1.5">
           Max USD / adult
-          <input
-            className={control}
+          <Input
+            className="h-9"
             type="number"
             name="max"
             min="0"
@@ -97,35 +107,54 @@ async function Catalog({
             placeholder="No limit"
           />
         </label>
-        <label>
+        <label className="grid gap-1.5">
           Sort by
-          <select className={control} name="sort" defaultValue={filters.sort}>
+          <NativeSelect
+            className="w-full [&>select]:h-9"
+            name="sort"
+            defaultValue={filters.sort}
+          >
             <option value="">Featured</option>
             <option value="asc">Lowest price</option>
             <option value="desc">Highest price</option>
             <option value="name">Name A–Z</option>
-          </select>
+          </NativeSelect>
         </label>
-        <button className="col-span-2 h-11 rounded-xl bg-blue-600 px-6 font-semibold text-white hover:bg-blue-700 md:col-span-1">
+        <Button
+          type="submit"
+          className="col-span-2 h-9 gap-2 md:col-span-1"
+        >
+          <SearchIcon />
           Search
-        </button>
+        </Button>
       </form>
       <div className="my-6 flex justify-between text-sm font-semibold">
-        <p>
-          {total} {total === 1 ? "activity" : "activities"}
+        <p className="text-muted-foreground">
+          <span className="text-foreground">{total}</span>{" "}
+          {total === 1 ? "activity" : "activities"}
         </p>
         {query.size > 0 && (
-          <Link href="/activity" className="text-blue-700">
+          <Link href="/activity" className="text-foreground underline underline-offset-4">
             Clear filters
           </Link>
         )}
       </div>
       {!total && (
-        <p className="rounded-2xl border border-ivory-200 p-10 text-center text-navy-600">
-          {countries.length || categories.length || query.size
-            ? "No matching activities. Try another destination or clear your filters."
-            : "There are no activities listed yet. Please check back later."}
-        </p>
+        <Empty className="border py-10">
+          <EmptyMedia variant="icon">
+            <SearchIcon />
+          </EmptyMedia>
+          <EmptyTitle>
+            {countries.length || categories.length || query.size
+              ? "No matching activities"
+              : "No activities listed yet"}
+          </EmptyTitle>
+          <EmptyDescription>
+            {countries.length || categories.length || query.size
+              ? "Try another destination or clear your filters."
+              : "Please check back later."}
+          </EmptyDescription>
+        </Empty>
       )}
       {/* Scroll-down pagination: the whole filtered list goes to the client
           directory; `page` only seeds how many chunks the SSR HTML contains.
