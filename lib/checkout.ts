@@ -59,6 +59,30 @@ export function bookingPath(code: string): string {
   return "/booking/" + encodeURIComponent(code);
 }
 
+// --- Payment time limit -----------------------------------------------------
+// The guest has PAYMENT_WINDOW_MS to pay once the booking form is completed
+// (i.e. once the Payment step is reached). Xendit's own session `expires_at`
+// cannot be shorter than 10 minutes, so the 5-minute limit is enforced HERE:
+// the API refuses payment past the deadline and the live gateway session is
+// cancelled, and the page shows a countdown to it.
+export const PAYMENT_WINDOW_MS = 5 * 60 * 1000;
+
+export function paymentDeadlineAt(
+  detailsCompletedAt: Date | null,
+): Date | null {
+  return detailsCompletedAt
+    ? new Date(detailsCompletedAt.getTime() + PAYMENT_WINDOW_MS)
+    : null;
+}
+
+export function paymentWindowExpired(
+  detailsCompletedAt: Date | null,
+  now: Date,
+): boolean {
+  const deadline = paymentDeadlineAt(detailsCompletedAt);
+  return deadline !== null && now.getTime() >= deadline.getTime();
+}
+
 /** Checkout step 3 (Choose Payment Method) lives at its own URL. */
 export function paymentsPath(code: string): string {
   return bookingPath(code) + "/payments";

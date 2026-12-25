@@ -7,7 +7,10 @@ import {
   bookingPath,
   buildCheckoutSummary,
   checkoutStep,
+  paymentDeadlineAt,
+  paymentWindowExpired,
   paymentsPath,
+  PAYMENT_WINDOW_MS,
   type SummaryBooking,
 } from "../lib/checkout";
 import { Prisma } from "../lib/generated/prisma/client";
@@ -299,4 +302,32 @@ test("summary (CAR_RENTAL without a rental period) shows the one-car line", () =
     3,
   );
   assert.equal(summary.passengers, "1 car · Adult: 1 · Child: 0 · Infant: 0");
+});
+
+// --- payment time window (5 minutes) ---------------------------------------
+
+test("payment window is 5 minutes from details completion", () => {
+  assert.equal(PAYMENT_WINDOW_MS, 5 * 60 * 1000);
+  const details = new Date("2026-12-25T00:00:00Z");
+  const deadline = paymentDeadlineAt(details);
+  assert.equal(deadline?.toISOString(), "2026-12-25T00:05:00.000Z");
+  assert.equal(paymentDeadlineAt(null), null);
+});
+
+test("paymentWindowExpired: open before the deadline, closed at/after it", () => {
+  const details = new Date("2026-12-25T00:00:00Z");
+  assert.equal(
+    paymentWindowExpired(details, new Date("2026-12-25T00:04:59Z")),
+    false,
+  );
+  assert.equal(
+    paymentWindowExpired(details, new Date("2026-12-25T00:05:00Z")),
+    true,
+  );
+  assert.equal(
+    paymentWindowExpired(details, new Date("2026-12-25T00:09:00Z")),
+    true,
+  );
+  // No details completed yet → no window to expire.
+  assert.equal(paymentWindowExpired(null, new Date()), false);
 });

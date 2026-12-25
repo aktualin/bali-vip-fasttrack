@@ -1,7 +1,15 @@
 import { generateOrderId } from "@/lib/booking-code";
 import { addonCents, serviceCents, usdCents } from "@/lib/booking-pricing";
+import { paymentWindowExpired } from "@/lib/checkout";
 import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 import {
+  approveLink,
+  createOrder,
+  orderMatches,
+  paypalOrigin,
+} from "@/lib/payments/paypal";
+import {
+  collectAndSettle,
   releaseAttempt,
   settleSession,
   supersedeStaleRate,
@@ -19,40 +27,43 @@ import { catalogScope } from "@/lib/service-scope";
 import { z } from "zod";
 
 /**
- * Card-only checkout workflow (target guests pay by international card).
+ * One checkout workflow, two methods (card embedded + PayPal redirect).
  *
- * POST { method: "card", amountIdr }
- *   → Xendit COMPONENTS-mode Payment Session restricted to CARDS. The response
- *     carries `sdkKey` (the session's components_sdk_key); the guest fills
- *     Xendit's hosted card fields inline on /booking/[code]/payments via the
- *     xendit-components-web SDK, and 3DS runs in the SDK's action modal.
+ * POST { method: "card", amountIdr } | { method: "paypal", amountUsdCents }
+ *   card   → Xendit COMPONENTS-mode session (CARDS, IDR); responds {sdkKey} so
+ *            the guest fills Xendit's hosted card fields inline on /payments.
+ *   paypal → PayPal Orders v2 (USD); responds {redirectUrl} (approval link).
  *
- * PayPal is retired from checkout (the module/ledger paths remain only for
- * historical rows and admin refunds); a paypal request is refused.
+ * Payment time limit: the guest has 5 minutes from completing the booking form
+ * (detailsCompletedAt) to pay. Xendit's session expires_at cannot be < 10 min,
+ * so the limit is enforced here: past the deadline the API refuses (410) and
+ * cancels the live gateway session so nothing chargeable outlives the window.
  *
- * The database is USD-only: the charge derives from the booking total
- * (including add-on snapshots) via the payment's amountUsd. IDR exists only at
- * Xendit charge time (lib/fx) and in the client-side equality guard below — it
- * is never stored.
+ * The database is USD-only: charges derive from the booking total (including
+ * add-on snapshots) via the payment's amountUsd. IDR exists only at Xendit
+ * charge time (lib/fx) and in the client equality guard — never stored.
  *
- * No-double-pay invariants (enforced with lib/payments/settle.ts):
- *  - a booking carries at most one PENDING attempt; the unique orderId row is
- *    reserved in the database before any gateway call, so concurrent requests
- *    cannot both open a live checkout;
- *  - the gateway id is bound to the row with a CONDITIONAL update — a row
- *    closed while the create call was in flight never hands out its SDK key
- *    (Xendit sessions are then cancelled server-side);
- *  - a live attempt of another provider (legacy PayPal) is released through
- *    releaseAttempt before a card checkout opens;
- *  - settlement is idempotent (settleSession); PAID is never downgraded.
+ * No-double-pay invariants (lib/payments/settle.ts): at most one PENDING
+ * attempt (unique orderId reserved BEFORE any gateway call); the gateway id is
+ * bound with a CONDITIONAL update so a row closed mid-create never hands out
+ * its key/link; switching method releases the old attempt first; settlement is
+ * idempotent and PAID is never downgraded.
  */
 
-const requestSchema = z.object({
-  method: z.literal("card"),
-  amountIdr: z.number().int().positive().max(2147483647),
-});
+const requestSchema = z.discriminatedUnion("method", [
+  z.object({
+    method: z.literal("card"),
+    amountIdr: z.number().int().positive().max(2147483647),
+  }),
+  z.object({
+    method: z.literal("paypal"),
+    amountUsdCents: z.number().int().positive().max(99_999_999),
+  }),
+]);
 
 const BUSY = "Payment is being prepared. Please refresh in a moment.";
+const EXPIRED =
+  "The payment time limit has expired. This order can no longer be paid.";
 
 function error(message: string, status = 409) {
   return Response.json({ error: message }, { status });
@@ -81,27 +92,31 @@ export async function POST(
     return error("This booking is not payable.");
 
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success)
-    return error("Only card payment is available.", 503);
-  const origin = checkoutOrigin(booking.testRates);
+  if (!parsed.success) return error("Invalid payment request.");
+  const provider = parsed.data.method === "card" ? "XENDIT" : "PAYPAL";
+  const origin =
+    provider === "XENDIT"
+      ? checkoutOrigin(booking.testRates)
+      : paypalOrigin(booking.testRates);
   if (!origin)
     return error("Online payment is temporarily unavailable.", 503);
-  // The embedded SDK requires components_configuration.origins to exactly match
-  // the origin the guest is BROWSING, which may differ from APP_URL (e.g. a
-  // webhook/return host). Derive it from the request, not from APP_URL.
+  // The embedded SDK requires origins to match the browsing origin, which may
+  // differ from APP_URL (a webhook/return host). Derive it from the request.
   const pageOrigin =
     request.headers.get("origin") || new URL(request.url).origin;
 
   const pending: LedgerRow | undefined = booking.payments.find(
     (p) => p.status === "PENDING",
   );
-  // Money is recomputed server-side from the booking + add-on snapshots; the
-  // stored total must agree before a fresh attempt may charge it. A live
-  // attempt pins the USD it was reserved with (edits are refused while an
-  // attempt is open), so mid-flight changes never alter an already-shown
-  // price. IDR is derived fresh for Xendit at charge time — never stored.
-  // The client amount is only an equality guard so a guest never pays a
-  // figure different from the one displayed.
+
+  // Payment time limit: past the 5-minute window nothing may be charged. Close
+  // any live gateway session so no chargeable checkout outlives the window.
+  if (paymentWindowExpired(booking.detailsCompletedAt, new Date())) {
+    if (pending) await releaseAttempt(pending).catch(() => {});
+    return error(EXPIRED, 410);
+  }
+
+  // Money is recomputed server-side; a live attempt pins its USD snapshot.
   const recomputedUsdCents =
     serviceCents(booking.product.category, booking, booking) +
     addonCents(booking.addons);
@@ -110,26 +125,37 @@ export async function POST(
     : recomputedUsdCents;
   if (!pending && usdCents(booking.totalUsd) !== recomputedUsdCents)
     return error("The booking total has changed. Refresh before paying.");
-  const chargeIdr = usdToIdr(chargeUsdCents / 100, (await getUsdIdrRate()).rate);
-  if (
-    chargeIdr === null ||
-    !Number.isSafeInteger(chargeIdr) ||
-    chargeIdr <= 0 ||
-    chargeIdr > 2147483647
+  const chargeIdr =
+    provider === "XENDIT"
+      ? usdToIdr(chargeUsdCents / 100, (await getUsdIdrRate()).rate)
+      : null;
+
+  if (provider === "XENDIT") {
+    if (
+      chargeIdr === null ||
+      !Number.isSafeInteger(chargeIdr) ||
+      chargeIdr <= 0 ||
+      chargeIdr > 2147483647
+    )
+      return error("Invalid payment amount.");
+    if (parsed.data.method === "card" && parsed.data.amountIdr !== chargeIdr)
+      return error("The total has changed. Refresh to review the new total.");
+  } else if (
+    parsed.data.method === "paypal" &&
+    parsed.data.amountUsdCents !== chargeUsdCents
   )
-    return error("Invalid payment amount.");
-  if (parsed.data.amountIdr !== chargeIdr)
     return error("The total has changed. Refresh to review the new total.");
 
   if (pending) {
-    if (pending.provider === "XENDIT") {
-      const resumed = await resumeXendit(pending, chargeIdr, pageOrigin);
+    if (pending.provider === provider) {
+      const resumed =
+        provider === "XENDIT"
+          ? await resumeXendit(pending, chargeIdr!, pageOrigin)
+          : await resumePaypal(pending);
       if (resumed) return resumed;
-      // null: a stale husk or a stale-rate session was closed — fall through
-      // to a fresh attempt at the current quote.
+      // null: a stale husk / stale-rate / wrong-origin session was closed —
+      // fall through to a fresh attempt at the current quote.
     } else {
-      // Legacy attempt of another provider: releaseAttempt makes it provably
-      // inert (or settles it) before a chargeable card checkout may open.
       const released = await releaseAttempt(pending);
       if (released === "busy") return error(BUSY);
       if (released === "failed")
@@ -138,7 +164,6 @@ export async function POST(
           502,
         );
     }
-    // Husk closed or attempt settled meanwhile: trust only fresh state.
     const fresh = await prisma.booking.findUnique({
       where: { id: booking.id },
       select: { status: true },
@@ -146,13 +171,10 @@ export async function POST(
     if (fresh?.status !== "PENDING") return Response.json({ refresh: true });
   }
 
-  // Reserve the unique attempt before contacting the gateway. Concurrent
-  // requests with the same booking snapshot cannot both create a live session.
+  // Reserve the unique attempt before contacting the gateway.
   const orderId = generateOrderId(booking.code, booking.payments.length + 1);
   const attempt = await prisma
     .$transaction(async (tx) => {
-      // Claim the same booking version used to quote this payment before an
-      // edit in another tab can replace the selected add-ons.
       const claimed = await tx.booking.updateMany({
         where: {
           id: booking.id,
@@ -167,7 +189,7 @@ export async function POST(
       return tx.payment.create({
         data: {
           bookingId: booking.id,
-          provider: "XENDIT",
+          provider,
           orderId,
           amountUsd: chargeUsdCents / 100,
         },
@@ -180,35 +202,54 @@ export async function POST(
   if (!attempt) return error("Booking or payment changed. Please refresh.");
 
   try {
-    const session = await createCardSession(orderId, chargeIdr, booking, pageOrigin);
-    if (session.reference_id !== orderId || session.amount !== chargeIdr)
+    if (provider === "XENDIT") {
+      const session = await createCardSession(
+        orderId,
+        chargeIdr!,
+        booking,
+        pageOrigin,
+      );
+      if (session.reference_id !== orderId || session.amount !== chargeIdr)
+        throw new Error("Payment mismatch");
+      const sdkKey = componentsSdkKey(session);
+      const bound = await prisma.payment.updateMany({
+        where: { id: attempt.id, status: "PENDING", sessionId: null },
+        data: { sessionId: session.payment_session_id },
+      });
+      if (bound.count !== 1) {
+        await cancelSession(session.payment_session_id).catch(() => {});
+        return error(BUSY);
+      }
+      return Response.json({ sdkKey });
+    }
+    const order = await createOrder(orderId, chargeUsdCents, booking);
+    if (!orderMatches(order, orderId, chargeUsdCents))
       throw new Error("Payment mismatch");
-    const sdkKey = componentsSdkKey(session);
-    // Conditional bind: if the row was closed while the create was in
-    // flight (stale-husk escape), never hand the key out — kill the session.
+    const redirectUrl = approveLink(order);
     const bound = await prisma.payment.updateMany({
       where: { id: attempt.id, status: "PENDING", sessionId: null },
-      data: { sessionId: session.payment_session_id },
+      data: { sessionId: order.id },
     });
-    if (bound.count !== 1) {
-      await cancelSession(session.payment_session_id).catch(() => {});
-      return error(BUSY);
-    }
-    return Response.json({ sdkKey });
+    if (bound.count !== 1) return error(BUSY);
+    return Response.json({ redirectUrl });
   } catch {
     await prisma.payment.updateMany({
       where: { id: attempt.id, status: "PENDING", sessionId: null },
       data: { status: "FAILED" },
     });
-    return error("Card checkout could not be opened. Please try again.", 502);
+    return error(
+      provider === "XENDIT"
+        ? "Card checkout could not be opened. Please try again."
+        : "PayPal checkout could not be opened. Please try again.",
+      502,
+    );
   }
 }
 
 /**
- * Card resume: re-hand the live session's SDK key, settle a finished one, or
- * close a stale session-less husk / stale-rate session (null → caller creates
- * a fresh attempt at the current quote). The SDK key is re-fetched from the
- * session (never stored), so a returning guest resumes the same checkout.
+ * Card resume: re-hand the live session's SDK key only when it is bound to the
+ * current browsing origin and the quote matches; otherwise close it (legacy
+ * hosted-link session, wrong origin, or stale rate) and recreate.
  */
 async function resumeXendit(
   pending: LedgerRow,
@@ -237,11 +278,6 @@ async function resumeXendit(
       if (resumable && session.amount === quoteIdr)
         return Response.json({ sdkKey: componentsSdkKey(session) });
       if (!resumable) {
-        // Legacy hosted-link session (no SDK key), or a session bound to a
-        // different browsing origin than the current page: it cannot be
-        // resumed inline here. Provably close it (confirmed cancel via
-        // releaseAttempt) and fall through to recreate a COMPONENTS session
-        // bound to this page origin at the current quote.
         const released = await releaseAttempt(pending);
         if (released === "busy") return error(BUSY);
         if (released === "failed")
@@ -252,13 +288,7 @@ async function resumeXendit(
         if (released === "settled") return Response.json({ refresh: true });
         return null;
       }
-      // Stale rate: the page now quotes a different IDR than this live
-      // session would charge. Never send the guest to pay a figure the page
-      // no longer shows — kill the old session first (confirmed cancel, same
-      // fail-closed discipline as a release), then fall through so the
-      // caller recreates the attempt at the current quote. A settle that
-      // raced in (webhook/other tab) wins: supersede is conditional and the
-      // caller re-checks the booking before creating anything.
+      // Stale rate: kill the old session (confirmed cancel) then recreate.
       const canceled = await cancelSession(pending.sessionId);
       if (canceled.status !== "CANCELED")
         return error(
@@ -271,6 +301,43 @@ async function resumeXendit(
     if ((await settleSession(session)) !== "ok")
       return error("Payment status is being verified.");
     return Response.json({ refresh: true });
+  } catch {
+    return error("Could not retrieve your payment. Please try again.", 502);
+  }
+}
+
+/** PayPal resume: shared claim → read → capture-if-approved → settle path. */
+async function resumePaypal(pending: LedgerRow): Promise<Response | null> {
+  if (!pending.sessionId) {
+    const released = await releaseAttempt(pending);
+    if (released === "busy") return error(BUSY);
+    if (released === "failed")
+      return error("Could not retrieve your payment. Please try again.", 502);
+    if (released === "settled") return Response.json({ refresh: true });
+    return null;
+  }
+  try {
+    const outcome = await collectAndSettle({
+      id: pending.id,
+      orderId: pending.orderId,
+      sessionId: pending.sessionId,
+      amountUsdCents: usdCents(pending.amountUsd),
+    });
+    switch (outcome.kind) {
+      case "redirect":
+        return Response.json({ redirectUrl: outcome.url });
+      case "settled":
+      case "waiting":
+        return Response.json({ refresh: true });
+      case "busy":
+        return error("Payment status is being verified.");
+      case "mismatch":
+        return error("Payment details could not be verified.");
+      case "unreachable":
+        return outcome.phase === "capture"
+          ? error("Payment status is being verified.")
+          : error("Could not retrieve your payment. Please try again.", 502);
+    }
   } catch {
     return error("Could not retrieve your payment. Please try again.", 502);
   }
