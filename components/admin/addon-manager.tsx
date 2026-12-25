@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Plus, Tags, Trash2 } from "lucide-react";
 
 import {
   deleteAddon,
@@ -8,6 +9,19 @@ import {
   type AddonFormState,
 } from "@/app/admin/(panel)/products/actions";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 
 export interface AdminAddonRow {
   id: string;
@@ -26,7 +40,7 @@ interface AddonManagerProps {
   addons: AdminAddonRow[];
 }
 
-const inputClass = "field";
+const fieldLabel = "block text-xs font-medium text-muted-foreground";
 
 function AddonForm({
   productId,
@@ -41,101 +55,113 @@ function AddonForm({
   );
 
   return (
-    <form
-      action={formAction}
-      className="form-panel grid gap-4 sm:grid-cols-2 sm:items-end"
-    >
-      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        Name
-        <input
-          name="name"
-          required
-          defaultValue={addon?.name ?? ""}
-          placeholder="e.g. Extra stop photo session"
-          className={`mt-1 w-full ${inputClass}`}
-        />
-      </label>
-      <div className="sm:col-span-2">
-        <RichTextEditor
-          name="description"
-          label="Description (optional)"
-          defaultValue={addon?.description ?? ""}
-        />
-      </div>
-      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        Price (USD)
-        <input
-          name="priceUsd"
-          type="number"
-          step="0.01"
-          min="0"
-          required
-          defaultValue={addon?.priceUsd ?? ""}
-          placeholder="15"
-          className={`mt-1 w-24 ${inputClass}`}
-        />
-      </label>
-      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        Applies
-        <select
-          name="pricing"
-          defaultValue={addon?.pricing ?? "PER_BOOKING"}
-          className={`mt-1 ${inputClass}`}
-        >
-          <option value="PER_BOOKING">Per booking</option>
-          <option value="PER_PERSON">Per passenger</option>
-        </select>
-      </label>
-      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        Group (optional)
-        <input
-          name="groupName"
-          defaultValue={addon?.groupName ?? ""}
-          placeholder="e.g. Other Service, Airport Transfer"
-          className={`mt-1 w-full ${inputClass}`}
-        />
-      </label>
-      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        {addon
-          ? "Selection rule for the entire group"
-          : "Selection rule for a new group"}
-        <select
-          name="selectMode"
-          defaultValue={addon?.selectMode ?? "MULTIPLE"}
-          className="field mt-1"
-        >
-          <option value="MULTIPLE">Multiple services</option>
-          <option value="SINGLE">Single service</option>
-        </select>
-      </label>
-      <div className="flex flex-wrap items-end gap-4 sm:col-span-2">
-        <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-          Order
-          <input
-            name="sortOrder"
+    <Card size="sm">
+      <form action={formAction} className="grid gap-3 sm:grid-cols-2 sm:items-end">
+        <Label className={fieldLabel}>
+          Name
+          <Input
+            name="name"
+            required
+            defaultValue={addon?.name ?? ""}
+            placeholder="e.g. Extra stop photo session"
+            className="mt-1.5 w-full"
+          />
+        </Label>
+        <div className="sm:col-span-2">
+          <RichTextEditor
+            name="description"
+            label="Description (optional)"
+            defaultValue={addon?.description ?? ""}
+          />
+        </div>
+        <Label className={fieldLabel}>
+          Price (USD)
+          <Input
+            name="priceUsd"
             type="number"
+            step="0.01"
             min="0"
-            defaultValue={addon?.sortOrder ?? 0}
-            className={`mt-1 max-w-24 ${inputClass}`}
+            required
+            defaultValue={addon?.priceUsd ?? ""}
+            placeholder="15"
+            className="mt-1.5 w-28"
           />
-        </label>
-        <label className="flex items-center gap-1.5 pt-5 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-          <input
-            name="isActive"
-            type="checkbox"
-            defaultChecked={addon?.isActive ?? true}
-            className="h-4 w-4 accent-sky-600"
+        </Label>
+        <Label className={fieldLabel}>
+          Applies
+          <NativeSelect
+            name="pricing"
+            defaultValue={addon?.pricing ?? "PER_BOOKING"}
+            className="mt-1.5 w-full"
+          >
+            <NativeSelectOption value="PER_BOOKING">
+              Per booking
+            </NativeSelectOption>
+            <NativeSelectOption value="PER_PERSON">
+              Per passenger
+            </NativeSelectOption>
+          </NativeSelect>
+        </Label>
+        <Label className={fieldLabel}>
+          Group (optional)
+          <Input
+            name="groupName"
+            defaultValue={addon?.groupName ?? ""}
+            placeholder="e.g. Other Service, Airport Transfer"
+            className="mt-1.5 w-full"
           />
-          Active
-        </label>
-        <button type="submit" disabled={pending} className="primary-action">
-          {addon ? "Save" : "Add"}
-        </button>
-      </div>
-      {state.error && (
-        <p className="text-xs text-red-600 sm:col-span-2">{state.error}</p>
-      )}
-    </form>
+        </Label>
+        <Label className={fieldLabel}>
+          {addon
+            ? "Selection rule for the entire group"
+            : "Selection rule for a new group"}
+          <NativeSelect
+            name="selectMode"
+            defaultValue={addon?.selectMode ?? "MULTIPLE"}
+            className="mt-1.5 w-full"
+          >
+            <NativeSelectOption value="MULTIPLE">
+              Multiple services
+            </NativeSelectOption>
+            <NativeSelectOption value="SINGLE">Single service</NativeSelectOption>
+          </NativeSelect>
+        </Label>
+        <div className="flex flex-wrap items-end gap-3 sm:col-span-2">
+          <Label className={fieldLabel}>
+            Order
+            <Input
+              name="sortOrder"
+              type="number"
+              min="0"
+              defaultValue={addon?.sortOrder ?? 0}
+              className="mt-1.5 w-24"
+            />
+          </Label>
+          <Label className="flex items-center gap-1.5 pb-2 text-xs font-medium text-muted-foreground">
+            <input
+              name="isActive"
+              type="checkbox"
+              defaultChecked={addon?.isActive ?? true}
+              className="size-4 accent-primary"
+            />
+            Active
+          </Label>
+          <Button type="submit" disabled={pending} size="sm">
+            {addon ? (
+              "Save"
+            ) : (
+              <>
+                <Plus />
+                Add
+              </>
+            )}
+          </Button>
+        </div>
+        {state.error && (
+          <p className="text-sm text-destructive sm:col-span-2">{state.error}</p>
+        )}
+      </form>
+    </Card>
   );
 }
 
@@ -143,17 +169,25 @@ function AddonForm({
 export function AddonManager({ productId, addons }: AddonManagerProps) {
   return (
     <section id="addons" className="space-y-3">
-      <div>
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-          Add-ons ({addons.length})
-        </h2>
-        <p className="text-xs text-zinc-500">
-          Guests can add these services on the product page or at checkout,
-          with unlimited quantities via −/+ buttons. Per passenger multiplies
-          the chosen quantity by all adults, children and infants. Use per
-          booking for a vehicle or a child seat. Prices are in USD.
-        </p>
-      </div>
+      <Card className="gap-0 py-0">
+        <CardHeader className="flex-row items-center gap-2 border-b px-4 py-3">
+          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+            <Tags className="size-3.5" />
+          </span>
+          <div className="min-w-0">
+            <CardTitle className="text-sm font-semibold">
+              Add-ons ({addons.length})
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Guests can add these services on the product page or at checkout,
+              with unlimited quantities via −/+ buttons. Per passenger
+              multiplies the chosen quantity by all adults, children and
+              infants. Use per booking for a vehicle or a child seat. Prices
+              are in USD.
+            </CardDescription>
+          </div>
+        </CardHeader>
+      </Card>
 
       {addons.map((addon) => (
         <div key={`${addon.id}-${addon.selectMode}`} className="space-y-1">
@@ -164,12 +198,15 @@ export function AddonManager({ productId, addons }: AddonManagerProps) {
             }}
             className="flex justify-end"
           >
-            <button
+            <Button
               type="submit"
-              className="text-xs font-medium text-red-600 underline-offset-2 hover:underline"
+              variant="ghost"
+              size="xs"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
+              <Trash2 />
               Delete add-on
-            </button>
+            </Button>
           </form>
         </div>
       ))}
