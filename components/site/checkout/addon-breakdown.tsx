@@ -14,7 +14,7 @@ export function AddonBreakdown({
   passengers: number;
 }) {
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="divide-y divide-border">
       {items.map((line) => {
         const perPerson =
           line.pricing === "PER_PERSON" && line.quantity % passengers === 0;
@@ -25,16 +25,14 @@ export function AddonBreakdown({
             className="flex items-start justify-between gap-2 py-3 text-[13px]"
           >
             <span className="min-w-0 break-words">
-              <span className="block font-semibold text-navy-900">
-                {line.name}
-              </span>
-              <span className="block text-xs text-slate-600">
+              <span className="block font-semibold">{line.name}</span>
+              <span className="block text-xs text-muted-foreground">
                 {formatUsd(Number(line.unitPriceUsd))} × {units}
                 {perPerson &&
                   ` × ${passengers} ${passengers === 1 ? "guest" : "guests"}`}
               </span>
             </span>
-            <strong className="shrink-0 tabular-nums text-cyan-700">
+            <strong className="shrink-0 tabular-nums">
               {formatUsd(lineCents(line) / 100)}
             </strong>
           </li>

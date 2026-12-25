@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored shadcn/ui code — upstream files, re-synced via `npx shadcn add`.
+    // Kept out of lint scope because upstream patterns (e.g. useIsMobile's
+    // setState-in-effect) intentionally violate this repo's hooks rules.
+    "components/ui/**",
+    "hooks/use-mobile.ts",
   ]),
 ]);
 

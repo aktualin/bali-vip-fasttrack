@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
+import { ArrowDown, ArrowUp, Image as ImageIcon, Trash2 } from "lucide-react";
 
 import {
   deleteProductImage,
@@ -9,6 +10,15 @@ import {
   uploadProductImages,
   type ImageManagerState,
 } from "@/app/admin/(panel)/products/actions";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 export interface AdminImage {
   id: string;
@@ -17,11 +27,6 @@ export interface AdminImage {
 }
 
 const initial: ImageManagerState = { error: null };
-
-const smallButton =
-  "cursor-pointer rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800";
-const dangerButton =
-  "cursor-pointer rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-500 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40";
 
 export function ImageManager({
   productId,
@@ -54,107 +59,122 @@ export function ImageManager({
   };
 
   return (
-    <section className="form-panel">
-      <h2 className="text-lg font-semibold text-navy-900">Images</h2>
-      <p className="mt-1 text-sm text-zinc-500">
-        Stored in Supabase Storage under <code>images/{productId}/</code>. The
-        first image is the cover shown on cards. PNG / JPG / WEBP / GIF / SVG /
-        AVIF, max 5&nbsp;MB each, up to 10 per product.
-      </p>
+    <Card className="gap-0 py-0">
+      <CardHeader className="flex-row items-center gap-2 border-b px-4 py-3">
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+          <ImageIcon className="size-3.5" />
+        </span>
+        <div className="min-w-0">
+          <CardTitle className="text-sm font-semibold">Images</CardTitle>
+          <CardDescription className="text-xs">
+            Stored in Supabase Storage under <code>images/{productId}/</code>.
+            The first image is the cover shown on cards. PNG / JPG / WEBP / GIF
+            / SVG / AVIF, max 5&nbsp;MB each, up to 10 per product.
+          </CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4 px-4 py-4">
+        {images.length === 0 && (
+          <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
+            No images yet — upload at least one so the product looks complete
+            on the site.
+          </p>
+        )}
 
-      {images.length === 0 && (
-        <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
-          No images yet — upload at least one so the product looks complete on
-          the site.
-        </p>
-      )}
-
-      <ul className="mt-4 space-y-3">
-        {images.map((image, index) => (
-          <li
-            key={image.id}
-            className="flex gap-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={image.url}
-              alt={image.alt ?? ""}
-              className="h-20 w-28 shrink-0 rounded-lg bg-zinc-100 object-cover dark:bg-zinc-900"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-zinc-500">
-                {index === 0 ? "Cover" : `#${index + 1}`}
-              </p>
-              <form
-                action={saveProductImageAlt.bind(null, productId, image.id)}
-                className="mt-1 flex gap-2"
-              >
-                <input
-                  name="alt"
-                  defaultValue={image.alt ?? ""}
-                  placeholder="Alt text (describe the photo)"
-                  className="field flex-1 text-sm"
-                />
-                <button type="submit" className={smallButton}>
-                  Save alt
-                </button>
-              </form>
-            </div>
-            <div className="flex flex-col justify-between gap-1">
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => move(index, -1)}
-                  disabled={index === 0 || busy}
-                  className={smallButton}
-                  aria-label="Move up"
+        <ul className="space-y-3">
+          {images.map((image, index) => (
+            <li
+              key={image.id}
+              className="flex gap-3 rounded-xl border bg-transparent p-3"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={image.url}
+                alt={image.alt ?? ""}
+                className="h-20 w-28 shrink-0 rounded-lg bg-muted object-cover"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {index === 0 ? "Cover" : `#${index + 1}`}
+                </p>
+                <form
+                  action={saveProductImageAlt.bind(null, productId, image.id)}
+                  className="mt-1 flex gap-2"
                 >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  onClick={() => move(index, 1)}
-                  disabled={index === images.length - 1 || busy}
-                  className={smallButton}
-                  aria-label="Move down"
-                >
-                  ↓
-                </button>
+                  <Input
+                    name="alt"
+                    defaultValue={image.alt ?? ""}
+                    placeholder="Alt text (describe the photo)"
+                    className="flex-1"
+                  />
+                  <Button type="submit" variant="outline" size="xs">
+                    Save alt
+                  </Button>
+                </form>
               </div>
-              <button
-                type="button"
-                onClick={() => remove(image.id)}
-                disabled={busy}
-                className={dangerButton}
-              >
-                Delete
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
+              <div className="flex flex-col justify-between gap-1">
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-xs"
+                    onClick={() => move(index, -1)}
+                    disabled={index === 0 || busy}
+                    aria-label="Move up"
+                  >
+                    <ArrowUp />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-xs"
+                    onClick={() => move(index, 1)}
+                    disabled={index === images.length - 1 || busy}
+                    aria-label="Move down"
+                  >
+                    <ArrowDown />
+                  </Button>
+                </div>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="xs"
+                  onClick={() => remove(image.id)}
+                  disabled={busy}
+                >
+                  <Trash2 />
+                  Delete
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
 
-      <form action={formAction} className="mt-4 flex flex-wrap items-center gap-3">
-        <input
-          type="file"
-          name="files"
-          multiple
-          required
-          accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif"
-          className="text-sm text-zinc-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-sky-600 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-sky-700"
-        />
-        <button type="submit" disabled={pending || busy} className="primary-action">
-          {pending ? "Uploading…" : "Upload images"}
-        </button>
-      </form>
-      {uploadState.error && (
-        <p
-          role="alert"
-          className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/50 dark:text-red-400"
+        <form
+          action={formAction}
+          className="flex flex-wrap items-center gap-3"
         >
-          {uploadState.error}
-        </p>
-      )}
-    </section>
+          <input
+            type="file"
+            name="files"
+            multiple
+            required
+            accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm text-muted-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 file:mr-3 file:inline-flex file:h-6 file:items-center file:rounded-md file:border-0 file:bg-primary file:px-3 file:text-xs file:font-medium file:text-primary-foreground"
+          />
+          <Button type="submit" disabled={pending || busy}>
+            {pending ? "Uploading…" : "Upload images"}
+          </Button>
+        </form>
+        {uploadState.error && (
+          <p
+            role="alert"
+            className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {uploadState.error}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

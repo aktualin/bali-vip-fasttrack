@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { AdminIdentity } from "@/components/admin/admin-identity";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { Toaster } from "@/components/ui/sonner";
 
 import { signOutAdmin } from "./actions";
 
@@ -21,7 +22,7 @@ export default function AdminPanelLayout({
       identitySlot={
         <Suspense
           fallback={
-            <span className="block h-3 w-28 animate-pulse rounded-full bg-ivory-200" />
+            <span className="block h-3 w-28 animate-pulse rounded-full bg-muted" />
           }
         >
           <AdminIdentity />
@@ -29,6 +30,7 @@ export default function AdminPanelLayout({
       }
     >
       {children}
+      <Toaster position="top-center" />
     </AdminShell>
   );
 }

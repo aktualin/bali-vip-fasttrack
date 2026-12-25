@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { Spinner } from "@/components/ui/spinner";
 import { PER_PAGE } from "@/lib/pagination";
 
 /**
@@ -71,17 +72,21 @@ export function InfiniteScroll({
   if (!hasMore && total <= PER_PAGE) return null;
 
   return (
-    <div className="mt-8 flex flex-col items-center gap-2">
+    <div className="mt-8 flex flex-col items-center gap-2 py-2">
       {hasMore && (
         <>
           <div ref={sentinelRef} aria-hidden className="h-px w-full" />
-          <p role="status" className="text-sm text-slate-500">
+          <p
+            role="status"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+          >
+            <Spinner />
             Loading more {unitLabel}…
           </p>
         </>
       )}
       {!hasMore && (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-muted-foreground">
           You’ve seen all {total} {unitLabel}.
         </p>
       )}

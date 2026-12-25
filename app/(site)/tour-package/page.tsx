@@ -18,7 +18,7 @@ export default function TourPackagePage(props: Props) {
   return (
     <Suspense
       fallback={
-        <main className="bg-ivory-50 py-24 text-center text-slate-500">
+        <main className="bg-muted/30 py-24 text-center text-sm text-muted-foreground">
           Finding tour packages…
         </main>
       }
