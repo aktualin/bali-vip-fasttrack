@@ -32,15 +32,30 @@ interface PaymentStepProps {
 type Method = "card" | "paypal";
 type Phase = "idle" | "loading" | "form" | "submitting";
 
-const CARD_LOGOS = ["visa", "mastercard", "amex", "jcb", "diners", "discover"];
-
-// 1s tick for the countdown; empty server snapshot so prerender never reads
-// the clock (cacheComponents discipline).
+// 1s-tick external clock store. getSnapshot MUST return a cached value (same
+// value between store notifications) or useSyncExternalStore loops forever;
+// the clock is only read inside the interval callback, never during render or
+// prerender (server snapshot is undefined).
+let cachedNow: number | undefined;
+const clockSubs = new Set<() => void>();
+let clockTimer: ReturnType<typeof setInterval> | null = null;
 const tickSubscribe = (cb: () => void) => {
-  const t = setInterval(cb, 1000);
-  return () => clearInterval(t);
+  clockSubs.add(cb);
+  if (!clockTimer) {
+    clockTimer = setInterval(() => {
+      cachedNow = Date.now();
+      clockSubs.forEach((s) => s());
+    }, 1000);
+  }
+  return () => {
+    clockSubs.delete(cb);
+    if (clockSubs.size === 0 && clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = null;
+    }
+  };
 };
-const nowSnapshot = () => Date.now();
+const nowSnapshot = () => cachedNow;
 const serverNow = () => undefined;
 
 function mmss(ms: number): string {
@@ -60,7 +75,7 @@ function Logo({ name, className }: { name: string; className?: string }) {
       height={24}
       unoptimized
       loading="lazy"
-      className={className ?? "h-6 w-auto"}
+      className={className ?? "h-5 w-auto"}
     />
   );
 }
@@ -102,6 +117,13 @@ export function PaymentStep({
   const [ready, setReady] = useState(false);
   const [opening, setOpening] = useState(false);
   const [message, setMessage] = useState("");
+  const [terms, setTerms] = useState(false);
+  const [billing, setBilling] = useState({
+    address: "",
+    city: "",
+    postalCode: "",
+    country: "ID",
+  });
 
   const apiUrl = "/api/bookings/" + bookingCode;
   const parentUrl = bookingPath(bookingCode);
@@ -131,7 +153,11 @@ export function PaymentStep({
       const res = await fetch(apiUrl + "/payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ method: "card", amountIdr: chargeAmountIdr }),
+        body: JSON.stringify({
+          method: "card",
+          amountIdr: chargeAmountIdr,
+          billingAddress: billing,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -153,7 +179,7 @@ export function PaymentStep({
       setMessage("Could not connect. Please try again.");
       setPhase("idle");
     }
-  }, [apiUrl, chargeAmountIdr, parentUrl, router]);
+  }, [apiUrl, chargeAmountIdr, parentUrl, router, billing]);
 
   // Auto-open the card form on mount when card is the initial method.
   useEffect(() => {
@@ -314,9 +340,27 @@ export function PaymentStep({
   }
 
   const busy = phase === "loading" || phase === "submitting" || opening;
-  const methods: { id: Method; label: string; configured: boolean }[] = [
-    { id: "card", label: "Credit Card", configured: cardConfigured },
-    { id: "paypal", label: "PayPal", configured: paypalConfigured },
+  const methods: {
+    id: Method;
+    label: string;
+    sub: string;
+    configured: boolean;
+    badges: string[];
+  }[] = [
+    {
+      id: "card",
+      label: "Credit & Debit cards",
+      sub: "Transaction fee may apply",
+      configured: cardConfigured,
+      badges: ["visa", "mastercard", "maestro"],
+    },
+    {
+      id: "paypal",
+      label: "Pay with Paypal",
+      sub: "Transaction fee may apply",
+      configured: paypalConfigured,
+      badges: ["paypal"],
+    },
   ];
 
   return (
@@ -361,30 +405,28 @@ export function PaymentStep({
                 onClick={() => selectMethod(option.id)}
                 className="flex w-full items-center justify-between bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-navy-900 transition hover:bg-slate-100"
               >
-                <span className="flex items-center gap-3">
-                  <span
-                    aria-hidden
-                    className={`grid size-4 place-items-center rounded-full border ${
-                      method === option.id
-                        ? "border-blue-600"
-                        : "border-slate-300"
-                    }`}
-                  >
-                    {method === option.id && (
-                      <span className="size-2 rounded-full bg-blue-600" />
-                    )}
+                <span
+                  aria-hidden
+                  className={`grid size-4 shrink-0 place-items-center rounded-full border ${
+                    method === option.id
+                      ? "border-blue-600"
+                      : "border-slate-300"
+                  }`}
+                >
+                  {method === option.id && (
+                    <span className="size-2 rounded-full bg-blue-600" />
+                  )}
+                </span>
+                <span className="flex flex-col">
+                  <span>{option.label}</span>
+                  <span className="text-xs font-normal text-slate-500">
+                    {option.sub}
                   </span>
-                  {option.label}
-                  {option.id === "card" && (
-                    <span className="flex items-center gap-1.5">
-                      <Logo name="visa" className="h-4 w-auto" />
-                      <Logo name="mastercard" className="h-4 w-auto" />
-                      <Logo name="amex" className="h-4 w-auto" />
-                    </span>
-                  )}
-                  {option.id === "paypal" && (
-                    <Logo name="paypal" className="h-4 w-auto" />
-                  )}
+                </span>
+                <span className="ml-auto flex items-center gap-1.5">
+                  {option.badges.map((b) => (
+                    <Logo key={b} name={b} className="h-5 w-auto" />
+                  ))}
                 </span>
                 <span aria-hidden>{openMethod === option.id ? "▲" : "▼"}</span>
               </button>
@@ -400,33 +442,88 @@ export function PaymentStep({
                     </p>
                   ) : option.id === "card" ? (
                     <>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {CARD_LOGOS.map((n) => (
-                          <Logo key={n} name={n} className="h-6 w-auto" />
-                        ))}
-                      </div>
-                      <p className="mt-2 text-xs text-slate-500">
-                        Payment can be made by credit card. Various cards
-                        accepted. *The following credit cards are available.
-                      </p>
-                      <div ref={mountRef} className="xendit-card-mount mt-3" />
+                      <div ref={mountRef} className="xendit-card-mount" />
                       {phase === "loading" && (
                         <p className="mt-2 text-sm text-slate-500">
                           Loading secure card form…
                         </p>
                       )}
+                      <fieldset className="mt-4">
+                        <legend className="text-sm font-semibold text-navy-900">
+                          Billing address
+                        </legend>
+                        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                          <input
+                            className="field sm:col-span-2"
+                            placeholder="Street address"
+                            value={billing.address}
+                            onChange={(e) =>
+                              setBilling({ ...billing, address: e.target.value })
+                            }
+                          />
+                          <input
+                            className="field"
+                            placeholder="City"
+                            value={billing.city}
+                            onChange={(e) =>
+                              setBilling({ ...billing, city: e.target.value })
+                            }
+                          />
+                          <input
+                            className="field"
+                            placeholder="Postal code"
+                            value={billing.postalCode}
+                            onChange={(e) =>
+                              setBilling({
+                                ...billing,
+                                postalCode: e.target.value,
+                              })
+                            }
+                          />
+                          <select
+                            className="field sm:col-span-2"
+                            value={billing.country}
+                            onChange={(e) =>
+                              setBilling({ ...billing, country: e.target.value })
+                            }
+                          >
+                            <option value="ID">Indonesia</option>
+                            <option value="US">United States</option>
+                            <option value="GB">United Kingdom</option>
+                            <option value="AU">Australia</option>
+                            <option value="SG">Singapore</option>
+                            <option value="JP">Japan</option>
+                            <option value="DE">Germany</option>
+                            <option value="FR">France</option>
+                            <option value="NL">Netherlands</option>
+                            <option value="OTHER">Other</option>
+                          </select>
+                        </div>
+                      </fieldset>
+                      <label className="mt-4 flex items-start gap-2 text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={terms}
+                          onChange={(e) => setTerms(e.target.checked)}
+                          className="mt-0.5 size-4 accent-blue-600"
+                        />
+                        <span>
+                          I have read and accept the terms of use, rules of
+                          flight and privacy policy
+                        </span>
+                      </label>
                       <button
                         type="button"
                         onClick={payCard}
-                        disabled={!ready || busy}
-                        className="checkout-next mt-4"
+                        disabled={!ready || !terms || busy}
+                        className="mt-4 w-full rounded-lg bg-[#62c042] py-3 text-sm font-bold text-white transition hover:bg-[#57ad39] disabled:cursor-wait disabled:opacity-60"
                       >
-                        {phase === "submitting" ? "Processing…" : "Pay now"}
+                        {phase === "submitting" ? "Processing…" : "Pay Now »"}
                       </button>
                     </>
                   ) : (
                     <>
-                      <Logo name="paypal" className="h-8 w-auto" />
+                      <Logo name="paypal" className="h-6 w-auto" />
                       <p className="mt-3 text-sm text-slate-600">
                         Pay with your PayPal balance or a linked card. You will
                         be redirected to PayPal to approve the payment, then

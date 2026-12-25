@@ -69,6 +69,19 @@ test("over-long email is dropped; missing surname is undefined", () => {
   assert.equal(body.customer.individual_detail.surname, undefined);
 });
 
+test("billing address is carried as a JSON STRING in session metadata (Xendit rejects nested values)", () => {
+  const billing = { address: "Jl. Raya Kuta 1", city: "Denpasar", postalCode: "80111", country: "ID" };
+  const body = cardSessionRequest(origin, "BVF-M6HG6P3Q-1", 1000, booking, billing);
+  const meta = (body as { metadata?: Record<string, string> }).metadata;
+  assert.equal(typeof meta?.billing_address, "string");
+  assert.deepEqual(JSON.parse(meta!.billing_address), billing);
+  // No billing / all-empty billing → no metadata key at all.
+  const none = cardSessionRequest(origin, "x", 1000, booking);
+  assert.equal((none as { metadata?: unknown }).metadata, undefined);
+  const empty = cardSessionRequest(origin, "x", 1000, booking, { address: "", city: "", postalCode: "", country: "" });
+  assert.equal((empty as { metadata?: unknown }).metadata, undefined);
+});
+
 test("componentsSdkKeyOf returns the key only for an ACTIVE session with a key", () => {
   assert.equal(
     componentsSdkKeyOf({ status: "ACTIVE", components_sdk_key: "sdk-key-123" }),

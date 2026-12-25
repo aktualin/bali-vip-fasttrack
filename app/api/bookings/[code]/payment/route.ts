@@ -54,6 +54,15 @@ const requestSchema = z.discriminatedUnion("method", [
   z.object({
     method: z.literal("card"),
     amountIdr: z.number().int().positive().max(2147483647),
+    billingAddress: z
+      .object({
+        address: z.string().max(200),
+        city: z.string().max(80),
+        postalCode: z.string().max(20),
+        country: z.string().max(60),
+      })
+      .partial()
+      .optional(),
   }),
   z.object({
     method: z.literal("paypal"),
@@ -208,6 +217,7 @@ export async function POST(
         chargeIdr!,
         booking,
         pageOrigin,
+        parsed.data.method === "card" ? parsed.data.billingAddress : undefined,
       );
       if (session.reference_id !== orderId || session.amount !== chargeIdr)
         throw new Error("Payment mismatch");
