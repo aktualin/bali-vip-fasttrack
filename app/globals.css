@@ -208,3 +208,14 @@ button.field {
 }
 .checkout-next:hover { background: #098ba0; }
 .checkout-next:disabled { opacity: .6; cursor: wait; }
+
+/* Xendit Components (inline card checkout) — match the site accent and keep
+   the 3DS action modal above the sticky header. Card fields live in Xendit
+   iframes; only these limited variables/styles apply. */
+:root {
+  --xendit-color-primary: #0daec4;
+  --xendit-radius-2: 10px;
+  --xendit-font-weight-semibold: 600;
+}
+.xendit-dialog-backdrop { z-index: 1000; }
+.xendit-card-mount { min-height: 96px; }

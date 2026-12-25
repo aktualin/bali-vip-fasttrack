@@ -16,7 +16,6 @@ import {
 } from "@/lib/checkout";
 import { categories } from "@/lib/categories";
 import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
-import { paypalOrigin } from "@/lib/payments/paypal";
 import { checkoutOrigin } from "@/lib/payments/xendit";
 
 interface Props {
@@ -110,9 +109,7 @@ async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
   // The database is USD-only: the IDR figure is derived here at render time
   // for display/Xendit and re-derived by the API at charge time.
   const pending = booking.payments.find(
-    (p) =>
-      p.status === "PENDING" &&
-      (p.provider === "XENDIT" || p.provider === "PAYPAL"),
+    (p) => p.status === "PENDING" && p.provider === "XENDIT",
   );
   const chargeUsd = Number(pending?.amountUsd ?? booking.totalUsd);
   const chargeIdr = usdToIdr(chargeUsd, (await getUsdIdrRate()).rate);
@@ -121,12 +118,8 @@ async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
       bookingCode={booking.code}
       totalUsd={totalUsd}
       chargeAmountIdr={chargeIdr}
-      chargeAmountUsd={chargeUsd}
       cardConfigured={!!checkoutOrigin(booking.testRates)}
-      paypalConfigured={!!paypalOrigin(booking.testRates)}
-      pendingProvider={
-        pending ? (pending.provider === "PAYPAL" ? "PAYPAL" : "XENDIT") : null
-      }
+      pendingProvider={pending ? "XENDIT" : null}
     />
   );
 }

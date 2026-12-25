@@ -3,7 +3,11 @@ import { localRatesEnabled } from "../rates";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
-import { xenditCheckoutOrigin } from "./config";
+import {
+  cardSessionRequest,
+  componentsSdkKeyOf,
+  xenditCheckoutOrigin,
+} from "./config";
 
 /** Env-bound wrapper around the pure rule in ./config (unit-tested there). */
 export function checkoutOrigin(testRates: boolean) {
@@ -33,6 +37,7 @@ const sessionSchema = z.object({
   currency: z.literal("IDR"),
   amount: z.number().int().positive(),
   payment_link_url: z.string().nullish(),
+  components_sdk_key: z.string().nullish(),
   payment_id: z.string().nullish(),
 });
 
@@ -90,17 +95,29 @@ export function getSession(id: string) {
 }
 
 /**
- * Cancel an ACTIVE session: the payment_link_url is invalidated server-side.
- * Called when the guest switches payment method, so at most one live Xendit
- * link exists per booking. Caveat (Xendit): money already in flight when the
- * cancel lands is still received — settle.ts stays idempotent for that race
- * and the payment remains visible for a manual refund.
+ * Cancel an ACTIVE session: its components_sdk_key / payment_link_url are
+ * invalidated server-side. Called when a live attempt must be closed, so at
+ * most one chargeable Xendit checkout exists per booking. Caveat (Xendit):
+ * money already in flight when the cancel lands is still received — settle.ts
+ * stays idempotent for that race and the payment remains visible for a manual
+ * refund.
  */
 export function cancelSession(id: string) {
   return requestSession("/" + encodeURIComponent(id) + "/cancel", {});
 }
 
-export function createSession(
+/**
+ * Card-only embedded checkout: a COMPONENTS-mode Payment Session restricted to
+ * the CARDS channel. The guest fills Xendit's hosted card fields inline on our
+ * payment page (xendit-components-web SDK) and 3DS runs in the SDK's action
+ * modal — no redirect to a hosted checkout. The session entity, and therefore
+ * settle.ts and the payment_session.* webhooks, is unchanged from the old
+ * hosted-link flow. `components_configuration.origins` must exactly match the
+ * page origin (the https APP_URL); `return_url` brings redirect channels back.
+ * The components_sdk_key is handed to the client and NEVER persisted/logged —
+ * only the session id is stored (re-fetch the key via GET /sessions/{id}).
+ */
+export function createCardSession(
   orderId: string,
   amount: number,
   booking: {
@@ -115,44 +132,10 @@ export function createSession(
   const origin = checkoutOrigin(booking.testRates);
   if (!origin || !booking.contactFirstName)
     throw new Error("Checkout not configured");
-  const returnUrl = origin + "/booking/" + encodeURIComponent(booking.code);
-  return requestSession("", {
-    reference_id: orderId,
-    session_type: "PAY",
-    mode: "PAYMENT_LINK",
-    allow_save_payment_method: "DISABLED",
-    capture_method: "AUTOMATIC",
-    country: "ID",
-    currency: "IDR",
-    amount,
-    description: booking.productName,
-    customer: {
-      reference_id: orderId.replace(/[^a-zA-Z0-9]/g, ""),
-      type: "INDIVIDUAL",
-      email:
-        booking.contactEmail && booking.contactEmail.length <= 50
-          ? booking.contactEmail
-          : undefined,
-      individual_detail: {
-        given_names: booking.contactFirstName,
-        surname: booking.contactLastName ?? undefined,
-      },
-    },
-    success_return_url: returnUrl,
-    cancel_return_url: returnUrl,
-  });
+  return requestSession("", cardSessionRequest(origin, orderId, amount, booking));
 }
 
-export function checkoutLink(session: Session) {
-  if (session.status !== "ACTIVE" || !session.payment_link_url)
-    throw new Error("Inactive session");
-  const link = new URL(session.payment_link_url);
-  if (
-    link.protocol !== "https:" ||
-    link.username ||
-    link.password ||
-    !/(^|\.)(xendit\.co|xen\.to)$/.test(link.hostname)
-  )
-    throw new Error("Unexpected checkout host");
-  return link.href;
+/** Client SDK key of an ACTIVE embedded session — never logged or stored. */
+export function componentsSdkKey(session: Session): string {
+  return componentsSdkKeyOf(session);
 }
