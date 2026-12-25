@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { backToDetails } from "@/app/(site)/booking/[code]/actions";
+import { bookingPath } from "@/lib/checkout";
 import { formatIdr, formatUsd } from "@/lib/format";
 
 interface PaymentStepProps {
@@ -24,14 +25,20 @@ interface PaymentStepProps {
 type Method = "card" | "paypal";
 
 /**
- * Checkout step 3 — "Choose Payment Method" (tondest-style): an accordion
- * radio list of methods. Both options drive the same workflow
- * (POST /api/bookings/<code>/payment with the chosen method): card is served
- * by the Xendit hosted checkout, PayPal by the Orders v2 approval redirect.
- * An option is only selectable when its gateway is configured; a pending
- * attempt pre-selects its own provider so "Resume checkout" continues the
- * same gateway (switching method server-side closes the old attempt first —
- * a booking can never end up with two live payment links).
+ * Checkout step 3 — "Choose Payment Method" (tondest-style), rendered at
+ * /booking/[code]/payments: an accordion radio list of methods. Both options
+ * drive the same workflow (POST /api/bookings/<code>/payment with the chosen
+ * method): card is served by the Xendit hosted checkout, PayPal by the Orders
+ * v2 approval redirect. An option is only selectable when its gateway is
+ * configured; a pending attempt pre-selects its own provider so "Resume
+ * checkout" continues the same gateway (switching method server-side closes
+ * the old attempt first — a booking can never end up with two live payment
+ * links).
+ *
+ * State changes that can move the wizard off this step navigate to the
+ * parent booking URL (router.replace): settled → the Result step renders
+ * there; still payable (e.g. a stale husk was closed) → the parent page
+ * bounces straight back here with a fresh quote.
  */
 export function PaymentStep({
   bookingCode,
@@ -69,6 +76,7 @@ export function PaymentStep({
   const [message, setMessage] = useState("");
   const [backPending, startBackTransition] = useTransition();
   const url = "/api/bookings/" + bookingCode;
+  const parentUrl = bookingPath(bookingCode);
   const methodConfigured = method === "card" ? cardConfigured : paypalConfigured;
 
   useEffect(() => {
@@ -85,14 +93,16 @@ export function PaymentStep({
           status.paymentStatus !== "PENDING"
         ) {
           clearInterval(timer);
-          router.refresh();
+          // The wizard has moved off the payment step — the parent booking
+          // URL renders the outcome (Result, or bounces back here payable).
+          router.replace(parentUrl);
         }
       } catch {
         // The next poll or a manual refresh will retry.
       }
     }, 3000);
     return () => clearInterval(timer);
-  }, [url, hasPendingPayment, router]);
+  }, [url, parentUrl, hasPendingPayment, router]);
 
   async function pay() {
     setOpening(true);
@@ -109,7 +119,7 @@ export function PaymentStep({
       });
       const data = await response.json();
       if (!response.ok) setMessage(data.error || "Could not start payment.");
-      else if (data.refresh) router.refresh();
+      else if (data.refresh) router.replace(parentUrl);
       else if (data.redirectUrl) {
         window.location.assign(data.redirectUrl);
         return;

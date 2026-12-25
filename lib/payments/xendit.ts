@@ -3,25 +3,18 @@ import { localRatesEnabled } from "../rates";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
+import { xenditCheckoutOrigin } from "./config";
+
+/** Env-bound wrapper around the pure rule in ./config (unit-tested there). */
 export function checkoutOrigin(testRates: boolean) {
-  if (
-    testRates &&
-    (!localRatesEnabled() ||
-      !process.env.XENDIT_SECRET_KEY_TOKEN?.trim().startsWith("xnd_development_"))
-  )
-    return null;
-  const url = process.env.APP_URL?.trim();
-  if (
-    !process.env.XENDIT_SECRET_KEY_TOKEN?.trim() ||
-    !process.env.XENDIT_WEBHOOK_VERIFY_TOKEN?.trim() ||
-    !url ||
-    !URL.canParse(url)
-  )
-    return null;
-  const origin = new URL(url);
-  return origin.protocol === "https:" && !origin.username && !origin.password
-    ? origin.origin
-    : null;
+  return xenditCheckoutOrigin(
+    {
+      appUrl: process.env.APP_URL,
+      secretKey: process.env.XENDIT_SECRET_KEY_TOKEN,
+      webhookVerifyToken: process.env.XENDIT_WEBHOOK_VERIFY_TOKEN,
+    },
+    { testRates, localRates: localRatesEnabled() },
+  );
 }
 
 export function validCallback(token: string | null) {

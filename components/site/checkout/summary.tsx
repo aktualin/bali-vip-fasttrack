@@ -2,16 +2,9 @@ import type { ReactNode } from "react";
 import { addonCents, type AddonCharge } from "@/lib/booking-pricing";
 import { AddonBreakdown } from "./addon-breakdown";
 import { formatUsd } from "@/lib/format";
+import type { CheckoutSummary } from "@/lib/checkout";
 
-export interface CheckoutSummary {
-  productName: string;
-  location: string;
-  dateTime: string;
-  passengers: string;
-  passengerCount: number;
-  flight: string | null;
-  subtotalCents: number;
-}
+export type { CheckoutSummary };
 
 export function ServiceSummary({
   summary,

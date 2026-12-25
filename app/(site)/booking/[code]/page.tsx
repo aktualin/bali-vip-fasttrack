@@ -1,32 +1,31 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AddonsStep } from "@/components/site/checkout/addons-step";
+import { CheckoutBreadcrumb } from "@/components/site/checkout/breadcrumb";
+import { CheckoutSkeleton } from "@/components/site/checkout/skeleton";
 import { categories } from "@/lib/categories";
 import { addonOption } from "@/lib/addon-catalog";
+import { passengerCount, restoreSelection } from "@/lib/booking-pricing";
 import {
-  passengerCount,
-  restoreSelection,
-  serviceCents,
-  usdCents,
-  addonCents,
-} from "@/lib/booking-pricing";
+  airportLabel,
+  baliDateParts,
+  buildCheckoutSummary,
+  checkoutStep,
+  paymentsPath,
+} from "@/lib/checkout";
 import {
   DetailsForm,
   type DetailsFormInitial,
   type PassengerSlot,
 } from "@/components/site/checkout/details-form";
-import { PaymentStep } from "@/components/site/checkout/payment-step";
 import { ServiceSummary } from "@/components/site/checkout/summary";
 import { RentalDetailsForm } from "@/components/site/checkout/rental-details-form";
 import { Stepper } from "@/components/site/checkout/stepper";
 import { StatusBadge } from "@/components/site/status-badge";
 import { getBookingByCode } from "@/lib/bookings";
-import { paypalOrigin } from "@/lib/payments/paypal";
-import { checkoutOrigin } from "@/lib/payments/xendit";
-import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
 
 interface Props {
   params: Promise<{ code: string }>;
@@ -49,17 +48,6 @@ export default function BookingPage(props: Props) {
 
 type BookingRow = NonNullable<Awaited<ReturnType<typeof getBookingByCode>>>;
 
-/** Bali-local (WITA, UTC+8) parts of the service date, for form inputs. */
-function baliDateParts(date: Date): { date: string; time: string } {
-  const shifted = new Date(date.getTime() + 8 * 3600000).toISOString();
-  return { date: shifted.slice(0, 10), time: shifted.slice(11, 16) };
-}
-
-function airportLabel(booking: BookingRow): string {
-  const { airport, locationLabel } = booking.product;
-  return airport ? `${airport.code} — ${airport.name}` : locationLabel;
-}
-
 async function Checkout({ params }: Props) {
   const { code } = await params;
   const booking = await getBookingByCode(code);
@@ -71,17 +59,15 @@ async function Checkout({ params }: Props) {
   const passengers = passengerCount(booking);
 
   // Step resolution (tondest wizard): Additional Service → Booking Form →
-  // Payment → Result. Products without active add-ons skip step 1.
-  let step: 1 | 2 | 3 | 4 = 4;
-  if (booking.status !== "PENDING") step = 4;
-  else if (
-    hasAddons &&
-    !booking.addonsCompletedAt &&
-    !booking.detailsCompletedAt
-  )
-    step = 1;
-  else if (!booking.detailsCompletedAt) step = 2;
-  else step = 3;
+  // Payment → Result. Products without active add-ons skip step 1. The
+  // Payment step has its own URL — hand over to /booking/[code]/payments.
+  const step = checkoutStep({
+    status: booking.status,
+    addonsCompletedAt: booking.addonsCompletedAt,
+    detailsCompletedAt: booking.detailsCompletedAt,
+    hasAddons,
+  });
+  if (step === 3) redirect(paymentsPath(booking.code));
 
   const slots: PassengerSlot[] = [];
   let index = 0;
@@ -92,51 +78,9 @@ async function Checkout({ params }: Props) {
   for (let i = 0; i < booking.infants; i++)
     slots.push({ index: index++, type: "INFANT", label: `Infant ${i + 1}` });
 
-  const category = booking.product.category;
-  const { label, path, directory } = categories[category];
-  const parts = baliDateParts(booking.serviceDate);
-  const day = booking.serviceDate.toLocaleDateString("en-GB", {
-    timeZone: "Asia/Makassar",
-    weekday: "long",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const { label, path, directory } = categories[booking.product.category];
   const rental = booking.rentalStart !== null;
-  const rentalEndDay = booking.rentalEnd
-    ? booking.rentalEnd.toLocaleDateString("en-GB", {
-        timeZone: "Asia/Makassar",
-        weekday: "long",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "";
-  const rentalEndParts = booking.rentalEnd
-    ? baliDateParts(booking.rentalEnd)
-    : null;
-  const summary = {
-    productName: booking.productName,
-    location: rental
-      ? (booking.product.carProfile?.area ?? booking.product.locationLabel)
-      : airportLabel(booking),
-    dateTime: rental
-      ? `${day} · ${parts.time} → ${rentalEndDay} · ${rentalEndParts?.time}`
-      : `${day} · ${parts.time}`,
-    passengers: rental
-      ? `${booking.rentalPackageName ?? "Package"} · ${booking.rentalDays ?? 1} day(s) · ${
-          booking.rentalDriverOption === "SELF_DRIVE" ? "Self-drive" : "With Driver"
-        }`
-      : `${category === "CAR_RENTAL" ? "1 car · " : ""}Adult: ${booking.adults} · Child: ${booking.children} · Infant: ${booking.infants}`,
-    passengerCount: passengers,
-    flight: booking.flightNumber
-      ? [booking.airline, booking.flightNumber].filter(Boolean).join(" ")
-      : null,
-    subtotalCents:
-      step === 1
-        ? serviceCents(category, booking, booking)
-        : usdCents(booking.totalUsd) - addonCents(booking.addons),
-  };
+  const summary = buildCheckoutSummary(booking, step);
 
   return (
     <div
@@ -144,19 +88,14 @@ async function Checkout({ params }: Props) {
         step === 1 ? "mx-auto max-w-[980px]" : "mx-auto max-w-[1136px]"
       }
     >
-      <nav
-        aria-label="Breadcrumb"
-        className="mb-6 flex flex-wrap items-center gap-1 text-[13px] text-slate-500"
-      >
-        <Link href="/">Home</Link> ›<Link href={directory}>{label}</Link> ›
-        <Link href={`${path}/${booking.product.slug}`}>
-          {booking.productName}
-        </Link>{" "}
-        ›<strong>Booking</strong>
-        <span className="ml-auto flex items-center gap-2">
-          {booking.code} <StatusBadge value={booking.status} />
-        </span>
-      </nav>
+      <CheckoutBreadcrumb
+        directory={directory}
+        label={label}
+        productPath={`${path}/${booking.product.slug}`}
+        productName={booking.productName}
+        code={booking.code}
+        status={booking.status}
+      />
       <Stepper current={step} />
 
       {booking.testRates && (
@@ -203,8 +142,6 @@ async function Checkout({ params }: Props) {
             <div className="min-w-0">
               {booking.status === "CANCELLED" ? (
                 <CancelledNotice code={booking.code} />
-              ) : step === 3 ? (
-                <PaymentStepWrapper booking={booking} />
               ) : (
                 <Confirmation booking={booking} />
               )}
@@ -287,35 +224,6 @@ function detailsInitial(
   };
 }
 
-async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
-  const totalUsd = Number(booking.totalUsd);
-  // The one live attempt of the unified workflow, whichever gateway opened it.
-  // A live attempt pins the charge (its USD snapshot) exactly like the
-  // payment API does, so the shown totals always match the server guard.
-  // The database is USD-only: the IDR figure is derived here at render time
-  // for display/Xendit and re-derived by the API at charge time.
-  const pending = booking.payments.find(
-    (p) =>
-      p.status === "PENDING" &&
-      (p.provider === "XENDIT" || p.provider === "PAYPAL"),
-  );
-  const chargeUsd = Number(pending?.amountUsd ?? booking.totalUsd);
-  const chargeIdr = usdToIdr(chargeUsd, (await getUsdIdrRate()).rate);
-  return (
-    <PaymentStep
-      bookingCode={booking.code}
-      totalUsd={totalUsd}
-      chargeAmountIdr={chargeIdr}
-      chargeAmountUsd={chargeUsd}
-      cardConfigured={!!checkoutOrigin(booking.testRates)}
-      paypalConfigured={!!paypalOrigin(booking.testRates)}
-      pendingProvider={
-        pending ? (pending.provider === "PAYPAL" ? "PAYPAL" : "XENDIT") : null
-      }
-    />
-  );
-}
-
 function Confirmation({ booking }: { booking: BookingRow }) {
   return (
     <div className="rounded-3xl border border-ivory-200 border-t-2 border-t-blue-500 bg-white p-6 shadow-[0_10px_30px_#071b3314]">
@@ -368,18 +276,6 @@ function CancelledNotice({ code }: { code: string }) {
         cancelled. If you already paid, our team will contact you about the
         refund.
       </p>
-    </div>
-  );
-}
-
-function CheckoutSkeleton() {
-  return (
-    <div className="animate-pulse">
-      <div className="h-8 w-48 rounded bg-zinc-100" />
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="h-96 rounded-2xl bg-zinc-100" />
-        <div className="h-64 rounded-2xl bg-zinc-100" />
-      </div>
     </div>
   );
 }

@@ -1,8 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { bookingPath, paymentsPath } from "@/lib/checkout";
 import {
   DEFAULT_PHONE_COUNTRY_CODE,
   PHONE_COUNTRY_CODE_VALUES,
@@ -119,14 +121,15 @@ export async function backToAddons(code: string): Promise<void> {
 
 /**
  * "← Back" from the Payment step: clears the details marker so the Booking
- * Form is shown again (values pre-filled). Only while unpaid.
+ * Form is shown again (values pre-filled). Only while unpaid. The form lives
+ * at the parent URL, so leaving /booking/[code]/payments is a navigation.
  */
 export async function backToDetails(code: string): Promise<void> {
   await prisma.booking.updateMany({
     where: { code: code.toUpperCase(), ...editableBooking },
     data: { detailsCompletedAt: null },
   });
-  refresh();
+  redirect(bookingPath(code.toUpperCase()));
 }
 
 // ---------------------------------------------------------------------------
@@ -208,8 +211,8 @@ export async function saveRentalDetails(
     return { error: "Booking changed. Refresh and try again." };
   }
 
-  refresh();
-  return { error: null };
+  // Advance to the Payment step, which lives at its own URL.
+  redirect(paymentsPath(code.toUpperCase()));
 }
 
 // ---------------------------------------------------------------------------
@@ -419,8 +422,6 @@ export async function saveBookingDetails(
   });
   if (!saved) return { error: "Booking changed. Refresh before continuing." };
 
-  // Re-render the checkout page so it advances to the payment step.
-  refresh();
-
-  return { error: null };
+  // Advance to the Payment step, which lives at its own URL.
+  redirect(paymentsPath(booking.code));
 }

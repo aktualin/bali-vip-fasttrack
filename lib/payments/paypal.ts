@@ -2,6 +2,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
+import { paypalCheckoutOrigin, paypalLiveMode } from "./config";
+
 /**
  * PayPal Orders v2 — self-contained gateway module (mirror of xendit.ts).
  *
@@ -24,7 +26,7 @@ import { z } from "zod";
  */
 
 function liveMode() {
-  return process.env.PAYPAL_MODE?.trim().toLowerCase() === "live";
+  return paypalLiveMode(process.env.PAYPAL_MODE);
 }
 
 function apiBase() {
@@ -37,21 +39,18 @@ function apiBase() {
  * Public HTTPS origin for the return/cancel URLs, or null when PayPal
  * checkout is unavailable: missing credentials, non-https APP_URL, or a
  * test-rate booking while in live mode (test bookings never touch live).
+ * Env-bound wrapper around the pure rule in ./config (unit-tested there).
  */
 export function paypalOrigin(testRates: boolean) {
-  if (testRates && liveMode()) return null;
-  const url = process.env.APP_URL?.trim();
-  if (
-    !process.env.PAYPAL_CLIENT_ID?.trim() ||
-    !process.env.PAYPAL_CLIENT_SECRET_KEY?.trim() ||
-    !url ||
-    !URL.canParse(url)
-  )
-    return null;
-  const origin = new URL(url);
-  return origin.protocol === "https:" && !origin.username && !origin.password
-    ? origin.origin
-    : null;
+  return paypalCheckoutOrigin(
+    {
+      appUrl: process.env.APP_URL,
+      clientId: process.env.PAYPAL_CLIENT_ID,
+      clientSecret: process.env.PAYPAL_CLIENT_SECRET_KEY,
+      mode: process.env.PAYPAL_MODE,
+    },
+    { testRates },
+  );
 }
 
 // --- OAuth2 client credentials, cached in-process, single-flight refresh ---
