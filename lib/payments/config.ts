@@ -88,7 +88,13 @@ export function cardSessionRequest(
   amountIdr: number,
   booking: CardSessionBooking,
 ) {
-  const returnUrl = origin + "/booking/" + encodeURIComponent(booking.code);
+  const code = encodeURIComponent(booking.code);
+  // Success lands on the Xendit return route, which settles the completed
+  // session server-side BEFORE redirecting to the booking receipt — so a paid
+  // guest never sees the payment page / "Resume" again. Cancel lands on the
+  // booking page (still payable → payment step).
+  const successReturnUrl = origin + "/api/bookings/" + code + "/xendit";
+  const cancelReturnUrl = origin + "/booking/" + code;
   return {
     reference_id: orderId,
     session_type: "PAY" as const,
@@ -112,7 +118,7 @@ export function cardSessionRequest(
         surname: booking.contactLastName ?? undefined,
       },
     },
-    success_return_url: returnUrl,
-    cancel_return_url: returnUrl,
+    success_return_url: successReturnUrl,
+    cancel_return_url: cancelReturnUrl,
   };
 }

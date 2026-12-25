@@ -26,11 +26,13 @@ test("card session is PAYMENT_LINK (hosted redirect), CARDS-only, IDR, auto capt
   assert.equal(body.description, booking.productName);
 });
 
-test("success/cancel return URLs point back to the booking on the browsing origin", () => {
+test("success returns via the Xendit settle route; cancel returns to the booking", () => {
   const body = cardSessionRequest(origin, "BVF-M6HG6P3Q-1", 1000, booking);
-  const expected = origin + "/booking/BVF-M6HG6P3Q";
-  assert.equal(body.success_return_url, expected);
-  assert.equal(body.cancel_return_url, expected);
+  assert.equal(
+    body.success_return_url,
+    origin + "/api/bookings/BVF-M6HG6P3Q/xendit",
+  );
+  assert.equal(body.cancel_return_url, origin + "/booking/BVF-M6HG6P3Q");
 });
 
 test("return URLs percent-encode the booking code", () => {
@@ -38,7 +40,11 @@ test("return URLs percent-encode the booking code", () => {
     ...booking,
     code: "a b/c",
   });
-  assert.equal(body.success_return_url, origin + "/booking/a%20b%2Fc");
+  assert.equal(
+    body.success_return_url,
+    origin + "/api/bookings/a%20b%2Fc/xendit",
+  );
+  assert.equal(body.cancel_return_url, origin + "/booking/a%20b%2Fc");
 });
 
 test("customer reference strips non-alphanumerics; email kept when <= 50 chars", () => {

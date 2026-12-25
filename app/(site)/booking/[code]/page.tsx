@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -21,6 +20,7 @@ import {
   type DetailsFormInitial,
   type PassengerSlot,
 } from "@/components/site/checkout/details-form";
+import { PaymentReceipt } from "@/components/site/checkout/payment-receipt";
 import { ServiceSummary } from "@/components/site/checkout/summary";
 import { RentalDetailsForm } from "@/components/site/checkout/rental-details-form";
 import { Stepper } from "@/components/site/checkout/stepper";
@@ -137,14 +137,10 @@ async function Checkout({ params }: Props) {
               }
             />
           )
-        ) : (
+        ) : booking.status === "CANCELLED" ? (
           <div className="checkout-grid">
             <div className="min-w-0">
-              {booking.status === "CANCELLED" ? (
-                <CancelledNotice code={booking.code} />
-              ) : (
-                <Confirmation booking={booking} />
-              )}
+              <CancelledNotice code={booking.code} />
             </div>
             <ServiceSummary summary={summary} items={booking.addons}>
               {latestPayment && (
@@ -155,6 +151,8 @@ async function Checkout({ params }: Props) {
               )}
             </ServiceSummary>
           </div>
+        ) : (
+          <PaymentReceipt booking={booking} />
         )}
       </div>
     </div>
@@ -222,47 +220,6 @@ function detailsInitial(
     minAdvanceHours: booking.product.minAdvanceHours,
     showBackToAddons: hasAddons,
   };
-}
-
-function Confirmation({ booking }: { booking: BookingRow }) {
-  return (
-    <div className="rounded-3xl border border-ivory-200 border-t-2 border-t-blue-500 bg-white p-6 shadow-[0_10px_30px_#071b3314]">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-navy-900 text-2xl text-blue-300">
-        ✓
-      </div>
-      <h2 className="mt-4 font-display text-xl font-semibold text-navy-900">
-        Payment received — thank you!
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-navy-900/60">
-        Your booking{" "}
-        <span className="font-mono font-semibold">{booking.code}</span>{" "}
-        {booking.voucherCode
-          ? "has been confirmed. You can view or print your voucher below."
-          : "is awaiting confirmation from our operations team. Your voucher will appear on the booking status page once confirmed."}
-      </p>
-
-      {booking.voucherCode ? (
-        <Link
-          href={`/voucher/${booking.voucherCode}`}
-          className="primary-action mt-5"
-        >
-          View your voucher →
-        </Link>
-      ) : (
-        <Link
-          href={`/cek-booking?code=${booking.code}`}
-          className="mt-5 inline-block rounded-full bg-navy-900 px-6 py-3 text-sm font-semibold text-ivory-50 transition hover:bg-navy-800"
-        >
-          Track booking status →
-        </Link>
-      )}
-
-      <p className="mt-4 text-xs text-slate-500">
-        Keep your booking code safe — you can check the status any time via My
-        Booking.
-      </p>
-    </div>
-  );
 }
 
 function CancelledNotice({ code }: { code: string }) {
