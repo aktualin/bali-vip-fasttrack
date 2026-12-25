@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 
 import { AdminsPanel } from "@/components/admin/admins-panel";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { AdminPagination } from "@/components/admin/pagination";
+import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminUsers } from "@/lib/admin-data";
 import { ADMIN_PER_PAGE, parsePage } from "@/lib/pagination";
@@ -12,9 +14,18 @@ interface Props {
 
 export default function AdminAdminsPage(props: Props) {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
-      <AdminsManagement searchParams={props.searchParams} />
-    </Suspense>
+    <div className="space-y-6">
+      <Suspense
+        fallback={
+          <>
+            <Skeleton className="h-10 w-52" />
+            <Skeleton className="h-64 rounded-xl" />
+          </>
+        }
+      >
+        <AdminsManagement searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -29,14 +40,12 @@ async function AdminsManagement({ searchParams }: Props) {
   });
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-        Admin accounts
-      </h1>
-      <p className="-mt-3 text-sm text-zinc-500 dark:text-zinc-400">
-        Everyone in this list can sign in to the admin panel and manage
-        products and bookings.
-      </p>
+    <>
+      <AdminPageHeader
+        title="Admin accounts"
+        description="Everyone in this list can sign in to the admin panel and manage products and bookings."
+      />
+
       <AdminsPanel
         admins={admins.map((admin) => ({
           id: admin.id,
@@ -45,6 +54,7 @@ async function AdminsManagement({ searchParams }: Props) {
         }))}
         currentAdminId={session.user.id}
       />
+
       <AdminPagination
         page={page}
         perPage={ADMIN_PER_PAGE}
@@ -52,6 +62,6 @@ async function AdminsManagement({ searchParams }: Props) {
         pathname="/admin/admins"
         unitLabel="admins"
       />
-    </div>
+    </>
   );
 }

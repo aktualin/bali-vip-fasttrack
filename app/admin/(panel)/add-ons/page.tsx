@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 
 import { AddonsPanel } from "@/components/admin/addons-panel";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { AdminPagination } from "@/components/admin/pagination";
+import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/lib/auth-guard";
 import {
   getAdminAddonById,
@@ -17,9 +19,19 @@ interface Props {
 export default function AdminAddonsPage(props: Props) {
   // searchParams read inside Suspense (cacheComponents rule).
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">Loading add-ons…</p>}>
-      <AddonsList searchParams={props.searchParams} />
-    </Suspense>
+    <div className="space-y-6">
+      <Suspense
+        fallback={
+          <>
+            <Skeleton className="h-10 w-40" />
+            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-64 rounded-xl" />
+          </>
+        }
+      >
+        <AddonsList searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -41,17 +53,11 @@ async function AddonsList({ searchParams }: Props) {
   ]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-          Add-ons
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          Every priced extra offered on the user checkout pages, across all
-          products. Guests pick these at checkout step 1 — nothing here is
-          hard-coded in the site.
-        </p>
-      </div>
+    <>
+      <AdminPageHeader
+        title="Add-ons"
+        description="Every priced extra offered on the user checkout pages, across all products. Guests pick these at checkout step 1 — nothing here is hard-coded in the site."
+      />
 
       <AddonsPanel
         items={items}
@@ -73,6 +79,6 @@ async function AddonsList({ searchParams }: Props) {
         }}
         unitLabel="add-ons"
       />
-    </div>
+    </>
   );
 }

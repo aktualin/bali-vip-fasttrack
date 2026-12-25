@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 
 import {
   deleteAddon,
@@ -9,8 +10,41 @@ import {
   type AddonFormState,
 } from "@/app/admin/(panel)/products/actions";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { AdminAddonEdit, AdminAddonListItem } from "@/lib/admin-data";
 import { formatUsd } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 type ProductOption = { id: string; name: string; category: string };
 type EditingAddon = AdminAddonEdit;
@@ -23,9 +57,7 @@ const CATEGORIES = [
   { value: "ACTIVITY", label: "Activity" },
 ];
 
-const inputClass = "field";
-const smallLabel =
-  "block text-xs font-medium text-zinc-600 dark:text-zinc-400";
+const fieldLabel = "text-xs font-medium text-muted-foreground";
 
 interface Filters {
   category?: string;
@@ -44,6 +76,12 @@ function filterQuery(filters: Filters, extra: Record<string, string>) {
   return qs ? `/admin/add-ons?${qs}` : "/admin/add-ons";
 }
 
+/**
+ * Create/edit form. It POSTs the saveAddon server action with native
+ * FormData, so every control stays a native input/select carrying its
+ * original `name` (productId, name, description, priceUsd, pricing,
+ * groupName, selectMode, sortOrder, isActive) — no Radix Select here.
+ */
 function AddonEditForm({
   products,
   editing,
@@ -76,36 +114,36 @@ function AddonEditForm({
     <form
       key={editing?.id ?? "new"}
       action={formAction}
-      className="form-panel grid gap-4 sm:grid-cols-2 sm:items-end"
+      className="grid gap-4 sm:grid-cols-2 sm:items-end"
     >
-      <label className={smallLabel}>
+      <Label className={fieldLabel}>
         Product *
-        <select
+        <NativeSelect
           name="productId"
           value={productId}
           onChange={(event) => setPicked(event.target.value)}
           disabled={Boolean(editing)}
-          className={`mt-1 w-full ${inputClass}`}
+          className="mt-1.5 w-full"
         >
           {products.map((product) => (
-            <option key={product.id} value={product.id}>
+            <NativeSelectOption key={product.id} value={product.id}>
               {product.name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </label>
-      <label className={smallLabel}>
+        </NativeSelect>
+      </Label>
+      <Label className={fieldLabel}>
         Name *
-        <input
+        <Input
           name="name"
           required
           minLength={2}
           maxLength={120}
           defaultValue={editing?.name ?? ""}
           placeholder="e.g. Baby car seat"
-          className={`mt-1 w-full ${inputClass}`}
+          className="mt-1.5 w-full"
         />
-      </label>
+      </Label>
       <div className="sm:col-span-2">
         <RichTextEditor
           name="description"
@@ -113,9 +151,9 @@ function AddonEditForm({
           defaultValue={editing?.description ?? ""}
         />
       </div>
-      <label className={smallLabel}>
+      <Label className={fieldLabel}>
         Price (USD) *
-        <input
+        <Input
           name="priceUsd"
           type="number"
           step="0.01"
@@ -123,71 +161,122 @@ function AddonEditForm({
           required
           defaultValue={editing?.priceUsd ?? ""}
           placeholder="15"
-          className={`mt-1 w-full ${inputClass}`}
+          className="mt-1.5 w-full"
         />
-      </label>
-      <label className={smallLabel}>
+      </Label>
+      <Label className={fieldLabel}>
         Applies
-        <select
+        <NativeSelect
           name="pricing"
           defaultValue={editing?.pricing ?? "PER_BOOKING"}
-          className={`mt-1 w-full ${inputClass}`}
+          className="mt-1.5 w-full"
         >
-          <option value="PER_BOOKING">Per booking</option>
-          <option value="PER_PERSON">Per passenger</option>
-        </select>
-      </label>
-      <label className={smallLabel}>
+          <NativeSelectOption value="PER_BOOKING">Per booking</NativeSelectOption>
+          <NativeSelectOption value="PER_PERSON">Per passenger</NativeSelectOption>
+        </NativeSelect>
+      </Label>
+      <Label className={fieldLabel}>
         Group (optional)
-        <input
+        <Input
           name="groupName"
           maxLength={80}
           defaultValue={editing?.groupName ?? ""}
           placeholder="e.g. Other Service, Extras"
-          className={`mt-1 w-full ${inputClass}`}
+          className="mt-1.5 w-full"
         />
-      </label>
-      <label className={smallLabel}>
+      </Label>
+      <Label className={fieldLabel}>
         Selection rule for the group
-        <select
+        <NativeSelect
           name="selectMode"
           defaultValue={editing?.selectMode ?? "MULTIPLE"}
-          className={`mt-1 w-full ${inputClass}`}
+          className="mt-1.5 w-full"
         >
-          <option value="MULTIPLE">Multiple services</option>
-          <option value="SINGLE">Single service</option>
-        </select>
-      </label>
-      <label className={smallLabel}>
+          <NativeSelectOption value="MULTIPLE">Multiple services</NativeSelectOption>
+          <NativeSelectOption value="SINGLE">Single service</NativeSelectOption>
+        </NativeSelect>
+      </Label>
+      <Label className={fieldLabel}>
         Order
-        <input
+        <Input
           name="sortOrder"
           type="number"
           min="0"
           max="9999"
           defaultValue={editing?.sortOrder ?? 0}
-          className={`mt-1 w-full ${inputClass}`}
+          className="mt-1.5 w-full"
         />
-      </label>
-      <label className="flex items-center gap-2 pb-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+      </Label>
+      <Label className="flex items-center gap-2 pb-1 text-xs font-medium text-muted-foreground">
         <input
           name="isActive"
           type="checkbox"
           defaultChecked={editing?.isActive ?? true}
-          className="h-4 w-4 accent-sky-600"
+          className="size-4 accent-primary"
         />
         Active (visible to guests)
-      </label>
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <button type="submit" disabled={pending} className="primary-action">
+      </Label>
+      {state.error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:col-span-2"
+        >
+          {state.error}
+        </p>
+      )}
+      <div className="flex items-center gap-2 sm:col-span-2">
+        <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : editing ? "Save add-on" : "Create add-on"}
-        </button>
-        <Link href="/admin/add-ons" className="text-xs font-semibold text-zinc-500 hover:underline">
-          Cancel
-        </Link>
-        {state.error && <p className="text-xs text-red-600">{state.error}</p>}
+        </Button>
+        <Button asChild variant="ghost" size="sm" className="text-xs">
+          <Link href="/admin/add-ons">Cancel</Link>
+        </Button>
       </div>
     </form>
+  );
+}
+
+function DeleteAddonDialog({ addon }: { addon: AdminAddonListItem }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="xs"
+          className="text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 />
+          Delete
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogMedia className="bg-destructive/10 text-destructive">
+            <Trash2 />
+          </AlertDialogMedia>
+          <AlertDialogTitle>Delete “{addon.name}”?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This removes the add-on from the {addon.product.name} catalog.
+            Existing bookings keep their stored snapshot, so guests are
+            unaffected.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {/* Same server action as before, confirmed through the dialog. The
+            form must live INSIDE the content (it renders in a portal). */}
+        <form
+          action={async () => {
+            await deleteAddon(addon.id);
+          }}
+        >
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button type="submit" variant="destructive">
+              Delete add-on
+            </Button>
+          </AlertDialogFooter>
+        </form>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -204,176 +293,196 @@ export function AddonsPanel({
   mode: "none" | "new" | "edit";
   filters: Filters;
 }) {
+  // URL-driven open state (?new=1 / ?edit=id): the dialog is open while the
+  // page says so, unless this exact target was dismissed client-side.
+  const target =
+    mode === "none"
+      ? null
+      : mode === "edit" && editing
+        ? `edit:${editing.id}`
+        : "new";
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const open = target !== null && dismissed !== target;
+
+  const editingForm =
+    mode === "edit" && editing
+      ? {
+          id: editing.id,
+          name: editing.name,
+          description: editing.description,
+          priceUsd: editing.priceUsd,
+          pricing: editing.pricing,
+          groupName: editing.groupName,
+          selectMode: editing.selectMode,
+          isActive: editing.isActive,
+          sortOrder: editing.sortOrder,
+          productId: editing.productId,
+        }
+      : null;
+
   return (
     <div className="space-y-4">
-      <form
-        method="get"
-        action="/admin/add-ons"
-        className="form-panel flex flex-wrap items-end gap-3"
+      <Card className="px-4">
+        <form method="get" action="/admin/add-ons" className="flex flex-wrap items-end gap-3">
+          <Label className={fieldLabel}>
+            Category
+            <NativeSelect
+              name="category"
+              defaultValue={filters.category ?? ""}
+              className="mt-1.5 w-44"
+            >
+              {CATEGORIES.map((c) => (
+                <NativeSelectOption key={c.value} value={c.value}>
+                  {c.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Label>
+          <Label className={fieldLabel}>
+            Product
+            <NativeSelect
+              name="product"
+              defaultValue={filters.productId ?? ""}
+              className="mt-1.5 w-56"
+            >
+              <NativeSelectOption value="">All products</NativeSelectOption>
+              {products.map((product) => (
+                <NativeSelectOption key={product.id} value={product.id}>
+                  {product.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Label>
+          <Label className={fieldLabel}>
+            Status
+            <NativeSelect
+              name="active"
+              defaultValue={filters.active}
+              className="mt-1.5 w-32"
+            >
+              <NativeSelectOption value="all">All</NativeSelectOption>
+              <NativeSelectOption value="active">Active</NativeSelectOption>
+              <NativeSelectOption value="inactive">Inactive</NativeSelectOption>
+            </NativeSelect>
+          </Label>
+          <Button type="submit" size="sm">
+            Filter
+          </Button>
+          <Button asChild variant="outline" size="sm" className="ml-auto">
+            <Link href={filterQuery(filters, { new: "1" })}>
+              <Plus />
+              New add-on
+            </Link>
+          </Button>
+        </form>
+      </Card>
+
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next && target) setDismissed(target);
+        }}
       >
-        <label className={smallLabel}>
-          Category
-          <select
-            name="category"
-            defaultValue={filters.category ?? ""}
-            className={`mt-1 w-44 ${inputClass}`}
-          >
-            {CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={smallLabel}>
-          Product
-          <select
-            name="product"
-            defaultValue={filters.productId ?? ""}
-            className={`mt-1 w-56 ${inputClass}`}
-          >
-            <option value="">All products</option>
-            {products.map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={smallLabel}>
-          Status
-          <select
-            name="active"
-            defaultValue={filters.active}
-            className={`mt-1 w-32 ${inputClass}`}
-          >
-            <option value="all">All</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </label>
-        <button type="submit" className="primary-action">
-          Filter
-        </button>
-        <Link
-          href={filterQuery(filters, { new: "1" })}
-          className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-            mode === "new"
-              ? "bg-sky-600 text-white"
-              : "border border-sky-600 text-sky-600 hover:bg-sky-50"
-          }`}
-        >
-          + New add-on
-        </Link>
-      </form>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingForm ? "Edit add-on" : "New add-on"}</DialogTitle>
+            <DialogDescription>
+              {editingForm
+                ? "Changes apply to future checkouts only — booked add-ons are snapshotted."
+                : "Priced extra offered at checkout step 1 for the selected product."}
+            </DialogDescription>
+          </DialogHeader>
+          <AddonEditForm
+            products={products.map((p) => ({ id: p.id, name: p.name }))}
+            editing={editingForm}
+          />
+        </DialogContent>
+      </Dialog>
 
-      {(mode === "new" || mode === "edit") && (
-        <AddonEditForm
-          products={products.map((p) => ({ id: p.id, name: p.name }))}
-          editing={
-            mode === "edit" && editing
-              ? {
-                  id: editing.id,
-                  name: editing.name,
-                  description: editing.description,
-                  priceUsd: editing.priceUsd,
-                  pricing: editing.pricing,
-                  groupName: editing.groupName,
-                  selectMode: editing.selectMode,
-                  isActive: editing.isActive,
-                  sortOrder: editing.sortOrder,
-                  productId: editing.productId,
-                }
-              : null
-          }
-        />
-      )}
-
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-zinc-100 text-xs uppercase tracking-wide text-zinc-400 dark:border-zinc-900">
-              <th className="px-4 py-3 font-medium">Product</th>
-              <th className="px-4 py-3 font-medium">Add-on</th>
-              <th className="px-4 py-3 font-medium">Price</th>
-              <th className="px-4 py-3 font-medium">Applies</th>
-              <th className="px-4 py-3 font-medium">Group</th>
-              <th className="px-4 py-3 font-medium">Order</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-900">
+      <Card className="py-0">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Product</TableHead>
+              <TableHead>Add-on</TableHead>
+              <TableHead>Price</TableHead>
+              <TableHead>Applies</TableHead>
+              <TableHead>Group</TableHead>
+              <TableHead>Order</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="w-24">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {items.map((addon) => (
-              <tr key={addon.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
-                <td className="max-w-52 truncate px-4 py-3 text-zinc-700 dark:text-zinc-300">
+              <TableRow key={addon.id}>
+                <TableCell className="max-w-52 truncate">
                   <Link
                     href={`/admin/products/${addon.product.id}#addons`}
-                    className="text-sky-600 hover:underline"
+                    className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                   >
                     {addon.product.name}
                   </Link>
-                </td>
-                <td className="max-w-64 truncate px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                </TableCell>
+                <TableCell className="max-w-64 truncate font-medium">
                   {addon.name}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-zinc-700 dark:text-zinc-300">
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">
                   {formatUsd(addon.priceUsd)}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-500">
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                   {addon.pricing === "PER_PERSON" ? "Per passenger" : "Per booking"}
-                </td>
-                <td className="px-4 py-3 text-xs text-zinc-500">
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">
                   {addon.groupName
                     ? `${addon.groupName} (${addon.selectMode === "SINGLE" ? "single" : "multi"})`
                     : "—"}
-                </td>
-                <td className="px-4 py-3 text-xs text-zinc-500">{addon.sortOrder}</td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground tabular-nums">
+                  {addon.sortOrder}
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    className={cn(
+                      "rounded-md border-transparent text-[11px] uppercase tracking-wide shadow-none",
                       addon.isActive
-                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
-                        : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
-                    }`}
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-zinc-100 text-zinc-500",
+                    )}
                   >
                     {addon.isActive ? "Active" : "Hidden"}
-                  </span>
-                </td>
-                <td className="whitespace-nowrap px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <Link
-                      href={filterQuery(filters, { edit: addon.id })}
-                      className="text-xs font-semibold text-sky-600 hover:underline"
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="xs"
+                      className="text-xs"
                     >
-                      Edit
-                    </Link>
-                    <form
-                      action={async () => {
-                        await deleteAddon(addon.id);
-                      }}
-                    >
-                      <button
-                        type="submit"
-                        className="text-xs font-medium text-red-600 underline-offset-2 hover:underline"
-                      >
-                        Delete
-                      </button>
-                    </form>
+                      <Link href={filterQuery(filters, { edit: addon.id })}>
+                        Edit
+                      </Link>
+                    </Button>
+                    <DeleteAddonDialog addon={addon} />
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
             {items.length === 0 && (
-              <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-sm text-zinc-400">
+              <TableRow>
+                <TableCell
+                  colSpan={8}
+                  className="py-8 text-center text-sm text-muted-foreground"
+                >
                   No add-ons match these filters.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </Card>
     </div>
   );
 }

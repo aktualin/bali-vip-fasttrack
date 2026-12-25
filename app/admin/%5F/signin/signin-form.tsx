@@ -2,11 +2,12 @@
 
 import { useActionState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { loginWithCredentials, type LoginState } from "./actions";
 
 const initialState: LoginState = { error: null };
-
-const inputClass = "field";
 
 export function SignInForm() {
   const [state, formAction, pending] = useActionState(
@@ -14,33 +15,33 @@ export function SignInForm() {
     initialState,
   );
 
+  // Server-action form: the email/password name attributes are what
+  // loginWithCredentials reads from FormData — keep them native, unchanged.
   return (
-    <form action={formAction} className="mt-7 space-y-4">
-      <div>
-        <label htmlFor="email" className="field-label">
+    <form action={formAction} className="mt-6 space-y-4">
+      <div className="grid gap-1.5">
+        <Label htmlFor="email" className="text-xs font-medium text-muted-foreground">
           Email
-        </label>
-        <input
+        </Label>
+        <Input
           id="email"
           name="email"
           type="email"
           autoComplete="username"
           required
-          className={inputClass}
           placeholder="admin@example.com"
         />
       </div>
-      <div>
-        <label htmlFor="password" className="field-label">
+      <div className="grid gap-1.5">
+        <Label htmlFor="password" className="text-xs font-medium text-muted-foreground">
           Password
-        </label>
-        <input
+        </Label>
+        <Input
           id="password"
           name="password"
           type="password"
           autoComplete="current-password"
           required
-          className={inputClass}
           placeholder="••••••••"
         />
       </div>
@@ -48,15 +49,15 @@ export function SignInForm() {
       {state.error && (
         <p
           role="alert"
-          className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
         >
           {state.error}
         </p>
       )}
 
-      <button type="submit" disabled={pending} className="primary-action w-full">
+      <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Signing in…" : "Sign in"}
-      </button>
+      </Button>
     </form>
   );
 }
