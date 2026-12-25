@@ -1,13 +1,20 @@
 "use client";
 
+import { Printer } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+
 export function PrintButton() {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="xs"
       onClick={() => window.print()}
-      className="ml-3 rounded-md border border-zinc-300 px-2 py-1 font-medium text-zinc-600 hover:border-sky-600 hover:text-sky-600 print:hidden"
+      className="ml-3 gap-1.5 text-muted-foreground hover:text-foreground print:hidden"
     >
+      <Printer />
       Print
-    </button>
+    </Button>
   );
 }

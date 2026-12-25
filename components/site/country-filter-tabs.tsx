@@ -3,11 +3,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/format";
 import { sharedMediaUrl } from "@/lib/media-url";
+import { cn } from "@/lib/utils";
 import type { ProductCardDTO } from "./product-card";
 
+/**
+ * Country chip rail + horizontally scrollable product strip (house card
+ * idiom, compact variant). Chip state is client-side; links stay plain
+ * product URLs.
+ */
 export function CountryFilterTabs({
   products,
 }: {
@@ -27,23 +36,30 @@ export function CountryFilterTabs({
   return (
     <div>
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {countries.map((country) => (
-          <button
-            key={country}
-            type="button"
-            aria-pressed={active === country}
-            onClick={() => {
-              setActive(country);
-              rail.current?.scrollTo(0, 0);
-            }}
-            className="cursor-pointer whitespace-nowrap rounded-full border border-ivory-300 bg-white px-4 py-2 text-xs font-medium text-navy-900/60 transition hover:border-blue-500 hover:text-navy-900 aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-blue-300 sm:px-5 sm:text-sm"
-          >
-            {country}
-          </button>
-        ))}
+        {countries.map((country) => {
+          const selected = active === country;
+          return (
+            <Button
+              key={country}
+              type="button"
+              variant={selected ? "default" : "outline"}
+              size="sm"
+              aria-pressed={selected}
+              onClick={() => {
+                setActive(country);
+                rail.current?.scrollTo(0, 0);
+              }}
+              className="shrink-0 rounded-full"
+            >
+              {country}
+            </Button>
+          );
+        })}
       </div>
       {visible.length === 0 && (
-        <p className="py-8">No services available yet.</p>
+        <p className="py-8 text-sm text-muted-foreground">
+          No services available yet.
+        </p>
       )}
       <div className="relative">
         <div
@@ -54,9 +70,9 @@ export function CountryFilterTabs({
             <Link
               key={product.slug}
               href={`/airport/${product.slug}`}
-              className="group flex w-[62%] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-ivory-200 bg-white shadow-[0_2px_12px_#071b3314] transition hover:-translate-y-1 hover:border-blue-400 sm:w-[calc((100%-32px)/3)] lg:w-[calc((100%-64px)/5)]"
+              className="group flex w-[62%] shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md sm:w-[calc((100%-32px)/3)] lg:w-[calc((100%-64px)/5)]"
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-ivory-100">
+              <div className="relative aspect-[4/3] overflow-hidden bg-muted">
                 <Image
                   src={product.imageUrl || sharedMediaUrl("home/flight.webp")}
                   alt=""
@@ -65,21 +81,21 @@ export function CountryFilterTabs({
                   className="object-cover transition duration-300 group-hover:scale-105"
                 />
                 {product.badge && (
-                  <span className="absolute top-3 left-3 rounded-full bg-navy-900/90 px-2.5 py-1 text-[10px] font-bold tracking-wider text-blue-300">
+                  <Badge className="absolute top-3 left-3 rounded-full text-[10px] uppercase tracking-wider">
                     {product.badge}
-                  </span>
+                  </Badge>
                 )}
               </div>
               <div className="flex flex-1 flex-col p-3.5">
-                <p className="text-xs text-navy-900/50">
+                <p className="text-xs text-muted-foreground">
                   {product.airportCity || product.country} ·{" "}
                   {product.airportCode || product.locationLabel}
                 </p>
-                <h3 className="mt-1 mb-4 font-display text-sm leading-snug font-semibold text-navy-900 sm:text-base">
+                <h3 className="mt-1 mb-4 text-sm leading-snug font-semibold sm:text-base">
                   {product.name.split(" — ")[0]}
                 </h3>
-                <p className="mt-auto text-xs text-slate-500">From</p>
-                <p className="font-semibold text-blue-600 sm:text-lg">
+                <p className="mt-auto text-[11px] text-muted-foreground">From</p>
+                <p className="text-base font-semibold sm:text-lg">
                   {formatUsd(product.priceFromUsd)}
                 </p>
               </div>
@@ -88,8 +104,10 @@ export function CountryFilterTabs({
         </div>
         {visible.length > 5 &&
           [-1, 1].map((direction) => (
-            <button
+            <Button
               key={direction}
+              variant="outline"
+              size="icon"
               aria-label={
                 direction === 1 ? "Next services" : "Previous services"
               }
@@ -101,22 +119,13 @@ export function CountryFilterTabs({
                     behavior: "smooth",
                   });
               }}
-              className={`absolute top-1/2 hidden size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-ivory-200 bg-white text-blue-600 shadow-md transition hover:bg-navy-900 hover:text-blue-300 sm:grid ${direction === 1 ? "-right-4" : "-left-4"}`}
+              className={cn(
+                "absolute top-1/2 hidden size-9 -translate-y-1/2 rounded-full shadow-md sm:inline-flex",
+                direction === 1 ? "-right-4" : "-left-4",
+              )}
             >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d={direction === 1 ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} />
-              </svg>
-            </button>
+              {direction === 1 ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+            </Button>
           ))}
       </div>
     </div>

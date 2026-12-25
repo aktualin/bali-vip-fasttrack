@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CarIcon, MapPinIcon } from "lucide-react";
 
 import {
   CarFilterControls,
@@ -8,6 +9,9 @@ import {
 } from "@/components/site/car-rental/car-filter-controls";
 import { CarResultsList } from "@/components/site/car-rental/car-results-list";
 import { CarSearchBar } from "@/components/site/car-rental/car-search-bar";
+import { Badge } from "@/components/ui/badge";
+import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   carFacets,
   getCarCities,
@@ -16,6 +20,7 @@ import {
   type CarSort,
 } from "@/lib/cars";
 import { formatUsd } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Car Rental — With or Without Driver",
@@ -35,7 +40,7 @@ function first(
 
 export default function CarRentalPage(props: Props) {
   return (
-    <div className="bg-ivory-50 pb-16 font-sans text-navy-900 sm:pb-0">
+    <div className="min-h-svh bg-muted/30 pb-16 sm:pb-0">
       <Suspense fallback={<ResultsSkeleton />}>
         <Results {...props} />
       </Suspense>
@@ -62,6 +67,12 @@ function chipHref(
 function chipHrefAll(current: URLSearchParams, key: string): string {
   return chipHref(current, key, null);
 }
+
+const chipClass =
+  "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors";
+const chipActive = "border-primary bg-primary text-primary-foreground";
+const chipIdle =
+  "border-input bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground";
 
 async function Results({ searchParams }: Props) {
   const raw = await searchParams;
@@ -118,17 +129,23 @@ async function Results({ searchParams }: Props) {
 
   return (
     <main className="mx-auto max-w-[1232px] px-4 py-8 lg:px-7">
-      <nav aria-label="Breadcrumb" className="text-xs text-slate-500">
-        <Link href="/" className="hover:text-blue-600">
+      <nav className="text-xs text-muted-foreground" aria-label="Breadcrumb">
+        <Link
+          href="/"
+          className="underline-offset-4 hover:text-foreground hover:underline"
+        >
           Home
-        </Link>{" "}
-        › <span className="font-semibold text-navy-900">Car Rental</span>
+        </Link>
+        <span className="px-1.5" aria-hidden>
+          /
+        </span>
+        <span className="font-medium text-foreground">Car Rental</span>
       </nav>
 
-      <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">
+      <h1 className="mt-3 text-3xl font-semibold tracking-tight">
         Car Rental
       </h1>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-muted-foreground">
         Self-drive or with a professional driver — transparent daily rates and
         instant confirmation.
       </p>
@@ -149,14 +166,16 @@ async function Results({ searchParams }: Props) {
 
       {/* Area chips: sub-areas of the selected city, else destinations */}
       <div className="mt-5 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-slate-500">📍 Area :</span>
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+          <MapPinIcon className="size-3.5" />
+          Area
+        </span>
         <Link
           href={chipHrefAll(params, activeCity ? "area" : "city")}
-          className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-            (activeCity ? activeArea : activeCity) === null
-              ? "border-orange-400 bg-orange-50 text-orange-600"
-              : "border-ivory-300 bg-white text-navy-900/70 hover:border-blue-300"
-          }`}
+          className={cn(
+            chipClass,
+            (activeCity ? activeArea : activeCity) === null ? chipActive : chipIdle,
+          )}
         >
           All
         </Link>
@@ -167,11 +186,7 @@ async function Results({ searchParams }: Props) {
             <Link
               key={`${chip.key}-${chip.name}`}
               href={chipHref(params, chip.key, chip.name)}
-              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                active
-                  ? "border-orange-400 bg-orange-50 text-orange-600"
-                  : "border-ivory-300 bg-white text-navy-900/70 hover:border-blue-300"
-              }`}
+              className={cn(chipClass, active ? chipActive : chipIdle)}
             >
               {chip.name}
             </Link>
@@ -183,14 +198,15 @@ async function Results({ searchParams }: Props) {
       <div className="mt-3 flex flex-wrap gap-2">
         <Link
           href={chipHref(params, "cls", null)}
-          className={`rounded-xl border px-4 py-2.5 text-sm transition ${
+          className={cn(
+            "rounded-xl border px-4 py-2.5 text-sm transition-colors",
             !activeClass
-              ? "border-orange-400 bg-white font-semibold text-navy-900 ring-1 ring-orange-200"
-              : "border-ivory-300 bg-white text-navy-900/80 hover:border-blue-300"
-          }`}
+              ? "border-primary bg-background font-semibold ring-1 ring-primary"
+              : "border-input bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+          )}
         >
           All
-          <span className="block text-xs font-normal text-slate-500">
+          <span className="block text-xs font-normal text-muted-foreground">
             {cars.length} units
           </span>
         </Link>
@@ -198,14 +214,15 @@ async function Results({ searchParams }: Props) {
           <Link
             key={item.name}
             href={chipHref(params, "cls", item.name)}
-            className={`rounded-xl border px-4 py-2.5 text-sm transition ${
+            className={cn(
+              "rounded-xl border px-4 py-2.5 text-sm transition-colors",
               activeClass === item.name
-                ? "border-orange-400 bg-white font-semibold text-navy-900 ring-1 ring-orange-200"
-                : "border-ivory-300 bg-white text-navy-900/80 hover:border-blue-300"
-            }`}
+                ? "border-primary bg-background font-semibold ring-1 ring-primary"
+                : "border-input bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+            )}
           >
             {item.name}
-            <span className="block text-xs font-normal text-slate-500">
+            <span className="block text-xs font-normal text-muted-foreground">
               from {formatUsd(item.fromPriceUsd)}
             </span>
           </Link>
@@ -220,17 +237,24 @@ async function Results({ searchParams }: Props) {
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-navy-900">
+            <p className="text-sm font-semibold">
               {cars.length} cars available
+              {activeCity && <Badge variant="secondary" className="ml-2">{activeCity}</Badge>}
+              {activeClass && <Badge variant="secondary" className="ml-2">{activeClass}</Badge>}
             </p>
             <CarSortSelect key={`sort-${cardQuery}`} />
           </div>
 
           {cars.length === 0 ? (
-            <p className="form-panel mt-4 text-sm text-slate-600">
-              No cars match these filters yet — try widening the area, dates or
-              price range.
-            </p>
+            <Empty className="mt-4 border bg-card py-10">
+              <EmptyMedia variant="icon">
+                <CarIcon />
+              </EmptyMedia>
+              <EmptyTitle>No cars match these filters</EmptyTitle>
+              <EmptyDescription>
+                Try widening the area, dates or price range.
+              </EmptyDescription>
+            </Empty>
           ) : (
             <CarResultsList
               key={cardQuery}
@@ -247,15 +271,15 @@ async function Results({ searchParams }: Props) {
 
 function ResultsSkeleton() {
   return (
-    <main className="mx-auto max-w-[1232px] animate-pulse px-4 py-8 lg:px-7">
-      <div className="h-9 w-56 rounded bg-zinc-200" />
-      <div className="mt-6 h-28 rounded-2xl bg-zinc-200" />
+    <main className="mx-auto max-w-[1232px] px-4 py-8 lg:px-7">
+      <Skeleton className="h-9 w-56" />
+      <Skeleton className="mt-6 h-28 rounded-2xl" />
       <div className="mt-6 grid gap-6 lg:grid-cols-[240px_1fr]">
-        <div className="h-72 rounded-2xl bg-zinc-200" />
+        <Skeleton className="h-72 rounded-2xl" />
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          <div className="h-80 rounded-2xl bg-zinc-200" />
-          <div className="h-80 rounded-2xl bg-zinc-200" />
-          <div className="h-80 rounded-2xl bg-zinc-200" />
+          <Skeleton className="h-80 rounded-2xl" />
+          <Skeleton className="h-80 rounded-2xl" />
+          <Skeleton className="h-80 rounded-2xl" />
         </div>
       </div>
     </main>

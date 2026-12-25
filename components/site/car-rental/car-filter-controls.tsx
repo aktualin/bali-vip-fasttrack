@@ -3,6 +3,8 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { Card } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { CarSort } from "@/lib/cars";
 
 const SORTS: { value: CarSort; label: string }[] = [
@@ -38,23 +40,46 @@ export function CarSortSelect() {
   }
 
   return (
-    <label className="flex items-center gap-2 text-sm text-slate-600">
-      <span className="sr-only">Sort results</span>
-      <select
-        value={sort}
-        onChange={(event) => {
-          const value = event.target.value as CarSort;
-          setSort(value);
-          patch({ sort: value === "recommended" ? null : value });
-        }}
-        className="field h-10 w-44"
-      >
-        {SORTS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+    <NativeSelect
+      aria-label="Sort results"
+      value={sort}
+      onChange={(event) => {
+        const value = event.target.value as CarSort;
+        setSort(value);
+        patch({ sort: value === "recommended" ? null : value });
+      }}
+      className="w-44 [&>select]:cursor-pointer"
+    >
+      {SORTS.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </NativeSelect>
+  );
+}
+
+function FilterRadio({
+  name,
+  label,
+  checked,
+  onSelect,
+}: {
+  name: string;
+  label: string;
+  checked: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        onChange={onSelect}
+        className="size-4 accent-primary"
+      />
+      {label}
     </label>
   );
 }
@@ -79,80 +104,68 @@ function CarFilterSidebar({ maxPriceUsd }: { maxPriceUsd: number }) {
   const seats = params.get("seats") ?? "";
 
   return (
-    <aside className="form-panel space-y-5 h-fit lg:sticky lg:top-6">
-        <div>
-          <h4 className="text-sm font-semibold text-navy-900">Transmission</h4>
-          <div className="mt-2 space-y-1.5">
-            {(
-              [
-                ["", "All"],
-                ["AUTOMATIC", "Automatic"],
-                ["MANUAL", "Manual"],
-              ] as const
-            ).map(([value, label]) => (
-              <label
-                key={value || "all"}
-                className="flex cursor-pointer items-center gap-2 text-sm text-navy-900/80"
-              >
-                <input
-                  type="radio"
-                  name="trx"
-                  checked={transmission === value}
-                  onChange={() => patch({ trx: value || null })}
-                  className="h-4 w-4 accent-blue-600"
-                />
-                {label}
-              </label>
-            ))}
-          </div>
+    <Card className="h-fit gap-0 p-4 lg:sticky lg:top-6">
+      <div>
+        <h4 className="text-sm font-semibold">Transmission</h4>
+        <div className="mt-1.5 space-y-0.5">
+          {(
+            [
+              ["", "All"],
+              ["AUTOMATIC", "Automatic"],
+              ["MANUAL", "Manual"],
+            ] as const
+          ).map(([value, label]) => (
+            <FilterRadio
+              key={value || "all"}
+              name="trx"
+              label={label}
+              checked={transmission === value}
+              onSelect={() => patch({ trx: value || null })}
+            />
+          ))}
         </div>
+      </div>
 
-        <div>
-          <h4 className="text-sm font-semibold text-navy-900">Seats</h4>
-          <div className="mt-2 space-y-1.5">
-            {(
-              [
-                ["", "All"],
-                ["5", "5 seats or fewer"],
-                ["6-7", "6–7 seats"],
-                ["8", "8+ seats"],
-              ] as const
-            ).map(([value, label]) => (
-              <label
-                key={value || "all"}
-                className="flex cursor-pointer items-center gap-2 text-sm text-navy-900/80"
-              >
-                <input
-                  type="radio"
-                  name="seats"
-                  checked={seats === value}
-                  onChange={() => patch({ seats: value || null })}
-                  className="h-4 w-4 accent-blue-600"
-                />
-                {label}
-              </label>
-            ))}
-          </div>
+      <div className="mt-5">
+        <h4 className="text-sm font-semibold">Seats</h4>
+        <div className="mt-1.5 space-y-0.5">
+          {(
+            [
+              ["", "All"],
+              ["5", "5 seats or fewer"],
+              ["6-7", "6–7 seats"],
+              ["8", "8+ seats"],
+            ] as const
+          ).map(([value, label]) => (
+            <FilterRadio
+              key={value || "all"}
+              name="seats"
+              label={label}
+              checked={seats === value}
+              onSelect={() => patch({ seats: value || null })}
+            />
+          ))}
         </div>
+      </div>
 
-        <div>
-          <h4 className="text-sm font-semibold text-navy-900">
-            Max price / day
-          </h4>
-          <input
-            type="range"
-            min={50}
-            max={ceiling}
-            step={50}
-            value={max}
-            onChange={(event) => setMax(Number(event.target.value))}
-            onMouseUp={() => patch({ max: max >= ceiling ? null : String(max) })}
-            onTouchEnd={() => patch({ max: max >= ceiling ? null : String(max) })}
-            className="mt-2 w-full accent-blue-600"
-            aria-label="Maximum price per day"
-          />
-          <p className="mt-1 text-xs text-slate-500">up to ${max.toFixed(2)}</p>
-        </div>
-    </aside>
+      <div className="mt-5">
+        <h4 className="text-sm font-semibold">Max price / day</h4>
+        <input
+          type="range"
+          min={50}
+          max={ceiling}
+          step={50}
+          value={max}
+          onChange={(event) => setMax(Number(event.target.value))}
+          onMouseUp={() => patch({ max: max >= ceiling ? null : String(max) })}
+          onTouchEnd={() => patch({ max: max >= ceiling ? null : String(max) })}
+          className="mt-3 w-full accent-primary"
+          aria-label="Maximum price per day"
+        />
+        <p className="mt-1 text-xs text-muted-foreground">
+          up to ${max.toFixed(2)}
+        </p>
+      </div>
+    </Card>
   );
 }

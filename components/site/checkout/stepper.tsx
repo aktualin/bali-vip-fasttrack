@@ -1,3 +1,5 @@
+import { Check } from "lucide-react";
+
 // tondest.com wizard: Additional Service → Booking Form → Payment → Result.
 const STEPS = [
   "Additional Service",
@@ -9,7 +11,7 @@ const STEPS = [
 export function Stepper({ current }: { current: number }) {
   return (
     <ol
-      className="mb-[26px] flex justify-center rounded-full border border-slate-200 bg-white px-3 py-2"
+      className="mb-6 flex w-full justify-center rounded-full bg-card px-3 py-2 ring-1 ring-foreground/10"
       aria-label="Checkout progress"
     >
       {STEPS.map((step, index) => (
@@ -21,17 +23,25 @@ export function Stepper({ current }: { current: number }) {
           {index > 0 && (
             <span
               aria-hidden
-              className={`absolute top-[13px] right-1/2 h-0.5 w-full ${index < current ? "bg-cyan-500" : "bg-slate-200"}`}
+              className={`absolute top-[13px] right-1/2 h-0.5 w-full ${
+                index < current ? "bg-primary/60" : "bg-border"
+              }`}
             />
           )}
           <span
-            className={`z-10 grid size-[26px] place-items-center rounded-full text-sm text-white ring-2 ring-white ${index + 1 === current ? "bg-[#182550] ring-4 ring-slate-200" : index < current ? "bg-cyan-500" : "bg-slate-300"}`}
+            className={`z-10 grid size-[26px] place-items-center rounded-full text-sm ring-2 ring-card ${
+              index + 1 === current
+                ? "bg-primary text-primary-foreground ring-4 ring-muted"
+                : index < current
+                  ? "bg-primary/60 text-primary-foreground"
+                  : "bg-muted text-muted-foreground"
+            }`}
           >
-            {index < current - 1 && "✓"}
+            {index < current - 1 && <Check className="size-3.5" />}
           </span>
           <span
             className={
-              index + 1 === current ? "text-[#182550]" : "text-slate-500"
+              index + 1 === current ? "text-foreground" : "text-muted-foreground"
             }
           >
             {step}

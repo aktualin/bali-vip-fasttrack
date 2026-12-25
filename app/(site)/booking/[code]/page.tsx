@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { ArrowRight, Check } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { AddonsStep } from "@/components/site/checkout/addons-step";
 import { CheckoutBreadcrumb } from "@/components/site/checkout/breadcrumb";
 import { CheckoutSkeleton } from "@/components/site/checkout/skeleton";
@@ -38,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default function BookingPage(props: Props) {
   return (
-    <div className="checkout bg-[#f4f6f8] px-4 pt-4 pb-14">
+    <div className="bg-muted/40 px-4 pt-4 pb-14">
       <Suspense fallback={<CheckoutSkeleton />}>
         <Checkout params={props.params} />
       </Suspense>
@@ -99,7 +102,7 @@ async function Checkout({ params }: Props) {
       <Stepper current={step} />
 
       {booking.testRates && (
-        <p className="mt-3 text-xs text-amber-900">
+        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
           Test rates · Local preview only. No real charges.
         </p>
       )}
@@ -114,7 +117,7 @@ async function Checkout({ params }: Props) {
           />
         ) : step === 2 ? (
           rental ? (
-            <div className="checkout-grid">
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
               <RentalDetailsForm
                 bookingCode={booking.code}
                 initial={rentalDetailsInitial(booking)}
@@ -130,24 +133,27 @@ async function Checkout({ params }: Props) {
               initial={detailsInitial(booking, slots, hasAddons)}
               summaryPanel={
                 <ServiceSummary summary={summary} items={booking.addons}>
-                  <button className="checkout-next" type="submit">
+                  <Button type="submit" className="w-full">
                     Continue to Payment
-                  </button>
+                  </Button>
                 </ServiceSummary>
               }
             />
           )
         ) : booking.status === "CANCELLED" ? (
-          <div className="checkout-grid">
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0">
               <CancelledNotice code={booking.code} />
             </div>
             <ServiceSummary summary={summary} items={booking.addons}>
               {latestPayment && (
-                <div className="checkout-card flex items-center justify-between px-4 py-3">
-                  <span className="text-sm text-slate-600">Payment</span>
+                <Card
+                  size="sm"
+                  className="flex-row items-center justify-between px-4 py-3"
+                >
+                  <span className="text-sm text-muted-foreground">Payment</span>
                   <StatusBadge value={latestPayment.status} kind="payment" />
-                </div>
+                </Card>
               )}
             </ServiceSummary>
           </div>
@@ -224,14 +230,14 @@ function detailsInitial(
 
 function CancelledNotice({ code }: { code: string }) {
   return (
-    <div className="rounded-3xl border border-red-200 bg-red-50/60 p-6">
-      <h2 className="font-display text-xl font-semibold text-navy-900">
+    <div className="rounded-xl bg-red-50/60 p-6 ring-1 ring-red-200">
+      <h2 className="text-xl font-semibold tracking-tight text-foreground">
         Booking cancelled
       </h2>
-      <p className="mt-2 text-sm leading-6 text-navy-900/60">
-        Booking <span className="font-mono font-semibold">{code}</span> has been
-        cancelled. If you already paid, our team will contact you about the
-        refund.
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        Booking <span className="font-mono font-semibold text-foreground">{code}</span>{" "}
+        has been cancelled. If you already paid, our team will contact you about
+        the refund.
       </p>
     </div>
   );

@@ -1,4 +1,14 @@
+import { MapPin } from "lucide-react";
+
 import { cancelOrder } from "@/app/(site)/booking/[code]/actions";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { addonCents } from "@/lib/booking-pricing";
 import type { CheckoutSummary } from "@/lib/checkout";
 import { formatUsd } from "@/lib/format";
@@ -38,16 +48,21 @@ export function PaymentSummary({
 
   return (
     <aside className="grid h-fit gap-3.5 lg:sticky lg:top-6">
-      <section className="checkout-card">
-        <h2 className="p-4 font-bold">Order Summary</h2>
-        <div className="border-y border-slate-100 p-4 text-[13px] leading-5 text-slate-700">
-          <p className="text-[15px] font-bold text-gray-900">
+      <Card>
+        <CardHeader>
+          <CardTitle>Order Summary</CardTitle>
+        </CardHeader>
+        <CardContent className="border-y py-4 text-[13px] leading-5">
+          <p className="text-[15px] font-semibold text-card-foreground">
             {summary.productName}
           </p>
-          <p className="mt-1 text-slate-500">📍 {summary.location}</p>
+          <p className="mt-1 flex items-start gap-1 text-muted-foreground">
+            <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {summary.location}
+          </p>
           <p className="my-2">{summary.dateTime}</p>
           <p className="pl-2">{summary.passengers}</p>
-        </div>
+        </CardContent>
         <p className="flex justify-between px-4 pt-3 text-sm">
           Sub Total <span>{formatUsd(summary.subtotalCents / 100)}</span>
         </p>
@@ -56,76 +71,82 @@ export function PaymentSummary({
             Add-ons <span>{formatUsd(addonTotal / 100)}</span>
           </p>
         )}
-        <p className="flex justify-between border-t border-slate-100 p-4 font-bold">
+        <CardFooter className="justify-between font-semibold">
           Total{" "}
           <span>{formatUsd((summary.subtotalCents + addonTotal) / 100)}</span>
-        </p>
-      </section>
+        </CardFooter>
+      </Card>
 
-      <section className="checkout-card">
-        <h2 className="p-4 font-bold">Booking details</h2>
-        <dl className="space-y-2 border-t border-slate-100 p-4 text-[13px] text-slate-700">
+      <Card className="gap-0 py-0">
+        <CardHeader>
+          <CardTitle>Booking details</CardTitle>
+        </CardHeader>
+        <dl className="space-y-2 border-t px-4 pb-4 text-[13px]">
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-500">Order ID</dt>
+            <dt className="text-muted-foreground">Order ID</dt>
             <dd className="font-mono font-semibold">#{booking.code}</dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-500">Booking date</dt>
+            <dt className="text-muted-foreground">Booking date</dt>
             <dd>{day(booking.createdAt)}</dd>
           </div>
           {name && (
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Name</dt>
+              <dt className="text-muted-foreground">Name</dt>
               <dd>{name}</dd>
             </div>
           )}
           {booking.contactEmail && (
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Email</dt>
+              <dt className="text-muted-foreground">Email</dt>
               <dd className="break-all">{booking.contactEmail}</dd>
             </div>
           )}
           {booking.contactPhone && (
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Phone</dt>
+              <dt className="text-muted-foreground">Phone</dt>
               <dd>
                 {booking.phoneCountryCode} {booking.contactPhone}
               </dd>
             </div>
           )}
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-500">Service date</dt>
+            <dt className="text-muted-foreground">Service date</dt>
             <dd>{day(booking.serviceDate)}</dd>
           </div>
           {summary.flight && (
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Flight</dt>
+              <dt className="text-muted-foreground">Flight</dt>
               <dd>{summary.flight}</dd>
             </div>
           )}
           {booking.notes && (
             <div className="flex justify-between gap-3">
-              <dt className="text-slate-500">Note</dt>
+              <dt className="text-muted-foreground">Note</dt>
               <dd className="text-right">{booking.notes}</dd>
             </div>
           )}
         </dl>
-      </section>
+      </Card>
 
       {latestPayment && (
-        <div className="checkout-card flex items-center justify-between px-4 py-3">
-          <span className="text-sm text-slate-600">Payment</span>
+        <Card
+          size="sm"
+          className="flex-row items-center justify-between px-4 py-3"
+        >
+          <span className="text-sm text-muted-foreground">Payment</span>
           <StatusBadge value={latestPayment.status} kind="payment" />
-        </div>
+        </Card>
       )}
 
       <form action={action}>
-        <button
+        <Button
           type="submit"
-          className="w-full text-center text-sm font-semibold text-red-600 underline-offset-2 hover:underline"
+          variant="link"
+          className="w-full text-sm font-semibold text-destructive"
         >
           Cancel this order
-        </button>
+        </Button>
       </form>
     </aside>
   );

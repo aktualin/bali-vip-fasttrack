@@ -1,6 +1,9 @@
 "use client";
 
+import { Minus, Plus } from "lucide-react";
 import type { ReactNode } from "react";
+
+import { Button } from "@/components/ui/button";
 
 export interface PassengerCounts {
   adults: number;
@@ -28,31 +31,35 @@ function CounterRow({
   return (
     <div className="flex items-center justify-between gap-2 py-3">
       <div>
-        <p className="text-sm font-medium text-navy-900">{label}</p>
-        <p className="text-xs text-zinc-500">{hint}</p>
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
       <div className="flex items-center gap-2">
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon-lg"
           aria-label={`Decrease ${label}`}
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
-          className="flex size-9 items-center justify-center rounded-full border border-blue-100 bg-blue-50/50 text-lg text-blue-600 transition hover:border-blue-300 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-full [&_svg]:size-4"
         >
-          −
-        </button>
-        <span className="w-5 text-center text-sm font-semibold tabular-nums">
+          <Minus />
+        </Button>
+        <span className="w-6 text-center text-sm font-semibold tabular-nums">
           {value}
         </span>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon-lg"
           aria-label={`Increase ${label}`}
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
-          className="flex size-9 items-center justify-center rounded-full border border-blue-100 bg-blue-50/50 text-lg text-blue-600 transition hover:border-blue-300 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-full [&_svg]:size-4"
         >
-          +
-        </button>
+          <Plus />
+        </Button>
       </div>
     </div>
   );
@@ -66,7 +73,7 @@ export function PassengerFields({
   onChange: (next: PassengerCounts) => void;
 }): ReactNode {
   return (
-    <div className="divide-y divide-zinc-100">
+    <div className="divide-y divide-border/60">
       {/* Labels mirror tondest.com's booking widget. */}
       <CounterRow
         label="Adult"

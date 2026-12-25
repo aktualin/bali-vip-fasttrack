@@ -1,11 +1,30 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { CircleCheck, CircleOff, MoreHorizontal, Trash2 } from "lucide-react";
 
 import {
   deleteProduct,
   toggleProductActive,
 } from "@/app/admin/(panel)/products/actions";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export function ProductRowActions({
   productId,
@@ -16,6 +35,7 @@ export function ProductRowActions({
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <div className="flex items-center justify-end gap-2">
@@ -24,39 +44,67 @@ export function ProductRowActions({
           {error}
         </span>
       )}
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() =>
-          startTransition(async () => {
-            setError(null);
-            await toggleProductActive(productId);
-          })
-        }
-        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 ${
-          isActive
-            ? "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400"
-            : "border-emerald-300 text-emerald-600 hover:bg-emerald-50"
-        }`}
-      >
-        {isActive ? "Deactivate" : "Activate"}
-      </button>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => {
-          if (!window.confirm("Delete this product? This cannot be undone.")) {
-            return;
-          }
-          startTransition(async () => {
-            const result = await deleteProduct(productId);
-            setError(result?.error ?? null);
-          });
-        }}
-        className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-500 transition hover:bg-red-50 disabled:opacity-50"
-      >
-        Delete
-      </button>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground"
+            disabled={pending}
+            aria-label="Product actions"
+          >
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            disabled={pending}
+            onSelect={() =>
+              startTransition(async () => {
+                setError(null);
+                await toggleProductActive(productId);
+              })
+            }
+          >
+            {isActive ? <CircleOff /> : <CircleCheck />}
+            {isActive ? "Deactivate" : "Activate"}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            disabled={pending}
+            onSelect={() => setDeleteOpen(true)}
+          >
+            <Trash2 />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this product?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() =>
+                startTransition(async () => {
+                  const result = await deleteProduct(productId);
+                  setError(result?.error ?? null);
+                })
+              }
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

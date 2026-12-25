@@ -5,6 +5,10 @@ import { Suspense } from "react";
 
 import { BookingPanel } from "@/components/site/booking-panel";
 import { RichText } from "@/components/site/rich-text";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getActivity, type ActivityParams } from "@/lib/activities";
 import { formatUsd } from "@/lib/format";
 
@@ -23,14 +27,16 @@ export async function generateMetadata({ params }: Props) {
 export default function ActivityPage(props: Props) {
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <Link href="/activity" className="text-sm font-semibold text-blue-700">
-        ← All activities
-      </Link>
+      <Button asChild variant="ghost" size="sm" className="-ml-2 text-sm font-semibold">
+        <Link href="/activity">← All activities</Link>
+      </Button>
       <Suspense
         fallback={
-          <p role="status" className="mt-6">
-            Loading activity…
-          </p>
+          <div role="status" className="mt-6 space-y-4">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-9 w-72 max-w-full" />
+            <Skeleton className="h-64 rounded-2xl" />
+          </div>
         }
       >
         <Activity {...props} />
@@ -56,12 +62,16 @@ async function Activity({ params, searchParams }: Props) {
   ] as const;
   return (
     <>
-      <p className="mt-8 text-sm font-medium text-navy-600">
+      <div className="mt-6 flex flex-wrap items-center gap-2">
         {[product.badge, product.locationLabel, product.country]
           .filter(Boolean)
-          .join(" · ")}
-      </p>
-      <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">
+          .map((chip) => (
+            <Badge key={chip} variant="outline" className="rounded-full">
+              {chip}
+            </Badge>
+          ))}
+      </div>
+      <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
         {product.name}
       </h1>
       <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -84,17 +94,14 @@ async function Activity({ params, searchParams }: Props) {
           )}
           <RichText
             value={product.description.trim() || product.shortDescription}
-            className="leading-7 text-navy-700"
+            className="leading-7 text-muted-foreground"
           />
           {sections.map(
             ([heading, items]) =>
               items.length > 0 && (
-                <section
-                  key={heading}
-                  className="border-t border-ivory-200 pt-6"
-                >
+                <section key={heading} className="border-t pt-6">
                   <h2 className="text-xl font-semibold">{heading}</h2>
-                  <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-navy-700 marker:text-blue-600">
+                  <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-muted-foreground marker:text-foreground/40">
                     {items.map((item, index) => (
                       <li key={index}>{item}</li>
                     ))}
@@ -126,12 +133,14 @@ async function Activity({ params, searchParams }: Props) {
             )}
           </div>
         ) : (
-          <aside className="rounded-2xl bg-ivory-100 p-6">
-            <h2 className="text-xl font-semibold">Price unavailable</h2>
-            <p className="mt-2 text-sm">
-              Rates have not been published for this activity.
-            </p>
-          </aside>
+          <Card className="py-0">
+            <CardContent className="p-6">
+              <h2 className="text-xl font-semibold">Price unavailable</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Rates have not been published for this activity.
+              </p>
+            </CardContent>
+          </Card>
         )}
       </div>
     </>

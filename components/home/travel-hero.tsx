@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { Button } from "@/components/ui/button";
 import {
   SearchPanel,
   type AirportOption,
@@ -70,17 +71,24 @@ export async function TravelHero({ airports }: { airports: AirportOption[] }) {
         </div>
         <nav className={styles.categories} aria-label="Travel services">
           {categories.map((category) => (
-            <Link
+            <Button
               key={category.icon}
-              href={
-                "/cari/airport-service?q=" + encodeURIComponent(category.query)
-              }
+              asChild
+              variant="ghost"
+              className="h-auto hover:bg-white/15 hover:text-white"
             >
-              <span className={styles.icon}>
-                <ServiceIcon icon={category.icon} />
-              </span>
-              {category.name}
-            </Link>
+              <Link
+                href={
+                  "/cari/airport-service?q=" +
+                  encodeURIComponent(category.query)
+                }
+              >
+                <span className={styles.icon}>
+                  <ServiceIcon icon={category.icon} />
+                </span>
+                {category.name}
+              </Link>
+            </Button>
           ))}
         </nav>
       </div>

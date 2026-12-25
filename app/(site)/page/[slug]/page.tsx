@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
 interface Props {
   params: Promise<{ slug: string }>;
 }
@@ -93,23 +101,31 @@ export default async function StaticPage({ params }: Props) {
   if (!page) notFound();
 
   return (
-    <article className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight text-zinc-950">
-        {page.title}
-      </h1>
-      <p className="mt-3 text-base leading-7 text-zinc-500">{page.intro}</p>
-      <div className="mt-8 space-y-8">
-        {page.sections.map((section) => (
-          <section key={section.heading}>
-            <h2 className="text-lg font-bold text-zinc-950">
-              {section.heading}
-            </h2>
-            <p className="mt-2 text-sm leading-7 text-zinc-600">
-              {section.body}
-            </p>
-          </section>
-        ))}
-      </div>
-    </article>
+    <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+      <Card className="py-0">
+        <article>
+          <CardHeader className="border-b py-8">
+            <CardTitle className="text-2xl font-bold tracking-tight sm:text-3xl">
+              {page.title}
+            </CardTitle>
+            <CardDescription className="text-sm leading-7">
+              {page.intro}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-8 py-8">
+            {page.sections.map((section) => (
+              <section key={section.heading}>
+                <h2 className="text-base font-semibold tracking-tight">
+                  {section.heading}
+                </h2>
+                <p className="mt-2 text-sm leading-7 text-muted-foreground">
+                  {section.body}
+                </p>
+              </section>
+            ))}
+          </CardContent>
+        </article>
+      </Card>
+    </div>
   );
 }

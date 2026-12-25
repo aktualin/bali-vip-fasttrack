@@ -1,28 +1,89 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 /* All pages use light surfaces, including when the OS prefers dark mode. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --color-navy-950: #0a1429;
-  --color-navy-900: #112038;
-  --color-navy-800: #1c304e;
-  --color-navy-700: #253e60;
-  --color-navy-600: #385578;
-  --color-ivory-50: #fff;
-  --color-ivory-100: #f6f8fb;
-  --color-ivory-200: #e4e9f0;
-  --color-ivory-300: #d5dce6;
-  --color-blue-600: #155eef;
-  --color-blue-700: #124dcc;
+/* shadcn/ui design tokens (neutral base). Light is the only shipped mode. */
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 @theme inline {
-  --color-background: #fff;
-  --color-foreground: var(--color-navy-900);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans), Arial, sans-serif;
   --font-display: var(--font-geist-sans), Arial, sans-serif;
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 @layer base {
@@ -30,9 +91,7 @@
     color-scheme: light;
   }
   body {
-    background: white;
-    color: var(--color-navy-900);
-    font-family: var(--font-geist-sans), Arial, sans-serif;
+    @apply bg-background text-foreground;
   }
   h1,
   h2,
@@ -45,15 +104,12 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid #89b3ff;
+    outline: 3px solid var(--ring);
     outline-offset: 3px;
   }
-  header nav a:hover {
-    color: var(--color-blue-600);
-  }
   ::selection {
-    background: #d9e9ff;
-    color: #122b51;
+    background: var(--accent);
+    color: var(--accent-foreground);
   }
   html:has(dialog:modal) {
     overflow: hidden;
@@ -65,89 +121,17 @@
   input,
   select,
   textarea {
-    accent-color: var(--color-blue-600);
+    accent-color: var(--primary);
     scroll-margin-block: 6rem;
+  }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
   }
 }
 
-.field-label {
-  display: block;
-  color: #334155;
-  font-size: 0.875rem;
-  line-height: 1.45;
-  font-weight: 550;
-  margin-bottom: 0.45rem;
-}
-.field {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 46px;
-  border: 1px solid #d5dde8;
-  border-radius: 11px;
-  color: #112038;
-  padding: 0.68rem 0.875rem;
-  background: #fff;
-  font-size: 0.9375rem;
-  font-weight: 400;
-  line-height: 1.5;
-  outline: none;
-  transition:
-    border-color 0.16s,
-    box-shadow 0.16s;
-}
-.field::placeholder {
-  color: #78879c;
-}
-.field:hover {
-  border-color: #9daec6;
-}
-.field:focus {
-  border-color: #4985f6;
-  box-shadow: 0 0 0 3px #e5efff;
-}
-.field:user-invalid {
-  border-color: #df514b;
-}
-.primary-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 46px;
-  padding: 0.75rem 1.25rem;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 0.925rem;
-  background: var(--color-blue-600);
-  color: white;
-  transition: background 0.16s;
-}
-.primary-action:hover:not(:disabled) {
-  background: var(--color-blue-700);
-}
-.primary-action:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.form-panel {
-  background: #fff;
-  padding: clamp(18px, 2.3vw, 28px);
-  border: 1px solid #e2e8f0;
-  border-radius: 20px;
-  box-shadow: 0 5px 22px #18376107;
-}
-@media (max-width: 767px) {
-  .field {
-    font-size: 16px;
-  }
-  .field[type="datetime-local"] {
-    appearance: none;
-  }
-  .field::-webkit-date-and-time-value {
-    text-align: left;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -157,11 +141,102 @@
   }
 }
 
-button.field {
-  display: flex;
+/* Xendit Components (inline card checkout) — match the site accent and keep
+   the 3DS action modal above the sticky header. Card fields live in Xendit
+   iframes; only these limited variables/styles apply. */
+:root {
+  --xendit-color-primary: var(--primary);
+  --xendit-radius-2: calc(var(--radius) * 1.6);
+  --xendit-font-weight-semibold: 600;
+}
+.xendit-dialog-backdrop { z-index: 1000; }
+.xendit-card-mount { min-height: 96px; }
+/* --------------------------------------------------------------------------
+ * Rich text (Tiptap admin editor + public rendering of stored HTML).
+ * Tailwind preflight strips list/heading styles, so .rich-text restores the
+ * small prose defaults for both the editor surface and the public pages.
+ * ------------------------------------------------------------------------ */
+.rich-text { font-size: 15px; line-height: 1.65; color: inherit; }
+.rich-text > :first-child { margin-top: 0; }
+.rich-text > :last-child { margin-bottom: 0; }
+.rich-text p { margin: 0 0 0.75em; }
+.rich-text h2 { font-size: 1.25em; font-weight: 700; margin: 1.1em 0 0.5em; }
+.rich-text h3 { font-size: 1.1em; font-weight: 700; margin: 1em 0 0.4em; }
+.rich-text h4 { font-size: 1em; font-weight: 600; margin: 1em 0 0.4em; }
+.rich-text ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.75em; }
+.rich-text ol { list-style: decimal; padding-left: 1.4em; margin: 0 0 0.75em; }
+.rich-text li { margin: 0.15em 0; }
+.rich-text a { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
+.rich-text blockquote {
+  border-left: 3px solid #cbd5e1;
+  padding-left: 0.9em;
+  margin: 0 0 0.75em;
+  color: #64748b;
+}
+.rich-text code {
+  background: #f1f5f9;
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+}
+.rich-text hr { border: 0; border-top: 1px solid #e2e8f0; margin: 1em 0; }
+.tiptap-surface p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #94a3b8;
+  pointer-events: none;
+  height: 0;
 }
 
-/* Booking wizard */
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+/* --------------------------------------------------------------------------
+   Legacy checkout chrome kept for the hosted-redirect payment step + invoice
+   receipt (main-side components merged from dandii/Form, proven E2E).
+   Restored verbatim from pre-restyle globals.css during the Layout merge. */
+@theme {
+  --color-navy-950: #0a1429;
+  --color-navy-900: #112038;
+  --color-navy-800: #1c304e;
+  --color-navy-700: #253e60;
+  --color-navy-600: #385578;
+  --color-ivory-50: #fff;
+  --color-ivory-100: #f6f8fb;
+  --color-ivory-200: #e4e9f0;
+  --color-ivory-300: #d5dce6;
+}
+
 .checkout { color: #18212d; }
 .checkout-grid {
   display: grid;
@@ -208,50 +283,3 @@ button.field {
 }
 .checkout-next:hover { background: #098ba0; }
 .checkout-next:disabled { opacity: .6; cursor: wait; }
-
-/* Xendit Components (inline card checkout) — match the site accent and keep
-   the 3DS action modal above the sticky header. Card fields live in Xendit
-   iframes; only these limited variables/styles apply. */
-:root {
-  --xendit-color-primary: #0daec4;
-  --xendit-radius-2: 10px;
-  --xendit-font-weight-semibold: 600;
-}
-.xendit-dialog-backdrop { z-index: 1000; }
-.xendit-card-mount { min-height: 96px; }
-/* --------------------------------------------------------------------------
- * Rich text (Tiptap admin editor + public rendering of stored HTML).
- * Tailwind preflight strips list/heading styles, so .rich-text restores the
- * small prose defaults for both the editor surface and the public pages.
- * ------------------------------------------------------------------------ */
-.rich-text { font-size: 15px; line-height: 1.65; color: inherit; }
-.rich-text > :first-child { margin-top: 0; }
-.rich-text > :last-child { margin-bottom: 0; }
-.rich-text p { margin: 0 0 0.75em; }
-.rich-text h2 { font-size: 1.25em; font-weight: 700; margin: 1.1em 0 0.5em; }
-.rich-text h3 { font-size: 1.1em; font-weight: 700; margin: 1em 0 0.4em; }
-.rich-text h4 { font-size: 1em; font-weight: 600; margin: 1em 0 0.4em; }
-.rich-text ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.75em; }
-.rich-text ol { list-style: decimal; padding-left: 1.4em; margin: 0 0 0.75em; }
-.rich-text li { margin: 0.15em 0; }
-.rich-text a { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
-.rich-text blockquote {
-  border-left: 3px solid #cbd5e1;
-  padding-left: 0.9em;
-  margin: 0 0 0.75em;
-  color: #64748b;
-}
-.rich-text code {
-  background: #f1f5f9;
-  border-radius: 4px;
-  padding: 0.1em 0.35em;
-  font-size: 0.9em;
-}
-.rich-text hr { border: 0; border-top: 1px solid #e2e8f0; margin: 1em 0; }
-.tiptap-surface p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  float: left;
-  color: #94a3b8;
-  pointer-events: none;
-  height: 0;
-}
