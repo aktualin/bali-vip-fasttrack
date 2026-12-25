@@ -87,6 +87,7 @@ export function cardSessionRequest(
   orderId: string,
   amountIdr: number,
   booking: CardSessionBooking,
+  billing?: Record<string, string>,
 ) {
   const returnUrl = origin + "/booking/" + encodeURIComponent(booking.code);
   return {
@@ -101,6 +102,11 @@ export function cardSessionRequest(
     currency: "IDR" as const,
     amount: amountIdr,
     description: booking.productName,
+    // Guest-entered billing address (AVS); Xendit metadata values must be
+    // strings, so serialize the address object.
+    ...(billing && Object.values(billing).some(Boolean)
+      ? { metadata: { billing_address: JSON.stringify(billing) } }
+      : {}),
     customer: {
       reference_id: orderId.replace(/[^a-zA-Z0-9]/g, ""),
       type: "INDIVIDUAL" as const,

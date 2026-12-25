@@ -137,12 +137,13 @@ export function createCardSession(
     productName: string;
   },
   pageOrigin: string,
+  billing?: Record<string, string>,
 ) {
   if (!checkoutOrigin(booking.testRates) || !booking.contactFirstName)
     throw new Error("Checkout not configured");
   return requestSession(
     "",
-    cardSessionRequest(pageOrigin, orderId, amount, booking),
+    cardSessionRequest(pageOrigin, orderId, amount, booking, billing),
   );
 }
 
