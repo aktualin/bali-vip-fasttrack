@@ -198,7 +198,7 @@ export async function ensureAddonCatalog(db: PrismaClient) {
   }
 
   const products = await db.product.findMany({
-    select: { id: true, slug: true, addons: { select: { name: true } } },
+    select: { id: true, slug: true },
   });
   const rows = [...ADDONS];
   function add(
@@ -397,31 +397,52 @@ export async function ensureAddonCatalog(db: PrismaClient) {
     }
   }
 
-  const groups = new Map<string, { productId: string; name: string }>();
-  const services = [];
-  for (const { slug, ...row } of rows) {
-    const product = products.find((p) => p.slug === slug);
-    if (!product || product.addons.some((item) => item.name === row.name))
-      continue;
-    const productId = product.id;
-    if (row.groupName) {
-      groups.set(productId + ":" + row.groupName, {
-        productId,
-        name: row.groupName,
+  // MASTER catalog: curated rows are deduped by identity (name+pricing+group+
+  // description) into global addon_masters; the slug in each row becomes a
+  // PASTE link (product_addons). Re-runs only add what is missing.
+  const masterKey = (
+    name: string,
+    pricing: string,
+    groupName: string | null,
+    description: string,
+  ) => [name, pricing, groupName ?? "", description].join("\u0000");
+
+  const masterByKey = new Map(
+    (await db.addonMaster.findMany()).map((m) => [
+      masterKey(m.name, m.pricing, m.groupName, m.description ?? ""),
+      m,
+    ]),
+  );
+
+  let createdMasters = 0;
+  const paste: { productId: string; masterId: string; sortOrder: number }[] = [];
+  for (const row of rows) {
+    const product = products.find((p) => p.slug === row.slug);
+    if (!product) continue;
+    const key = masterKey(row.name, row.pricing, row.groupName, row.description);
+    let master = masterByKey.get(key);
+    if (!master) {
+      master = await db.addonMaster.create({
+        data: {
+          name: row.name,
+          description: row.description,
+          priceUsd: row.priceUsd,
+          pricing: row.pricing,
+          groupName: row.groupName,
+          sortOrder: row.sortOrder,
+        },
       });
+      masterByKey.set(key, master);
+      createdMasters += 1;
     }
-    services.push({ productId, ...row });
+    paste.push({ productId: product.id, masterId: master.id, sortOrder: row.sortOrder });
   }
-  if (services.length) {
-    await db.$transaction([
-      db.addonGroup.createMany({
-        data: [...groups.values()],
-        skipDuplicates: true,
-      }),
-      db.serviceAddon.createMany({ data: services }),
-    ]);
+  if (paste.length) {
+    await db.productAddon.createMany({ data: paste, skipDuplicates: true });
   }
-  console.log(`Added ${services.length} catalog services`);
+  console.log(
+    `Catalog: ${createdMasters} new masters, ${paste.length} paste links proposed`,
+  );
 
   await ensureExampleAddons(db);
 }
@@ -509,27 +530,46 @@ const EXAMPLE_ADDONS: Record<string, ExampleAddon[]> = {
  * already have at least one add-on are skipped.
  */
 export async function ensureExampleAddons(db: PrismaClient) {
+  const key = (name: string, pricing: string, groupName: string, description: string) =>
+    [name, pricing, groupName, description].join("\u0000");
+  const masterByKey = new Map(
+    (await db.addonMaster.findMany()).map((m) => [
+      key(m.name, m.pricing, m.groupName ?? "", m.description ?? ""),
+      m,
+    ]),
+  );
+  const ensureMaster = async (example: ExampleAddon) => {
+    const k = key(example.name, example.pricing, example.groupName, example.description);
+    const found = masterByKey.get(k);
+    if (found) return found;
+    const created = await db.addonMaster.create({
+      data: {
+        name: example.name,
+        description: example.description,
+        priceUsd: example.priceUsd,
+        pricing: example.pricing,
+        groupName: example.groupName,
+        sortOrder: example.sortOrder,
+      },
+    });
+    masterByKey.set(k, created);
+    return created;
+  };
+
   const products = await db.product.findMany({
     where: { addons: { none: {} } },
     select: { id: true, category: true },
   });
-  let created = 0;
+  const paste: { productId: string; masterId: string; sortOrder: number }[] = [];
   for (const product of products) {
     const examples = EXAMPLE_ADDONS[product.category] ?? EXAMPLE_ADDONS.AIRPORT_SERVICE;
-    const groupNames = [...new Set(examples.map((item) => item.groupName))];
-    await db.addonGroup.createMany({
-      data: groupNames.map((name) => ({ productId: product.id, name })),
-      skipDuplicates: true,
-    });
-    await db.serviceAddon.createMany({
-      data: examples.map(({ groupName, ...row }) => ({
-        ...row,
-        productId: product.id,
-        groupName,
-      })),
-      skipDuplicates: true,
-    });
-    created += 1;
+    for (const example of examples) {
+      const master = await ensureMaster(example);
+      paste.push({ productId: product.id, masterId: master.id, sortOrder: example.sortOrder });
+    }
   }
-  console.log(`Example add-ons added to ${created} products without any`);
+  if (paste.length) {
+    await db.productAddon.createMany({ data: paste, skipDuplicates: true });
+  }
+  console.log(`Example add-ons pasted onto ${products.length} products without any`);
 }
