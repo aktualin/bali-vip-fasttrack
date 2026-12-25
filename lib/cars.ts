@@ -296,6 +296,8 @@ export async function getCarBySlug(slug: string) {
     ...product,
     carProfile,
     priceAdultUsd: Number(product.priceAdultUsd),
+    priceChildUsd: Number(product.priceChildUsd),
+    priceInfantUsd: Number(product.priceInfantUsd),
     carPackages: product.carPackages.map((pkg) => ({
       ...pkg,
       perDayUsd: Number(pkg.perDayUsd),

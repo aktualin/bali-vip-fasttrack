@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -30,7 +31,8 @@ function single(value: string | string[] | undefined): string | undefined {
 }
 
 /** Tomorrow (Bali calendar) as YYYY-MM-DD, for default pickup date. */
-function defaultFrom(): string {
+async function defaultFrom(): Promise<string> {
+  await io();
   return new Date(Date.now() + (24 + 8) * 3600000).toISOString().slice(0, 10);
 }
 
@@ -50,7 +52,7 @@ async function Detail({ params, searchParams }: Props) {
   const car = await getCarBySlug(slug);
   if (!car) notFound();
 
-  const from = single(raw.from) ?? defaultFrom();
+  const from = single(raw.from) ?? (await defaultFrom());
   const to = single(raw.to) ?? "";
   const ft = single(raw.ft);
   const time = isRentalTime(ft) ? ft : "10:00";
