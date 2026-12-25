@@ -19,7 +19,7 @@ const EMPTY_VALUES: ProductFormValues = {
   priceAdultUsd: "",
   priceChildUsd: "0",
   priceInfantUsd: "0",
-  minAdvanceHours: "36",
+  minAdvanceHours: "3",
   shortDescription: "",
   description: "",
   inclusions: "",

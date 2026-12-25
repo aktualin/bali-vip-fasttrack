@@ -38,8 +38,12 @@ export interface SearchDefaults {
 // (cacheComponents). Minute-granularity keeps the snapshot stable.
 const noopSubscribe = () => () => {};
 
-function getTomorrowSnapshot(): string {
-  return new Date(Date.now() + (24 + 8) * 3600000).toISOString().slice(0, 16);
+// Earliest selectable slot is 3 hours from now — the shortest advance-booking
+// lead on the site (products may require more; the server action re-validates
+// per product). The +8 offset renders the floor in Bali time (WITA, UTC+8),
+// because toISOString() is UTC while the picker shows Bali local time.
+function getMinSlotSnapshot(): string {
+  return new Date(Date.now() + (3 + 8) * 3600000).toISOString().slice(0, 16);
 }
 
 const getEmptySnapshot = () => "";
@@ -141,7 +145,7 @@ export function SearchPanel({
   // checks (createBooking action) stay authoritative.
   const minDate = useSyncExternalStore(
     noopSubscribe,
-    getTomorrowSnapshot,
+    getMinSlotSnapshot,
     getEmptySnapshot,
   );
 
@@ -283,7 +287,7 @@ export function SearchPanel({
                   <circle cx="12" cy="12" r="9" />
                   <path d="M12 7v5l3.2 2" strokeLinecap="round" />
                 </svg>
-                Advance booking — earliest slot tomorrow.
+                Advance booking — earliest slot 3 hours from now.
               </p>
             </div>
 

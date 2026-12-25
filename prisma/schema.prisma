@@ -92,7 +92,7 @@ model Product {
   priceAdultUsd    Decimal      @db.Decimal(10, 2)
   priceChildUsd    Decimal      @default(0) @db.Decimal(10, 2)
   priceInfantUsd   Decimal      @default(0) @db.Decimal(10, 2)
-  minAdvanceHours  Int          @default(36) // "book at least N hours ahead"
+  minAdvanceHours  Int          @default(3) // "book at least N hours ahead"
   inclusions       String[]     @default([])
   exclusions       String[]     @default([])
   importantInfo    String[]     @default([])
