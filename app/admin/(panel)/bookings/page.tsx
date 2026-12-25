@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminBookings } from "@/lib/admin-data";
 import type { BookingStatus } from "@/lib/generated/prisma/enums";
 import { formatDateTime, formatUsd, passengerBreakdown } from "@/lib/format";
-import { parsePage, PER_PAGE } from "@/lib/pagination";
+import { ADMIN_PER_PAGE, parsePage } from "@/lib/pagination";
 
 const STATUS_TABS: { value: BookingStatus | "ALL"; label: string }[] = [
   { value: "ALL", label: "All" },
@@ -44,7 +44,7 @@ async function BookingsList({ searchParams }: Props) {
 
   const { items: bookings, total } = await getAdminBookings(
     status === "ALL" ? undefined : status,
-    { page, perPage: PER_PAGE },
+    { page, perPage: ADMIN_PER_PAGE },
   );
 
   return (
@@ -151,7 +151,7 @@ async function BookingsList({ searchParams }: Props) {
 
       <AdminPagination
         page={page}
-        perPage={PER_PAGE}
+        perPage={ADMIN_PER_PAGE}
         total={total}
         pathname="/admin/bookings"
         query={{ status: status === "ALL" ? undefined : status }}

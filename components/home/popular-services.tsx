@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { packages } from "@/lib/bali-services";
+import { sharedMediaUrl } from "@/lib/media-url";
 
 // Show one option from each service before the remaining variants.
 const featured = packages.filter(
@@ -75,7 +76,7 @@ export function PopularServices() {
             >
               <div className="relative aspect-[1.55] overflow-hidden rounded-2xl bg-ivory-100">
                 <Image
-                  src={`/images/home/${item.option.photo}.webp`}
+                  src={sharedMediaUrl(`home/${item.option.photo}.webp`)}
                   alt=""
                   fill
                   unoptimized

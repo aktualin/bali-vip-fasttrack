@@ -7,6 +7,7 @@ import {
   RentalConfigurator,
   type ConfigPackageDTO,
 } from "@/components/site/car-rental/rental-configurator";
+import { RichText } from "@/components/site/rich-text";
 import { getCarBySlug } from "@/lib/cars";
 import { isRentalTime } from "@/lib/rental-times";
 
@@ -205,9 +206,10 @@ async function Detail({ params, searchParams }: Props) {
         <h2 className="font-display text-lg font-semibold text-navy-900">
           About This Car
         </h2>
-        <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">
-          {car.description}
-        </p>
+        <RichText
+          value={car.description}
+          className="mt-2 text-sm leading-6 text-slate-600"
+        />
       </section>
 
       <div className="mt-6">

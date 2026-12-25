@@ -10,6 +10,7 @@ import {
   saveTourTier,
   type TourFormState,
 } from "@/app/admin/(panel)/products/actions";
+import { RichTextEditor } from "@/components/admin/rich-text-editor";
 
 export interface AdminTourStopRow {
   id: string;
@@ -116,16 +117,13 @@ function TourInfoForm({
           className={`mt-1 w-full ${inputClass}`}
         />
       </label>
-      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 sm:col-span-2">
-        Terms &amp; conditions (optional)
-        <textarea
+      <div className="sm:col-span-2">
+        <RichTextEditor
           name="termsAndConditions"
-          rows={3}
+          label="Terms & conditions (optional)"
           defaultValue={info?.termsAndConditions ?? ""}
-          placeholder="Cancellation policy, what to bring, age limits…"
-          className={`mt-1 w-full ${inputClass}`}
         />
-      </label>
+      </div>
       <div className="sm:col-span-2">
         <button type="submit" disabled={pending} className="primary-action">
           Save tour details
@@ -179,15 +177,6 @@ function StopForm({
             className={`mt-1 w-full ${inputClass}`}
           />
         </label>
-        <label className="block grow basis-56 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-          Description (optional)
-          <input
-            name="description"
-            defaultValue={stop?.description ?? ""}
-            placeholder="What happens at this stop"
-            className={`mt-1 w-full ${inputClass}`}
-          />
-        </label>
         <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
           Order
           <input
@@ -204,6 +193,11 @@ function StopForm({
           {stop ? "Save" : "Add stop"}
         </button>
       </div>
+      <RichTextEditor
+        name="description"
+        label="Description (optional)"
+        defaultValue={stop?.description ?? ""}
+      />
       <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
         Tags (one per line)
         <textarea

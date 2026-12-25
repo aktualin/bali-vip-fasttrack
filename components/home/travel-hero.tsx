@@ -6,6 +6,7 @@ import {
   type AirportOption,
 } from "@/components/site/search-panel";
 import { getCarCities } from "@/lib/cars";
+import { sharedMediaUrl } from "@/lib/media-url";
 import { getTourCountries, getTourDestinations } from "@/lib/tour-catalog";
 import { ServiceIcon } from "./service-icon";
 import styles from "./travel-hero.module.css";
@@ -30,7 +31,7 @@ export async function TravelHero({ airports }: { airports: AirportOption[] }) {
     <section className={styles.hero}>
       <div className={styles.photo} aria-hidden>
         <Image
-          src="/images/home/bali.webp"
+          src={sharedMediaUrl("home/bali.webp")}
           alt=""
           fill
           priority

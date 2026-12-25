@@ -4,6 +4,7 @@ import { ratesFor } from "./rates";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
+import { sharedMediaUrl } from "@/lib/media-url";
 import type { Category } from "@/lib/generated/prisma/enums";
 import { catalogScope } from "@/lib/service-scope";
 
@@ -19,7 +20,9 @@ export const TAG_PRODUCTS = "products";
 export const TAG_AIRPORTS = "airports";
 
 // Display photos in place of the original seed illustrations. Custom images
-// added by the operator always keep their configured URLs.
+// added by the operator always keep their configured URLs. Matching is by
+// basename so it works for both legacy /images/... paths and the absolute
+// Supabase Storage URLs rows carry after the media migration.
 const seedPhotos: Record<string, string> = {
   "fasttrack-departure-lounge-dps": "lounge",
   "meet-greet-arrival-transfer-dps": "bali",
@@ -34,9 +37,9 @@ const seedPhotos: Record<string, string> = {
 };
 
 function displayImage<T extends { url: string }>(image: T) {
-  const match = image.url.match(/^\/images\/products\/([a-z-]+)\.svg$/);
+  const match = image.url.match(/(?:^|\/)([a-z-]+)\.svg$/);
   const photo = match && seedPhotos[match[1]];
-  return photo ? { ...image, url: `/images/home/${photo}.webp` } : image;
+  return photo ? { ...image, url: sharedMediaUrl(`home/${photo}.webp`) } : image;
 }
 
 const productCardSelect = {

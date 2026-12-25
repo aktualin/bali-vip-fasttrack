@@ -1,10 +1,18 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import {
+  BookingsDailyChart,
+  CategoryRevenueChart,
+  RevenueChart,
+  StatusDonut,
+  TopProductsChart,
+} from "@/components/admin/charts";
 import { StatusBadge } from "@/components/site/status-badge";
 import { requireAdmin } from "@/lib/auth-guard";
-import { getAdminStats, getRecentBookings } from "@/lib/admin-data";
+import { getAdminCharts, getAdminStats, getRecentBookings } from "@/lib/admin-data";
 import { formatDateTime, formatUsd, passengerBreakdown } from "@/lib/format";
+import { ADMIN_PER_PAGE } from "@/lib/pagination";
 
 export default function AdminPage() {
   // Session + DB reads stream in behind a <Suspense> boundary (cacheComponents).
@@ -24,9 +32,10 @@ export default function AdminPage() {
 async function Dashboard() {
   // Authoritative admin check — redirects to /admin/_/signin when unauthenticated.
   const session = await requireAdmin();
-  const [stats, recentBookings] = await Promise.all([
+  const [stats, charts, recentBookings] = await Promise.all([
     getAdminStats(),
-    getRecentBookings(8),
+    getAdminCharts(),
+    getRecentBookings(ADMIN_PER_PAGE),
   ]);
 
   const statCards = [
@@ -62,6 +71,17 @@ async function Dashboard() {
           </section>
         ))}
       </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <RevenueChart data={charts.revenueMonthly} />
+        <BookingsDailyChart data={charts.bookingsDaily} />
+        <StatusDonut data={charts.statusDistribution} />
+        <CategoryRevenueChart data={charts.revenueByCategory} />
+      </div>
+
+      {charts.topProducts.length > 0 && (
+        <TopProductsChart data={charts.topProducts} />
+      )}
 
       <section className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
         <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
@@ -126,28 +146,6 @@ async function Dashboard() {
         )}
       </section>
 
-      {stats.topSellers.length > 0 && (
-        <section className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-          <h2 className="border-b border-zinc-200 px-5 py-3 text-sm font-semibold text-zinc-950 dark:border-zinc-800 dark:text-zinc-50">
-            Top products (paid bookings)
-          </h2>
-          <ul className="divide-y divide-zinc-100 dark:divide-zinc-900">
-            {stats.topSellers.map((product, index) => (
-              <li key={product.id} className="flex items-center justify-between px-5 py-3 text-sm">
-                <span className="text-zinc-700 dark:text-zinc-300">
-                  <span className="mr-2 font-bold text-zinc-300 dark:text-zinc-600">
-                    #{index + 1}
-                  </span>
-                  {product.name}
-                </span>
-                <span className="text-xs text-zinc-400">
-                  {product.count} booking{product.count === 1 ? "" : "s"} · {product.units} pax
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }
