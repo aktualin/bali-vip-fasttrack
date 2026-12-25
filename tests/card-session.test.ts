@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  cardSessionRequest,
-  componentsSdkKeyOf,
-} from "../lib/payments/config";
+import { cardSessionRequest } from "../lib/payments/config";
 
 const booking = {
   code: "BVF-M6HG6P3Q",
@@ -15,9 +12,9 @@ const booking = {
 };
 const origin = "https://bali-vip-fasttrack-theta.vercel.app";
 
-test("card session is COMPONENTS mode, CARDS-only, IDR, automatic capture", () => {
+test("card session is PAYMENT_LINK (hosted redirect), CARDS-only, IDR, auto capture", () => {
   const body = cardSessionRequest(origin, "BVF-M6HG6P3Q-1", 1492749, booking);
-  assert.equal(body.mode, "COMPONENTS");
+  assert.equal(body.mode, "PAYMENT_LINK");
   assert.equal(body.session_type, "PAY");
   assert.deepEqual(body.allowed_payment_channels, ["CARDS"]);
   assert.equal(body.currency, "IDR");
@@ -29,25 +26,19 @@ test("card session is COMPONENTS mode, CARDS-only, IDR, automatic capture", () =
   assert.equal(body.description, booking.productName);
 });
 
-test("components_configuration origins exactly match the page origin; return_url is the booking", () => {
+test("success/cancel return URLs point back to the booking on the browsing origin", () => {
   const body = cardSessionRequest(origin, "BVF-M6HG6P3Q-1", 1000, booking);
-  // origins must be the bare origin (no trailing slash) or the SDK refuses.
-  assert.deepEqual(body.components_configuration.origins, [origin]);
-  assert.equal(
-    body.components_configuration.return_url,
-    origin + "/booking/BVF-M6HG6P3Q",
-  );
+  const expected = origin + "/booking/BVF-M6HG6P3Q";
+  assert.equal(body.success_return_url, expected);
+  assert.equal(body.cancel_return_url, expected);
 });
 
-test("return_url percent-encodes the booking code", () => {
+test("return URLs percent-encode the booking code", () => {
   const body = cardSessionRequest(origin, "x", 1000, {
     ...booking,
     code: "a b/c",
   });
-  assert.equal(
-    body.components_configuration.return_url,
-    origin + "/booking/a%20b%2Fc",
-  );
+  assert.equal(body.success_return_url, origin + "/booking/a%20b%2Fc");
 });
 
 test("customer reference strips non-alphanumerics; email kept when <= 50 chars", () => {
@@ -67,37 +58,4 @@ test("over-long email is dropped; missing surname is undefined", () => {
   });
   assert.equal(body.customer.email, undefined);
   assert.equal(body.customer.individual_detail.surname, undefined);
-});
-
-test("billing address is carried as a JSON STRING in session metadata (Xendit rejects nested values)", () => {
-  const billing = { address: "Jl. Raya Kuta 1", city: "Denpasar", postalCode: "80111", country: "ID" };
-  const body = cardSessionRequest(origin, "BVF-M6HG6P3Q-1", 1000, booking, billing);
-  const meta = (body as { metadata?: Record<string, string> }).metadata;
-  assert.equal(typeof meta?.billing_address, "string");
-  assert.deepEqual(JSON.parse(meta!.billing_address), billing);
-  // No billing / all-empty billing → no metadata key at all.
-  const none = cardSessionRequest(origin, "x", 1000, booking);
-  assert.equal((none as { metadata?: unknown }).metadata, undefined);
-  const empty = cardSessionRequest(origin, "x", 1000, booking, { address: "", city: "", postalCode: "", country: "" });
-  assert.equal((empty as { metadata?: unknown }).metadata, undefined);
-});
-
-test("componentsSdkKeyOf returns the key only for an ACTIVE session with a key", () => {
-  assert.equal(
-    componentsSdkKeyOf({ status: "ACTIVE", components_sdk_key: "sdk-key-123" }),
-    "sdk-key-123",
-  );
-});
-
-test("componentsSdkKeyOf throws for non-ACTIVE or missing key (never hand out a dead key)", () => {
-  for (const session of [
-    { status: "COMPLETED", components_sdk_key: "k" },
-    { status: "EXPIRED", components_sdk_key: "k" },
-    { status: "CANCELED", components_sdk_key: "k" },
-    { status: "ACTIVE", components_sdk_key: null },
-    { status: "ACTIVE", components_sdk_key: undefined },
-    { status: "ACTIVE" },
-  ]) {
-    assert.throws(() => componentsSdkKeyOf(session), /Inactive session/);
-  }
 });

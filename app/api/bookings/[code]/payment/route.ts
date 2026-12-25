@@ -17,7 +17,7 @@ import {
 } from "@/lib/payments/settle";
 import {
   cancelSession,
-  componentsSdkKey,
+  checkoutLink,
   createCardSession,
   getSession,
   checkoutOrigin,
@@ -54,15 +54,6 @@ const requestSchema = z.discriminatedUnion("method", [
   z.object({
     method: z.literal("card"),
     amountIdr: z.number().int().positive().max(2147483647),
-    billingAddress: z
-      .object({
-        address: z.string().max(200),
-        city: z.string().max(80),
-        postalCode: z.string().max(20),
-        country: z.string().max(60),
-      })
-      .partial()
-      .optional(),
   }),
   z.object({
     method: z.literal("paypal"),
@@ -159,7 +150,7 @@ export async function POST(
     if (pending.provider === provider) {
       const resumed =
         provider === "XENDIT"
-          ? await resumeXendit(pending, chargeIdr!, pageOrigin)
+          ? await resumeXendit(pending, chargeIdr!)
           : await resumePaypal(pending);
       if (resumed) return resumed;
       // null: a stale husk / stale-rate / wrong-origin session was closed —
@@ -217,11 +208,10 @@ export async function POST(
         chargeIdr!,
         booking,
         pageOrigin,
-        parsed.data.method === "card" ? parsed.data.billingAddress : undefined,
       );
       if (session.reference_id !== orderId || session.amount !== chargeIdr)
         throw new Error("Payment mismatch");
-      const sdkKey = componentsSdkKey(session);
+      const redirectUrl = checkoutLink(session);
       const bound = await prisma.payment.updateMany({
         where: { id: attempt.id, status: "PENDING", sessionId: null },
         data: { sessionId: session.payment_session_id },
@@ -230,7 +220,7 @@ export async function POST(
         await cancelSession(session.payment_session_id).catch(() => {});
         return error(BUSY);
       }
-      return Response.json({ sdkKey });
+      return Response.json({ redirectUrl });
     }
     const order = await createOrder(orderId, chargeUsdCents, booking);
     if (!orderMatches(order, orderId, chargeUsdCents))
@@ -257,14 +247,13 @@ export async function POST(
 }
 
 /**
- * Card resume: re-hand the live session's SDK key only when it is bound to the
- * current browsing origin and the quote matches; otherwise close it (legacy
- * hosted-link session, wrong origin, or stale rate) and recreate.
+ * Card resume: re-hand the live hosted link when the quote matches; a legacy
+ * embedded (COMPONENTS) session has no hosted link, and a stale-rate session
+ * quotes a different IDR — both are provably closed and recreated.
  */
 async function resumeXendit(
   pending: LedgerRow,
   quoteIdr: number,
-  pageOrigin: string,
 ): Promise<Response | null> {
   if (!pending.sessionId) {
     const released = await releaseAttempt(pending);
@@ -282,30 +271,29 @@ async function resumeXendit(
     )
       return error("Payment details could not be verified.");
     if (session.status === "ACTIVE") {
-      const origins = session.components_configuration?.origins ?? [];
-      const resumable =
-        !!session.components_sdk_key && origins.includes(pageOrigin);
-      if (resumable && session.amount === quoteIdr)
-        return Response.json({ sdkKey: componentsSdkKey(session) });
-      if (!resumable) {
-        const released = await releaseAttempt(pending);
-        if (released === "busy") return error(BUSY);
-        if (released === "failed")
+      if (session.payment_link_url) {
+        if (session.amount === quoteIdr)
+          return Response.json({ redirectUrl: checkoutLink(session) });
+        // Stale rate: kill the old session (confirmed cancel) then recreate.
+        const canceled = await cancelSession(pending.sessionId);
+        if (canceled.status !== "CANCELED")
           return error(
             "Could not refresh your payment link. Please try again.",
             502,
           );
-        if (released === "settled") return Response.json({ refresh: true });
+        await supersedeStaleRate(pending.id);
         return null;
       }
-      // Stale rate: kill the old session (confirmed cancel) then recreate.
-      const canceled = await cancelSession(pending.sessionId);
-      if (canceled.status !== "CANCELED")
+      // Legacy embedded (COMPONENTS) session has no hosted link: release it
+      // and fall through to recreate a PAYMENT_LINK session.
+      const released = await releaseAttempt(pending);
+      if (released === "busy") return error(BUSY);
+      if (released === "failed")
         return error(
           "Could not refresh your payment link. Please try again.",
           502,
         );
-      await supersedeStaleRate(pending.id);
+      if (released === "settled") return Response.json({ refresh: true });
       return null;
     }
     if ((await settleSession(session)) !== "ok")
