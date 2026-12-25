@@ -10,29 +10,31 @@
  * https://<ref>.storage.supabase.co/storage/v1/object/public/<bucket>/<key>.
  */
 
-function env(name: string): string | undefined {
-  return process.env[name];
-}
+/* NOTE: read process.env through STATIC member access only. Turbopack/webpack
+   inline `process.env.NEXT_PUBLIC_*` into client bundles; a dynamic
+   `process.env[name]` lookup survives as an empty runtime object in the
+   browser, which made sharedMediaUrl() throw during hydration of client
+   components (e.g. the home "Popular services" rail). */
 
 /** Storage origin, e.g. https://<ref>.storage.supabase.co */
 export function storageOrigin(): string {
   // Server (and scripts) have SUPABASE_ENDPOINT; the browser only sees NEXT_PUBLIC_*.
-  const endpoint = env("SUPABASE_ENDPOINT");
+  const endpoint = process.env.SUPABASE_ENDPOINT;
   if (endpoint) return endpoint.replace(/\/storage\/v1\/s3\/?$/, "");
-  const nextPublic = env("NEXT_PUBLIC_SUPABASE_URL");
+  const nextPublic = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (nextPublic) return nextPublic.replace(/\/+$/, "");
   // Last resort: derive from the public media base if configured.
-  const base = env("NEXT_PUBLIC_SUPABASE_MEDIA_URL");
+  const base = process.env.NEXT_PUBLIC_SUPABASE_MEDIA_URL;
   if (base) return new URL(base).origin;
   return "";
 }
 
 /** Public object base for the images bucket (no trailing slash). */
 export function mediaBase(): string {
-  const configured = env("NEXT_PUBLIC_SUPABASE_MEDIA_URL");
+  const configured = process.env.NEXT_PUBLIC_SUPABASE_MEDIA_URL;
   if (configured) return configured.replace(/\/+$/, "");
   const origin = storageOrigin();
-  const bucket = env("SUPABASE_BUCKET_NAME");
+  const bucket = process.env.SUPABASE_BUCKET_NAME;
   if (origin && bucket) return `${origin}/storage/v1/object/public/${bucket}`;
   return "";
 }
