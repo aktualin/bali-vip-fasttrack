@@ -2,20 +2,18 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { CheckoutBreadcrumb } from "@/components/site/checkout/breadcrumb";
 import { PaymentStep } from "@/components/site/checkout/payment-step";
+import { PaymentSummary } from "@/components/site/checkout/payment-summary";
 import { CheckoutSkeleton } from "@/components/site/checkout/skeleton";
-import { Stepper } from "@/components/site/checkout/stepper";
-import { ServiceSummary } from "@/components/site/checkout/summary";
-import { StatusBadge } from "@/components/site/status-badge";
 import { getBookingByCode } from "@/lib/bookings";
 import {
   bookingPath,
   buildCheckoutSummary,
   checkoutStep,
+  paymentDeadlineAt,
 } from "@/lib/checkout";
-import { categories } from "@/lib/categories";
 import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
+import { paypalOrigin } from "@/lib/payments/paypal";
 import { checkoutOrigin } from "@/lib/payments/xendit";
 
 interface Props {
@@ -28,14 +26,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * Checkout step 3 — "Choose Payment Method" at its own URL. Steps 1, 2 and
- * the Result stay at /booking/[code]; that page redirects here while the
- * booking is payable, and this page redirects back for every other state
- * (form incomplete, paid, cancelled).
+ * Checkout step 3 — "Payment" at its own URL (tondest-style: countdown-bound
+ * Credit Card / PayPal accordion + order summary). Steps 1–2 and the Result
+ * stay at /booking/[code]; that page redirects here while payable, and this
+ * page redirects back for every other state.
  */
 export default function PaymentsPage(props: Props) {
   return (
-    <div className="checkout bg-[#f4f6f8] px-4 pt-4 pb-14">
+    <div className="checkout bg-[#f4f6f8] px-4 pt-6 pb-14">
       <Suspense fallback={<CheckoutSkeleton />}>
         <Payments params={props.params} />
       </Suspense>
@@ -58,44 +56,22 @@ async function Payments({ params }: Props) {
     detailsCompletedAt: booking.detailsCompletedAt,
     hasAddons,
   });
-  // Only the payable state renders here — the parent page owns the rest
-  // (Booking Form, Result, cancelled notice).
   if (step !== 3) redirect(bookingPath(booking.code));
 
-  const latestPayment = booking.payments[0];
-  const { label, path, directory } = categories[booking.product.category];
   const summary = buildCheckoutSummary(booking, step);
 
   return (
     <div className="mx-auto max-w-[1136px]">
-      <CheckoutBreadcrumb
-        directory={directory}
-        label={label}
-        productPath={`${path}/${booking.product.slug}`}
-        productName={booking.productName}
-        code={booking.code}
-        status={booking.status}
-      />
-      <Stepper current={3} />
-
       {booking.testRates && (
-        <p className="mt-3 text-xs text-amber-900">
+        <p className="mb-3 text-xs text-amber-900">
           Test rates · Local preview only. No real charges.
         </p>
       )}
-
-      <div className="mt-6 checkout-grid">
+      <div className="checkout-grid">
         <div className="min-w-0">
           <PaymentStepWrapper booking={booking} />
         </div>
-        <ServiceSummary summary={summary} items={booking.addons}>
-          {latestPayment && (
-            <div className="checkout-card flex items-center justify-between px-4 py-3">
-              <span className="text-sm text-slate-600">Payment</span>
-              <StatusBadge value={latestPayment.status} kind="payment" />
-            </div>
-          )}
-        </ServiceSummary>
+        <PaymentSummary booking={booking} summary={summary} />
       </div>
     </div>
   );
@@ -103,23 +79,27 @@ async function Payments({ params }: Props) {
 
 async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
   const totalUsd = Number(booking.totalUsd);
-  // The one live attempt of the unified workflow, whichever gateway opened it.
-  // A live attempt pins the charge (its USD snapshot) exactly like the
-  // payment API does, so the shown totals always match the server guard.
-  // The database is USD-only: the IDR figure is derived here at render time
-  // for display/Xendit and re-derived by the API at charge time.
+  // The one live attempt, whichever gateway opened it; it pins the charge.
   const pending = booking.payments.find(
-    (p) => p.status === "PENDING" && p.provider === "XENDIT",
+    (p) =>
+      p.status === "PENDING" &&
+      (p.provider === "XENDIT" || p.provider === "PAYPAL"),
   );
   const chargeUsd = Number(pending?.amountUsd ?? booking.totalUsd);
   const chargeIdr = usdToIdr(chargeUsd, (await getUsdIdrRate()).rate);
+  const deadline = paymentDeadlineAt(booking.detailsCompletedAt);
   return (
     <PaymentStep
       bookingCode={booking.code}
       totalUsd={totalUsd}
       chargeAmountIdr={chargeIdr}
+      chargeAmountUsd={chargeUsd}
       cardConfigured={!!checkoutOrigin(booking.testRates)}
-      pendingProvider={pending ? "XENDIT" : null}
+      paypalConfigured={!!paypalOrigin(booking.testRates)}
+      pendingProvider={
+        pending ? (pending.provider === "PAYPAL" ? "PAYPAL" : "XENDIT") : null
+      }
+      deadlineAt={deadline ? deadline.toISOString() : null}
     />
   );
 }

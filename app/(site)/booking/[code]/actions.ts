@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { bookingPath, paymentsPath } from "@/lib/checkout";
+import { releaseAttempt } from "@/lib/payments/settle";
 import {
   DEFAULT_PHONE_COUNTRY_CODE,
   PHONE_COUNTRY_CODE_VALUES,
@@ -130,6 +131,41 @@ export async function backToDetails(code: string): Promise<void> {
     data: { detailsCompletedAt: null },
   });
   redirect(bookingPath(code.toUpperCase()));
+}
+
+/**
+ * "Cancel this order" from the Payment page: guest-initiated cancellation of
+ * an unpaid booking. Any live gateway attempt is provably closed first (fail
+ * closed — if it cannot be closed we do not cancel), then the booking flips to
+ * CANCELLED and the guest lands on the booking page's cancelled notice.
+ */
+export async function cancelOrder(code: string): Promise<void> {
+  const upper = code.toUpperCase();
+  const booking = await prisma.booking.findUnique({
+    where: { code: upper },
+    select: {
+      id: true,
+      status: true,
+      payments: { where: { status: "PENDING" }, orderBy: { createdAt: "desc" } },
+    },
+  });
+  if (!booking || booking.status !== "PENDING") {
+    redirect(bookingPath(upper));
+    return;
+  }
+  const pending = booking.payments[0];
+  if (pending) {
+    const released = await releaseAttempt(pending).catch(() => "failed" as const);
+    if (released === "busy" || released === "failed") {
+      redirect(paymentsPath(upper));
+      return;
+    }
+  }
+  await prisma.booking.updateMany({
+    where: { id: booking.id, status: "PENDING" },
+    data: { status: "CANCELLED" },
+  });
+  redirect(bookingPath(upper));
 }
 
 // ---------------------------------------------------------------------------

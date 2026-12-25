@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -7,75 +8,108 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useTransition,
+  useSyncExternalStore,
 } from "react";
 import type { XenditComponents, XenditEventMap } from "xendit-components-web";
 
-import { backToDetails } from "@/app/(site)/booking/[code]/actions";
 import { bookingPath } from "@/lib/checkout";
 import { formatIdr, formatUsd } from "@/lib/format";
 
 interface PaymentStepProps {
   bookingCode: string;
   totalUsd: number;
-  /** What the card gateway (Xendit) will charge, integer IDR. */
+  /** What the card gateway (Xendit) charges, integer IDR. */
   chargeAmountIdr: number;
-  /** Xendit card checkout configured for this booking (https APP_URL + keys). */
+  /** What PayPal charges, USD. */
+  chargeAmountUsd: number;
   cardConfigured: boolean;
-  /** A live PENDING card attempt exists (resume its session). */
-  pendingProvider: "XENDIT" | null;
+  paypalConfigured: boolean;
+  pendingProvider: "XENDIT" | "PAYPAL" | null;
+  /** ISO deadline of the 5-minute payment window (null = no window). */
+  deadlineAt: string | null;
 }
 
+type Method = "card" | "paypal";
 type Phase = "idle" | "loading" | "form" | "submitting";
 
+const CARD_LOGOS = ["visa", "mastercard", "amex", "jcb", "diners", "discover"];
+
+// 1s tick for the countdown; empty server snapshot so prerender never reads
+// the clock (cacheComponents discipline).
+const tickSubscribe = (cb: () => void) => {
+  const t = setInterval(cb, 1000);
+  return () => clearInterval(t);
+};
+const nowSnapshot = () => Date.now();
+const serverNow = () => undefined;
+
+function mmss(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function Logo({ name, className }: { name: string; className?: string }) {
+  // Brand logos are static SVGs; unoptimized passthrough (no raster resizing).
+  return (
+    <Image
+      src={`/images/payment/${name}.svg`}
+      alt={name}
+      width={64}
+      height={24}
+      unoptimized
+      loading="lazy"
+      className={className ?? "h-6 w-auto"}
+    />
+  );
+}
+
 /**
- * Checkout step 3 — card-only, rendered at /booking/[code]/payments.
- *
- * The guest enters their card DIRECTLY on this page: a COMPONENTS-mode Xendit
- * Payment Session (CARDS channel) is created server-side, its components_sdk_key
- * initializes the xendit-components-web SDK, and the SDK renders Xendit's
- * hosted card fields inline (card data never touches our server — PCI-safe).
- * 3DS runs in the SDK's action modal. On success the SDK fires session-complete;
- * we then settle server-side (resume) and navigate to the booking Result.
- *
- * PayPal is retired from checkout (international-card guests are the target).
- * When the gateway is not configured the page shows "temporarily unavailable".
+ * Checkout step 3 — "Payment" (tondest-style): a countdown-bound accordion of
+ * Credit Card (Xendit embedded COMPONENTS, card fields inline) and PayPal
+ * (Orders v2 approval redirect). The guest has 5 minutes (deadlineAt) to pay;
+ * past it the page locks and the server cancels the live gateway session.
  */
 export function PaymentStep({
   bookingCode,
   totalUsd,
   chargeAmountIdr,
+  chargeAmountUsd,
   cardConfigured,
+  paypalConfigured,
   pendingProvider,
+  deadlineAt,
 }: PaymentStepProps) {
   const router = useRouter();
-  const heading = useRef<HTMLHeadingElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const sdkRef = useRef<XenditComponents | null>(null);
   const startedRef = useRef(false);
+  const expiredNotifiedRef = useRef(false);
 
+  const initialMethod: Method =
+    pendingProvider === "PAYPAL"
+      ? "paypal"
+      : pendingProvider === "XENDIT"
+        ? "card"
+        : cardConfigured
+          ? "card"
+          : "paypal";
+  const [method, setMethod] = useState<Method>(initialMethod);
+  const [openMethod, setOpenMethod] = useState<Method | null>(initialMethod);
   const [sdkKey, setSdkKey] = useState<string | null>(null);
-  const [phase, setPhase] = useState<Phase>(cardConfigured ? "loading" : "idle");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [ready, setReady] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [message, setMessage] = useState("");
-  const [backPending, startBackTransition] = useTransition();
 
   const apiUrl = "/api/bookings/" + bookingCode;
   const parentUrl = bookingPath(bookingCode);
-  const hasPendingPayment = pendingProvider !== null;
+  const deadline = deadlineAt ? Date.parse(deadlineAt) : null;
+  const now = useSyncExternalStore(tickSubscribe, nowSnapshot, serverNow);
+  const remaining = deadline !== null && now !== undefined ? deadline - now : null;
+  const expired = remaining !== null && remaining <= 0;
 
-  // Returning from a longer form preserves scroll; jump back to the top.
-  useEffect(() => {
-    const title = heading.current;
-    if (title && title.getBoundingClientRect().top < 0) {
-      window.scrollTo(0, 0);
-      title.focus({ preventScroll: true });
-    }
-  }, []);
-
-  // Settle server-side (the webhook may lag the SDK's session-complete) and
-  // move to the booking Result. Navigating to the parent is always safe: paid
-  // → Result; still payable → it bounces back here with a fresh quote.
   const finalize = useCallback(async () => {
     try {
       await fetch(apiUrl + "/payment", {
@@ -84,24 +118,23 @@ export function PaymentStep({
         body: JSON.stringify({ method: "card", amountIdr: chargeAmountIdr }),
       });
     } catch {
-      // The parent page's resume/poll converges even if this call dropped.
+      // parent resume/poll converges
     }
     router.replace(parentUrl);
   }, [apiUrl, chargeAmountIdr, parentUrl, router]);
 
-  // Create (or resume) the card session and hand its SDK key to the SDK effect.
-  const start = useCallback(async () => {
+  const startCard = useCallback(async () => {
     setPhase("loading");
     setMessage("");
     setReady(false);
     try {
-      const response = await fetch(apiUrl + "/payment", {
+      const res = await fetch(apiUrl + "/payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ method: "card", amountIdr: chargeAmountIdr }),
       });
-      const data = await response.json();
-      if (!response.ok) {
+      const data = await res.json();
+      if (!res.ok) {
         setMessage(data.error || "Could not start payment.");
         setPhase("idle");
         return;
@@ -122,18 +155,29 @@ export function PaymentStep({
     }
   }, [apiUrl, chargeAmountIdr, parentUrl, router]);
 
-  // Auto-start on mount so the card form is ready to fill immediately.
+  // Auto-open the card form on mount when card is the initial method.
   useEffect(() => {
-    if (!cardConfigured || startedRef.current) return;
+    if (initialMethod !== "card" || !cardConfigured || expired) return;
+    if (startedRef.current) return;
     startedRef.current = true;
-    void start();
-  }, [cardConfigured, start]);
+    void startCard();
+  }, [initialMethod, cardConfigured, expired, startCard]);
 
-  // SDK lifecycle — keyed on the session key. Dynamic import keeps the SDK out
-  // of SSR; listeners are attached before any submit; cleanup aborts and
-  // removes them (React Strict Mode safe via the disposed guard + ref).
+  // When the window closes, tell the server once so it cancels the live
+  // gateway session (nothing chargeable outlives the 5-minute limit).
+  useEffect(() => {
+    if (!expired || expiredNotifiedRef.current) return;
+    expiredNotifiedRef.current = true;
+    void fetch(apiUrl + "/payment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ method: "card", amountIdr: chargeAmountIdr }),
+    }).catch(() => {});
+  }, [expired, apiUrl, chargeAmountIdr]);
+
+  // Xendit SDK lifecycle for the embedded card form.
   useLayoutEffect(() => {
-    if (!sdkKey) return;
+    if (!sdkKey || expired) return;
     let disposed = false;
     let sdk: XenditComponents | null = null;
     const removers: Array<() => void> = [];
@@ -173,8 +217,6 @@ export function PaymentStep({
         setPhase("idle");
       });
       on("fatal-error", (ev) => {
-        // Developer detail to the console (never shown to guests); the SDK's
-        // localized user message is shown when it provides one.
         console.error("[xendit-components] fatal-error:", ev.message);
         setMessage(
           ev.userErrorMessage?.join(" ") ||
@@ -191,16 +233,16 @@ export function PaymentStep({
         try {
           sdk.abortSubmission();
         } catch {
-          // submission already closed
+          // already closed
         }
       }
       sdkRef.current = null;
     };
-  }, [sdkKey, finalize]);
+  }, [sdkKey, expired, finalize]);
 
-  // Fallback poll: a webhook may settle the booking while the guest idles.
+  // Fallback poll: webhook may settle while the guest idles.
   useEffect(() => {
-    if (!sdkKey) return;
+    if (!sdkKey && pendingProvider === null) return;
     let polls = 0;
     const timer = setInterval(async () => {
       if (++polls >= 40) {
@@ -208,24 +250,33 @@ export function PaymentStep({
         return;
       }
       try {
-        const response = await fetch(apiUrl + "/status", { cache: "no-store" });
-        if (!response.ok) return;
-        const status = await response.json();
-        if (
-          status.bookingStatus !== "PENDING" ||
-          status.paymentStatus !== "PENDING"
-        ) {
+        const res = await fetch(apiUrl + "/status", { cache: "no-store" });
+        if (!res.ok) return;
+        const s = await res.json();
+        if (s.bookingStatus !== "PENDING" || s.paymentStatus !== "PENDING") {
           clearInterval(timer);
           router.replace(parentUrl);
         }
       } catch {
-        // The next poll or a manual refresh will retry.
+        // next poll retries
       }
     }, 3000);
     return () => clearInterval(timer);
-  }, [sdkKey, apiUrl, parentUrl, router]);
+  }, [sdkKey, pendingProvider, apiUrl, parentUrl, router]);
 
-  function handlePay() {
+  function selectMethod(m: Method) {
+    setMethod(m);
+    setOpenMethod(openMethod === m ? null : m);
+    setMessage("");
+    if (m === "card") {
+      if (cardConfigured && !expired && !sdkKey) void startCard();
+    } else {
+      setSdkKey(null);
+      setPhase("idle");
+    }
+  }
+
+  function payCard() {
     setMessage("");
     const sdk = sdkRef.current;
     if (!sdk) return;
@@ -237,108 +288,197 @@ export function PaymentStep({
     }
   }
 
-  function handleBack() {
-    startBackTransition(async () => {
-      await backToDetails(bookingCode);
-    });
+  async function payPaypal() {
+    setOpening(true);
+    setMessage("");
+    try {
+      const res = await fetch(apiUrl + "/payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          method: "paypal",
+          amountUsdCents: Math.round(chargeAmountUsd * 100),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) setMessage(data.error || "Could not start payment.");
+      else if (data.refresh) router.replace(parentUrl);
+      else if (data.redirectUrl) {
+        window.location.assign(data.redirectUrl);
+        return;
+      }
+    } catch {
+      setMessage("Could not connect. Please try again.");
+    }
+    setOpening(false);
   }
 
-  const busy = phase === "loading" || phase === "submitting";
+  const busy = phase === "loading" || phase === "submitting" || opening;
+  const methods: { id: Method; label: string; configured: boolean }[] = [
+    { id: "card", label: "Credit Card", configured: cardConfigured },
+    { id: "paypal", label: "PayPal", configured: paypalConfigured },
+  ];
 
   return (
-    <section className="form-panel">
-      <h2
-        ref={heading}
-        tabIndex={-1}
-        className="font-display text-xl font-semibold text-navy-900 outline-none"
-      >
-        Pay by Credit / Debit Card
-      </h2>
-      <p className="mt-1 text-sm text-navy-900/60">
-        Enter your card details below — Visa, Mastercard, AMEX or JCB. You may
-        be asked to verify the payment with your bank (3-D Secure).
+    <section>
+      <h2 className="font-display text-2xl font-bold text-navy-900">Payment</h2>
+      <p className="mt-1 text-sm text-slate-600">
+        Select a payment method and complete your payment within the time
+        limit.
       </p>
 
-      {!cardConfigured ? (
-        <p role="status" className="mt-5 text-sm text-amber-800">
-          Card payment is temporarily unavailable. No payment has been taken.
+      {remaining !== null && (
+        <div
+          className={`mt-4 flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold ${
+            expired
+              ? "bg-red-50 text-red-700"
+              : "bg-amber-50 text-amber-800"
+          }`}
+          role="status"
+        >
+          <span className="flex items-center gap-2">
+            <span aria-hidden>⏱</span>
+            {expired ? "Payment time expired" : "Remaining payment time"}
+          </span>
+          <span className="font-mono text-base">
+            {now === undefined ? "--:--" : mmss(remaining)}
+          </span>
+        </div>
+      )}
+
+      {expired ? (
+        <p role="alert" className="mt-4 text-sm text-red-700">
+          The 5-minute payment window has closed. This order can no longer be
+          paid. You can cancel it below or create a new booking.
         </p>
       ) : (
-        <>
-          <div
-            ref={mountRef}
-            className="xendit-card-mount mt-5"
-            aria-live="polite"
-          />
-          {phase === "loading" && (
-            <p className="mt-3 text-sm text-slate-500">
-              Loading secure card form…
-            </p>
-          )}
-          {phase === "idle" && message && (
-            <button
-              type="button"
-              onClick={() => void start()}
-              className="checkout-next mt-4"
-            >
-              Try card payment again
-            </button>
-          )}
-        </>
+        <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {methods.map((option) => (
+            <div key={option.id} className="border-b border-slate-200 last:border-b-0">
+              <button
+                type="button"
+                aria-expanded={openMethod === option.id}
+                onClick={() => selectMethod(option.id)}
+                className="flex w-full items-center justify-between bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-navy-900 transition hover:bg-slate-100"
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    aria-hidden
+                    className={`grid size-4 place-items-center rounded-full border ${
+                      method === option.id
+                        ? "border-blue-600"
+                        : "border-slate-300"
+                    }`}
+                  >
+                    {method === option.id && (
+                      <span className="size-2 rounded-full bg-blue-600" />
+                    )}
+                  </span>
+                  {option.label}
+                  {option.id === "card" && (
+                    <span className="flex items-center gap-1.5">
+                      <Logo name="visa" className="h-4 w-auto" />
+                      <Logo name="mastercard" className="h-4 w-auto" />
+                      <Logo name="amex" className="h-4 w-auto" />
+                    </span>
+                  )}
+                  {option.id === "paypal" && (
+                    <Logo name="paypal" className="h-4 w-auto" />
+                  )}
+                </span>
+                <span aria-hidden>{openMethod === option.id ? "▲" : "▼"}</span>
+              </button>
+
+              {openMethod === option.id && (
+                <div className="bg-white px-4 py-4">
+                  {!option.configured ? (
+                    <p className="text-sm text-slate-500">
+                      {option.label} —{" "}
+                      <span className="font-semibold">
+                        temporarily unavailable
+                      </span>
+                    </p>
+                  ) : option.id === "card" ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {CARD_LOGOS.map((n) => (
+                          <Logo key={n} name={n} className="h-6 w-auto" />
+                        ))}
+                      </div>
+                      <p className="mt-2 text-xs text-slate-500">
+                        Payment can be made by credit card. Various cards
+                        accepted. *The following credit cards are available.
+                      </p>
+                      <div ref={mountRef} className="xendit-card-mount mt-3" />
+                      {phase === "loading" && (
+                        <p className="mt-2 text-sm text-slate-500">
+                          Loading secure card form…
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={payCard}
+                        disabled={!ready || busy}
+                        className="checkout-next mt-4"
+                      >
+                        {phase === "submitting" ? "Processing…" : "Pay now"}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Logo name="paypal" className="h-8 w-auto" />
+                      <p className="mt-3 text-sm text-slate-600">
+                        Pay with your PayPal balance or a linked card. You will
+                        be redirected to PayPal to approve the payment, then
+                        returned here automatically.
+                      </p>
+                      <dl className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
+                        <div className="flex justify-between font-semibold">
+                          <dt>Pay with PayPal (USD)</dt>
+                          <dd>{formatUsd(chargeAmountUsd)}</dd>
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          PayPal converts to your own currency at its exchange
+                          rate.
+                        </p>
+                      </dl>
+                      <button
+                        type="button"
+                        onClick={() => void payPaypal()}
+                        disabled={busy}
+                        className="checkout-next mt-4"
+                      >
+                        {opening ? "Opening PayPal…" : "Pay with PayPal"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       )}
 
-      <dl className="my-5 space-y-3 rounded-2xl bg-slate-50 p-4 text-sm">
-        <div className="flex justify-between">
-          <dt>Booking total (incl. add-ons)</dt>
-          <dd>{formatUsd(totalUsd)}</dd>
-        </div>
-        <div className="flex justify-between font-semibold">
-          <dt>Pay in IDR</dt>
-          <dd>{formatIdr(chargeAmountIdr)}</dd>
-        </div>
-        <p className="text-xs text-slate-500">
-          Your card is charged in IDR; your bank converts it to your own
-          currency at its exchange rate.
-        </p>
-      </dl>
+      <p className="mt-3 text-xs text-slate-500">
+        By proceeding, I agree to the Terms of Use and Privacy Policy.
+      </p>
 
-      {hasPendingPayment && phase !== "submitting" && (
-        <p role="status" className="text-sm text-slate-600">
-          Waiting for the payment provider to confirm. If you already paid,
-          check My Booking before trying again.
-        </p>
-      )}
       {message && (
         <p role="alert" className="mt-3 text-sm text-red-700">
           {message}
         </p>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={handleBack}
-          disabled={backPending || busy}
-          className="rounded-full border border-ivory-300 px-5 py-3 text-sm font-semibold text-navy-900 transition hover:border-blue-300 hover:text-blue-700"
-        >
-          {backPending ? "Loading…" : "← Back"}
-        </button>
-        {cardConfigured && (phase === "form" || phase === "submitting") && (
-          <button
-            type="button"
-            onClick={handlePay}
-            disabled={!ready || busy}
-            className="primary-action min-w-48 flex-1 sm:flex-none"
-          >
-            {phase === "submitting"
-              ? "Processing…"
-              : `Pay ${formatIdr(chargeAmountIdr)}`}
-          </button>
-        )}
-      </div>
-      <p className="mt-3 text-center text-xs text-slate-500 sm:text-left">
-        Full payment — no deposit. Card details are handled securely by Xendit.
-      </p>
+      <dl className="mt-4 space-y-2 rounded-2xl bg-slate-50 p-4 text-sm">
+        <div className="flex justify-between">
+          <dt>Booking total (incl. add-ons)</dt>
+          <dd>{formatUsd(totalUsd)}</dd>
+        </div>
+        <div className="flex justify-between font-semibold">
+          <dt>Pay in IDR (card)</dt>
+          <dd>{formatIdr(chargeAmountIdr)}</dd>
+        </div>
+      </dl>
     </section>
   );
 }
