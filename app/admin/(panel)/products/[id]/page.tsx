@@ -1,16 +1,19 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AddonManager } from "@/components/admin/addon-manager";
 import { CarEditor } from "@/components/admin/car-editor";
 import { ImageManager } from "@/components/admin/image-manager";
 import {
   ProductForm,
   type ProductFormValues,
 } from "@/components/admin/product-form";
+import {
+  ProductAddonAttach,
+  type AttachedAddon,
+} from "@/components/admin/product-addon-attach";
 import { TourManager, type AdminTourData } from "@/components/admin/tour-manager";
 import { requireAdmin } from "@/lib/auth-guard";
-import { getAdminProduct } from "@/lib/admin-data";
+import { getAdminProduct, getProductAddonAttachmentData } from "@/lib/admin-data";
 import { prisma } from "@/lib/prisma";
 
 interface Props {
@@ -29,12 +32,13 @@ async function EditProductForm({ params }: Props) {
   await requireAdmin();
   const { id } = await params;
 
-  const [product, airports] = await Promise.all([
+  const [product, airports, attachment] = await Promise.all([
     getAdminProduct(id),
     prisma.airport.findMany({
       orderBy: { code: "asc" },
       select: { id: true, code: true, city: true },
     }),
+    getProductAddonAttachmentData(id),
   ]);
   if (!product) notFound();
 
@@ -62,16 +66,11 @@ async function EditProductForm({ params }: Props) {
     sortOrder: String(product.sortOrder),
   };
 
-  const addonRows = product.addons.map((addon) => ({
-    id: addon.id,
-    name: addon.name,
-    description: addon.description,
-    priceUsd: Number(addon.priceUsd),
-    pricing: addon.pricing,
-    groupName: addon.groupName,
-    selectMode: addon.group?.selectMode ?? "MULTIPLE" as const,
-    isActive: addon.isActive,
-    sortOrder: addon.sortOrder,
+  const attached: AttachedAddon[] = attachment.links.map((link) => ({
+    masterId: link.masterId,
+    priceUsd: link.priceUsd,
+    sortOrder: link.sortOrder,
+    master: link.master,
   }));
 
   // Tour extension — only TOUR_PACKAGE products get the editor. Plain DTOs:
@@ -157,7 +156,11 @@ async function EditProductForm({ params }: Props) {
         />
       )}
       <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <AddonManager productId={product.id} addons={addonRows} />
+        <ProductAddonAttach
+          productId={product.id}
+          masters={attachment.masters}
+          attached={attached}
+        />
       </div>
     </div>
   );

@@ -10,7 +10,7 @@ import {
   DEFAULT_PHONE_COUNTRY_CODE,
   PHONE_COUNTRY_CODE_VALUES,
 } from "@/lib/phone-codes";
-import { activeAddons } from "@/lib/addon-catalog";
+import { activeAddonLinks } from "@/lib/addon-catalog";
 import { addonSelectionSchema, quoteBooking } from "@/lib/addon-selection";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { AddonSelectionItem } from "@/lib/booking-pricing";
@@ -52,7 +52,7 @@ export async function saveAddonSelection(
       product: {
         select: {
           category: true,
-          addons: activeAddons,
+          addons: activeAddonLinks,
         },
       },
       payments: {
@@ -307,7 +307,11 @@ export async function saveBookingDetails(
         select: {
           minAdvanceHours: true,
           category: true,
-          addons: { where: { isActive: true }, select: { id: true }, take: 1 },
+          addons: {
+            where: { master: { isActive: true } },
+            select: { masterId: true },
+            take: 1,
+          },
         },
       },
       addons: { select: { id: true }, take: 1 },

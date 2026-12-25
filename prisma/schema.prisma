@@ -97,11 +97,10 @@ model Product {
   exclusions       String[]     @default([])
   importantInfo    String[]     @default([])
   images           ProductImage[]
-  addons           ServiceAddon[]
+  addons           ProductAddon[]
   // Present only for category CAR_RENTAL (vehicle specs + rental packages).
   carProfile       CarProfile?
   carPackages      CarPackage[]
-  addonGroups      AddonGroup[]
   bookings         Booking[]
   // 1-1 tour extension (see TourPackageInfo below); null for non-tour products.
   tourInfo         TourPackageInfo?
@@ -131,40 +130,43 @@ enum AddonSelectMode {
   SINGLE
 }
 
-model AddonGroup {
-  productId  String
-  product    Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
-  name       String
-  selectMode AddonSelectMode @default(MULTIPLE)
-  services   ServiceAddon[]
-
-  @@id([productId, name])
-  @@map("addon_groups")
-}
-
-// Optional extras a guest can tick on top of a service (dynamic, priced).
-// Managed per product in the admin panel; prices stored in USD like products.
-model ServiceAddon {
-  id          String       @id @default(cuid())
-  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
-  productId   String
+// Global master add-on catalog: one definition, many products attach to it.
+// Group headings live ON the master (groupName + selectMode); saving one
+// member of a group syncs selectMode across the whole group.
+model AddonMaster {
+  id          String          @id @default(cuid())
   name        String
   description String?
-  priceUsd    Decimal      @db.Decimal(10, 2)
-  pricing     AddonPricing @default(PER_BOOKING)
-  // Collapsible group heading in the "Additional Service" checkout step
-  // (tondest-style, e.g. "Other Service", "Airport Transfer").
+  priceUsd    Decimal         @db.Decimal(10, 2) // default price (USD)
+  pricing     AddonPricing    @default(PER_BOOKING)
   groupName   String?
-  group       AddonGroup? @relation(fields: [productId, groupName], references: [productId, name], onDelete: NoAction)
-  // Quantity is unlimited — guests step it with −/+ buttons. Zero means unselected.
-  isActive    Boolean      @default(true)
-  sortOrder   Int          @default(0)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  selectMode  AddonSelectMode @default(MULTIPLE)
+  isActive    Boolean         @default(true)
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  productLinks  ProductAddon[]
   bookingAddons BookingAddon[]
 
-  @@index([productId, isActive])
-  @@map("service_addons")
+  @@index([isActive, sortOrder])
+  @@map("addon_masters")
+}
+
+// Paste: which master add-ons a product offers, with thin per-product
+// overrides (display order + optional price override; null = master price).
+model ProductAddon {
+  productId String
+  masterId  String
+  product   Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  master    AddonMaster @relation(fields: [masterId], references: [id], onDelete: Cascade)
+  priceUsd  Decimal?    @db.Decimal(10, 2)
+  sortOrder Int         @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@id([productId, masterId])
+  @@index([masterId])
+  @@map("product_addons")
 }
 
 // ---------------------------------------------------------------------------
@@ -319,12 +321,12 @@ model BookingAddon {
   id           String        @id @default(cuid())
   booking      Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   bookingId    String
-  addon        ServiceAddon? @relation(fields: [addonId], references: [id], onDelete: SetNull)
+  addon        AddonMaster?  @relation(fields: [addonId], references: [id], onDelete: SetNull)
   addonId      String?
-  name         String // snapshot of ServiceAddon.name
+  name         String // snapshot of AddonMaster.name
   groupName    String?
   pricing      AddonPricing // snapshot of how the price applied
-  unitPriceUsd Decimal      @db.Decimal(10, 2) // snapshot of ServiceAddon.priceUsd
+  unitPriceUsd Decimal      @db.Decimal(10, 2) // snapshot of the effective (override or master) price
   quantity     Int // billable units = selected Qty × passenger count for PER_PERSON, selected Qty otherwise
 
   @@index([bookingId])

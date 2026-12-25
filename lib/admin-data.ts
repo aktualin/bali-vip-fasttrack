@@ -126,7 +126,8 @@ export async function getAdminProduct(id: string) {
     include: {
       images: { orderBy: { order: "asc" } },
       airport: true,
-      addons: { include: { group: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+      // Add-ons come from getProductAddonAttachmentData (master catalog +
+      // links) — no include needed here.
       // 1-1 tour extension (null for non-tour products); stops/tiers come
       // pre-sorted so the admin editor renders in public order.
       tourInfo: {
@@ -177,16 +178,16 @@ export async function getAdminBooking(id: string) {
 }
 
 /* ---------------------------------------------------------------- */
-/* Cross-product add-on admin                                          */
+/* Add-on MASTER catalog admin                                         */
 /* ---------------------------------------------------------------- */
 
-export interface AdminAddonFilter {
-  category?: string;
-  productId?: string;
+export interface AdminAddonMasterFilter {
+  groupName?: string;
+  search?: string;
   active?: "all" | "active" | "inactive";
 }
 
-export type AdminAddonListItem = {
+export type AdminAddonMasterItem = {
   id: string;
   name: string;
   description: string | null;
@@ -196,68 +197,24 @@ export type AdminAddonListItem = {
   selectMode: "MULTIPLE" | "SINGLE";
   isActive: boolean;
   sortOrder: number;
-  product: { id: string; name: string; slug: string; category: string };
+  /** How many products currently paste this master. */
+  linkedProducts: number;
 };
 
-/** All add-ons across products, paginated + filtered (Decimal → number). */
-export async function getAdminAddons(
-  { page, perPage }: PageOptions,
-  filter: AdminAddonFilter = {},
-) {
-  const where = {
-    product: {
-      ...serviceScope,
-      ...(filter.category ? { category: filter.category as never } : {}),
-      ...(filter.productId ? { id: filter.productId } : {}),
-    },
-    ...(filter.active === "active"
-      ? { isActive: true }
-      : filter.active === "inactive"
-        ? { isActive: false }
-        : {}),
-  } as const;
-  const [rows, total] = await Promise.all([
-    prisma.serviceAddon.findMany({
-      where,
-      orderBy: [
-        { product: { name: "asc" } },
-        { sortOrder: "asc" },
-        { name: "asc" },
-      ],
-      ...pageToSkipTake(page, perPage),
-      include: {
-        product: { select: { id: true, name: true, slug: true, category: true } },
-        group: { select: { selectMode: true } },
-      },
-    }),
-    prisma.serviceAddon.count({ where }),
-  ]);
-  const items: AdminAddonListItem[] = rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    priceUsd: Number(row.priceUsd),
-    pricing: row.pricing,
-    groupName: row.groupName,
-    selectMode: row.group?.selectMode ?? "MULTIPLE",
-    isActive: row.isActive,
-    sortOrder: row.sortOrder,
-    product: row.product,
-  }));
-  return { items, total };
-}
-
-export async function getAdminAddonById(id: string) {
-  const row = await prisma.serviceAddon.findUnique({
-    where: { id },
-    include: {
-      product: {
-        select: { id: true, name: true, slug: true, category: true },
-      },
-      group: { select: { selectMode: true } },
-    },
-  });
-  if (!row) return null;
+function masterItem(
+  row: {
+    id: string;
+    name: string;
+    description: string | null;
+    priceUsd: unknown;
+    pricing: "PER_BOOKING" | "PER_PERSON";
+    groupName: string | null;
+    selectMode: "MULTIPLE" | "SINGLE";
+    isActive: boolean;
+    sortOrder: number;
+  },
+  linkedProducts: number,
+): AdminAddonMasterItem {
   return {
     id: row.id,
     name: row.name,
@@ -265,25 +222,82 @@ export async function getAdminAddonById(id: string) {
     priceUsd: Number(row.priceUsd),
     pricing: row.pricing,
     groupName: row.groupName,
-    selectMode: row.group?.selectMode ?? ("MULTIPLE" as const),
+    selectMode: row.selectMode,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
-    productId: row.productId,
-    product: row.product,
+    linkedProducts,
   };
 }
 
-/** Shape of the single-row edit payload (AdminAddonEditForm). */
-export type AdminAddonEdit = NonNullable<Awaited<ReturnType<typeof getAdminAddonById>>>;
+/** The master catalog, paginated + filtered by group/status/name (Decimal → number). */
+export async function getAdminAddonMasters(
+  { page, perPage }: PageOptions,
+  filter: AdminAddonMasterFilter = {},
+) {
+  const where = {
+    ...(filter.groupName ? { groupName: filter.groupName } : {}),
+    ...(filter.search ? { name: { contains: filter.search } } : {}),
+    ...(filter.active === "active"
+      ? { isActive: true }
+      : filter.active === "inactive"
+        ? { isActive: false }
+        : {}),
+  } as const;
+  const [rows, total] = await Promise.all([
+    prisma.addonMaster.findMany({
+      where,
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      ...pageToSkipTake(page, perPage),
+      include: { _count: { select: { productLinks: true } } },
+    }),
+    prisma.addonMaster.count({ where }),
+  ]);
+  return {
+    items: rows.map((row) => masterItem(row, row._count.productLinks)),
+    total,
+  };
+}
 
-/** Product dropdown for the add-on filter/form (plain strings, no Decimal). */
-export async function getAdminProductOptions() {
-  const products = await prisma.product.findMany({
-    where: serviceScope,
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, category: true },
+/** Distinct group names for the filter dropdown. */
+export async function getAdminAddonGroupNames() {
+  const rows = await prisma.addonMaster.findMany({
+    where: { groupName: { not: null } },
+    select: { groupName: true },
+    distinct: ["groupName"],
+    orderBy: { groupName: "asc" },
   });
-  return products;
+  return rows
+    .map((row) => row.groupName)
+    .filter((name): name is string => Boolean(name));
+}
+
+/** Full master catalog + a product's current links, for the attach panel. */
+export async function getProductAddonAttachmentData(productId: string) {
+  const [masters, links] = await Promise.all([
+    prisma.addonMaster.findMany({
+      orderBy: [{ groupName: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
+      include: { _count: { select: { productLinks: true } } },
+    }),
+    prisma.productAddon.findMany({
+      where: { productId },
+      include: { master: { include: { _count: { select: { productLinks: true } } } } },
+      orderBy: [
+        { sortOrder: "asc" },
+        { master: { sortOrder: "asc" } },
+        { master: { name: "asc" } },
+      ],
+    }),
+  ]);
+  return {
+    masters: masters.map((master) => masterItem(master, master._count.productLinks)),
+    links: links.map((link) => ({
+      masterId: link.masterId,
+      priceUsd: link.priceUsd === null ? null : Number(link.priceUsd),
+      sortOrder: link.sortOrder,
+      master: masterItem(link.master, link.master._count.productLinks),
+    })),
+    attachedMasterIds: links.map((link) => link.masterId),
+  };
 }
 
 /* ---------------------------------------------------------------- */

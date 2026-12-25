@@ -172,7 +172,11 @@ export async function saveProduct(
   redirect(`/admin/products/${created.id}#addons`);
 }
 
-const addonSchema = z.object({
+/* ---------------------------------------------------------------- */
+/* Add-on MASTER catalog + product paste links                        */
+/* ---------------------------------------------------------------- */
+
+const addonMasterSchema = z.object({
   name: z.string().trim().min(2, "Name is too short").max(120),
   description: z.string().trim().max(1000).optional().or(z.literal("")),
   priceUsd: z.coerce.number().min(0).max(100000),
@@ -186,55 +190,123 @@ export interface AddonFormState {
   error: string | null;
 }
 
-/** Create or update a priced add-on on a product (addonId undefined = new). */
-export async function saveAddon(
-  productId: string,
-  addonId: string | undefined,
+async function findScopedProduct(productId: string) {
+  return prisma.product.findUnique({
+    where: { id: productId, ...serviceScope },
+    select: { id: true, slug: true },
+  });
+}
+
+/**
+ * Create or update a MASTER add-on (masterId undefined = new). The group's
+ * selectMode is synced across every master sharing the groupName, so the
+ * heading behaves identically on every product. Optional attachProductId
+ * pastes the (new) master onto a product in the same call (quick-create).
+ * Invalidates every linked product's cache tag — editing a master changes
+ * what N product pages show.
+ */
+export async function saveAddonMaster(
+  masterId: string | undefined,
+  attachProductId: string | undefined,
   _prevState: AddonFormState,
   formData: FormData,
 ): Promise<AddonFormState> {
   await requireAdmin();
 
-  const product = await prisma.product.findUnique({
-    where: { id: productId, ...serviceScope },
-    select: { id: true, slug: true },
-  });
-  if (!product) return { error: "Product not found." };
-
-  const parsed = addonSchema.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = addonMasterSchema.safeParse(
+    Object.fromEntries(formData.entries()),
+  );
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     return { error: `${first.path.join(".")}: ${first.message}` };
   }
   const data = parsed.data;
-  const addonData = {
-    productId: product.id,
+  const masterData = {
     name: data.name,
     description: normalizeRich(data.description) || null,
     priceUsd: data.priceUsd,
     pricing: data.pricing,
     groupName: data.groupName || null,
+    selectMode: data.selectMode,
     sortOrder: data.sortOrder,
     isActive: formData.get("isActive") === "on",
   };
 
+  let attach: { id: string; slug: string } | null = null;
+  if (attachProductId) {
+    attach = await findScopedProduct(attachProductId);
+    if (!attach) return { error: "Product not found." };
+  }
+
   await prisma.$transaction(async (tx) => {
+    const master = masterId
+      ? await tx.addonMaster.update({ where: { id: masterId }, data: masterData })
+      : await tx.addonMaster.create({ data: masterData });
     if (data.groupName) {
-      const group = { productId, name: data.groupName };
-      await tx.addonGroup.upsert({
-        where: { productId_name: group },
-        create: { ...group, selectMode: data.selectMode },
-        update: addonId ? { selectMode: data.selectMode } : {},
+      await tx.addonMaster.updateMany({
+        where: { groupName: data.groupName, id: { not: master.id } },
+        data: { selectMode: data.selectMode },
       });
     }
-    if (addonId) {
-      await tx.serviceAddon.update({
-        where: { id: addonId, productId },
-        data: addonData,
+    if (attach) {
+      await tx.productAddon.upsert({
+        where: { productId_masterId: { productId: attach.id, masterId: master.id } },
+        create: { productId: attach.id, masterId: master.id },
+        update: {},
       });
-    } else {
-      await tx.serviceAddon.create({ data: addonData });
     }
+  });
+  await invalidateMasters([masterId ?? null]);
+  if (attach) updateTag(`product:${attach.slug}`);
+  refresh();
+  return { error: null };
+}
+
+/** Bust TAG_PRODUCTS + every product slug a master is pasted onto. */
+async function invalidateMasters(masterIds: Array<string | null>) {
+  const ids = masterIds.filter((id): id is string => Boolean(id));
+  updateTag(TAG_PRODUCTS);
+  if (ids.length === 0) return;
+  const links = await prisma.productAddon.findMany({
+    where: { masterId: { in: ids } },
+    select: { product: { select: { slug: true } } },
+  });
+  for (const link of links) updateTag(`product:${link.product.slug}`);
+}
+
+/** Delete a master (cascades its paste links). Bookings keep snapshots. */
+export async function deleteAddonMaster(
+  masterId: string,
+): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const master = await prisma.addonMaster.findUnique({
+    where: { id: masterId },
+    include: { _count: { select: { productLinks: true } } },
+  });
+  if (!master) return { error: "Add-on not found." };
+  await invalidateMasters([masterId]);
+  await prisma.addonMaster.delete({ where: { id: masterId } });
+  updateTag(TAG_PRODUCTS);
+  refresh();
+  return { error: null };
+}
+
+/** Paste: attach an active master to a product. */
+export async function attachAddon(
+  productId: string,
+  masterId: string,
+): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const [product, master] = await Promise.all([
+    findScopedProduct(productId),
+    prisma.addonMaster.findUnique({ where: { id: masterId }, select: { id: true } }),
+  ]);
+  if (!product) return { error: "Product not found." };
+  if (!master) return { error: "Master add-on not found." };
+  await prisma.productAddon.upsert({
+    where: { productId_masterId: { productId: product.id, masterId } },
+    create: { productId: product.id, masterId },
+    update: {},
   });
   updateTag(TAG_PRODUCTS);
   updateTag(`product:${product.slug}`);
@@ -242,20 +314,73 @@ export async function saveAddon(
   return { error: null };
 }
 
-export async function deleteAddon(
-  addonId: string,
+/** Un-paste a master from a product (snapshot history untouched). */
+export async function detachAddon(
+  productId: string,
+  masterId: string,
 ): Promise<{ error: string | null }> {
   await requireAdmin();
-  const addon = await prisma.serviceAddon.findUnique({
-    where: { id: addonId },
-    include: { product: { select: { slug: true } } },
+  const product = await findScopedProduct(productId);
+  if (!product) return { error: "Product not found." };
+  await prisma.productAddon.deleteMany({
+    where: { productId: product.id, masterId },
   });
-  if (!addon) return { error: "Add-on not found." };
-  // Bookings keep a snapshot (BookingAddon), so deleting is safe: historic
-  // rows keep name/price via onDelete: SetNull.
-  await prisma.serviceAddon.delete({ where: { id: addonId } });
   updateTag(TAG_PRODUCTS);
-  updateTag(`product:${addon.product.slug}`);
+  updateTag(`product:${product.slug}`);
+  refresh();
+  return { error: null };
+}
+
+/** Per-product price override. Empty field clears it (back to master price). */
+export async function setAddonPriceOverride(
+  productId: string,
+  masterId: string,
+  formData: FormData,
+): Promise<void> {
+  await requireAdmin();
+  const product = await findScopedProduct(productId);
+  if (!product) return;
+  const raw = String(formData.get("override") ?? "").trim();
+  let price: number | null = null;
+  if (raw) {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100000) return;
+    price = parsed;
+  }
+  await prisma.productAddon.updateMany({
+    where: { productId: product.id, masterId },
+    data: { priceUsd: price },
+  });
+  updateTag(TAG_PRODUCTS);
+  updateTag(`product:${product.slug}`);
+  refresh();
+}
+
+/** Paste-order per product: masterIds in desired display order (cover first). */
+export async function reorderProductAddons(
+  productId: string,
+  masterIds: string[],
+): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const product = await findScopedProduct(productId);
+  if (!product) return { error: "Product not found." };
+  const links = await prisma.productAddon.findMany({
+    where: { productId: product.id },
+    select: { masterId: true },
+  });
+  const known = new Set(links.map((link) => link.masterId));
+  const sorted = masterIds.filter((id) => known.has(id));
+  for (const link of links) if (!sorted.includes(link.masterId)) sorted.push(link.masterId);
+  await prisma.$transaction(
+    sorted.map((masterId, sortOrder) =>
+      prisma.productAddon.updateMany({
+        where: { productId: product.id, masterId },
+        data: { sortOrder },
+      }),
+    ),
+  );
+  updateTag(TAG_PRODUCTS);
+  updateTag(`product:${product.slug}`);
   refresh();
   return { error: null };
 }

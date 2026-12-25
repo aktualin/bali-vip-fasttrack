@@ -1,6 +1,6 @@
 import "server-only";
 
-import { activeAddons } from "@/lib/addon-catalog";
+import { activeAddonLinks } from "@/lib/addon-catalog";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -25,7 +25,7 @@ export async function getBookingByCode(code: string) {
           carProfile: { select: { area: true } },
           // Active catalog add-ons drive the "Additional Service" step; the
           // request-time read (never cached) keeps it fresh after admin edits.
-          addons: activeAddons,
+          addons: activeAddonLinks,
         },
       },
     },

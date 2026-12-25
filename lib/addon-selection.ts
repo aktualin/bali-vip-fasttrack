@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { activeAddons, addonOption } from "./addon-catalog";
+import { activeAddonLinks, addonOption } from "./addon-catalog";
 import {
   passengerCount,
   priceAddons,
@@ -22,7 +22,7 @@ export const addonSelectionSchema = z
   .max(50);
 
 type ProductWithAddons = Prisma.ProductGetPayload<{
-  select: { category: true; addons: typeof activeAddons };
+  select: { category: true; addons: typeof activeAddonLinks };
 }>;
 
 /** Authoritative quote, using the booking's original rates on edits. */
