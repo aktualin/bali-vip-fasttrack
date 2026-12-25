@@ -4,7 +4,7 @@ import { AdminsPanel } from "@/components/admin/admins-panel";
 import { AdminPagination } from "@/components/admin/pagination";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminUsers } from "@/lib/admin-data";
-import { parsePage, PER_PAGE } from "@/lib/pagination";
+import { ADMIN_PER_PAGE, parsePage } from "@/lib/pagination";
 
 interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -25,7 +25,7 @@ async function AdminsManagement({ searchParams }: Props) {
 
   const { items: admins, total } = await getAdminUsers({
     page,
-    perPage: PER_PAGE,
+    perPage: ADMIN_PER_PAGE,
   });
 
   return (
@@ -47,7 +47,7 @@ async function AdminsManagement({ searchParams }: Props) {
       />
       <AdminPagination
         page={page}
-        perPage={PER_PAGE}
+        perPage={ADMIN_PER_PAGE}
         total={total}
         pathname="/admin/admins"
         unitLabel="admins"

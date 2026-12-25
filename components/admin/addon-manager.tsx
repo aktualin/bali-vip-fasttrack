@@ -7,6 +7,7 @@ import {
   saveAddon,
   type AddonFormState,
 } from "@/app/admin/(panel)/products/actions";
+import { RichTextEditor } from "@/components/admin/rich-text-editor";
 
 export interface AdminAddonRow {
   id: string;
@@ -54,15 +55,13 @@ function AddonForm({
           className={`mt-1 w-full ${inputClass}`}
         />
       </label>
-      <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        Description (optional)
-        <input
+      <div className="sm:col-span-2">
+        <RichTextEditor
           name="description"
+          label="Description (optional)"
           defaultValue={addon?.description ?? ""}
-          placeholder="Shown under the name on the product page"
-          className={`mt-1 w-full ${inputClass}`}
         />
-      </label>
+      </div>
       <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
         Price (USD)
         <input

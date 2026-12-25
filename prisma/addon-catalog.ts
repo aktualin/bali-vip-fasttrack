@@ -1,5 +1,6 @@
 import { sampleRental } from "../lib/categories";
 import type { PrismaClient } from "../lib/generated/prisma/client";
+import { seedMediaUrl } from "./seed-media";
 
 const ADDONS: {
   slug: string;
@@ -190,7 +191,7 @@ export async function ensureAddonCatalog(db: PrismaClient) {
         country: "Indonesia",
         inclusions: [...inclusions],
         images: {
-          create: { url: `/images/home/${photo}.webp`, alt: trip.name },
+          create: { url: seedMediaUrl(`/images/home/${photo}.webp`), alt: trip.name },
         },
       },
     });
@@ -421,4 +422,114 @@ export async function ensureAddonCatalog(db: PrismaClient) {
     ]);
   }
   console.log(`Added ${services.length} catalog services`);
+
+  await ensureExampleAddons(db);
+}
+
+type ExampleAddon = {
+  name: string;
+  description: string;
+  priceUsd: number;
+  pricing: "PER_BOOKING" | "PER_PERSON";
+  groupName: string;
+  sortOrder: number;
+};
+
+/** House rule: every bookable product shows at least one priced example add-on. */
+const EXAMPLE_ADDONS: Record<string, ExampleAddon[]> = {
+  CAR_RENTAL: [
+    {
+      name: "Baby car seat",
+      description: "Infant seat fitted before pickup (0-3 years).",
+      priceUsd: 4,
+      pricing: "PER_BOOKING",
+      groupName: "Extras",
+      sortOrder: 0,
+    },
+    {
+      name: "Additional driver",
+      description: "A second licensed driver for long-day routes.",
+      priceUsd: 15,
+      pricing: "PER_BOOKING",
+      groupName: "Extras",
+      sortOrder: 1,
+    },
+    {
+      name: "Fuel cover",
+      description: "Return the car without stopping to refuel.",
+      priceUsd: 10,
+      pricing: "PER_BOOKING",
+      groupName: "Other Service",
+      sortOrder: 0,
+    },
+  ],
+  TOUR_PACKAGE: [
+    {
+      name: "Private group upgrade",
+      description: "Move this stop list to a private vehicle and guide.",
+      priceUsd: 25,
+      pricing: "PER_BOOKING",
+      groupName: "Upgrade",
+      sortOrder: 0,
+    },
+    {
+      name: "Photo & video package",
+      description: "An on-trip photographer edits a highlight set per person.",
+      priceUsd: 20,
+      pricing: "PER_PERSON",
+      groupName: "Extras",
+      sortOrder: 0,
+    },
+  ],
+  ACTIVITY: [
+    {
+      name: "Gear rental",
+      description: "Required gear for this activity, fitted on site.",
+      priceUsd: 10,
+      pricing: "PER_PERSON",
+      groupName: "Extras",
+      sortOrder: 0,
+    },
+  ],
+  AIRPORT_SERVICE: [
+    {
+      name: "Porter assistance",
+      description: "Porter carries luggage through check-in and security.",
+      priceUsd: 8,
+      pricing: "PER_BOOKING",
+      groupName: "Other Service",
+      sortOrder: 90,
+    },
+  ],
+};
+
+/**
+ * Backfill example add-ons for products the curated catalog above misses
+ * (e.g. the 21-car fleet only covered 5 slugs). Idempotent: products that
+ * already have at least one add-on are skipped.
+ */
+export async function ensureExampleAddons(db: PrismaClient) {
+  const products = await db.product.findMany({
+    where: { addons: { none: {} } },
+    select: { id: true, category: true },
+  });
+  let created = 0;
+  for (const product of products) {
+    const examples = EXAMPLE_ADDONS[product.category] ?? EXAMPLE_ADDONS.AIRPORT_SERVICE;
+    const groupNames = [...new Set(examples.map((item) => item.groupName))];
+    await db.addonGroup.createMany({
+      data: groupNames.map((name) => ({ productId: product.id, name })),
+      skipDuplicates: true,
+    });
+    await db.serviceAddon.createMany({
+      data: examples.map(({ groupName, ...row }) => ({
+        ...row,
+        productId: product.id,
+        groupName,
+      })),
+      skipDuplicates: true,
+    });
+    created += 1;
+  }
+  console.log(`Example add-ons added to ${created} products without any`);
 }

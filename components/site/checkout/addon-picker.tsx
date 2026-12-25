@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AddonOption, AddonSelectionItem } from "@/lib/booking-pricing";
 import { formatUsd } from "@/lib/format";
+import { RichTextContent } from "@/components/site/rich-text-content";
 
 export function AddonPicker({
   addons,
@@ -173,9 +174,11 @@ function AddonRow({
         </div>
       </div>
       {open && (
-        <p className="mt-3 rounded-lg bg-slate-50 px-4 py-3 text-[13px] text-slate-600">
-          {addon.description}
-        </p>
+        <RichTextContent
+          as="div"
+          value={addon.description}
+          className="rich-text mt-3 rounded-lg bg-slate-50 px-4 py-3 text-[13px] text-slate-600"
+        />
       )}
     </div>
   );

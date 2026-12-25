@@ -6,6 +6,7 @@ import {
   saveProduct,
   type ProductFormState,
 } from "@/app/admin/(panel)/products/actions";
+import { RichTextEditor } from "@/components/admin/rich-text-editor";
 
 export interface ProductFormAirport {
   id: string;
@@ -32,7 +33,6 @@ export interface ProductFormValues {
   inclusions: string;
   exclusions: string;
   importantInfo: string;
-  images: string;
   isActive: boolean;
   isFeatured: boolean;
   sortOrder: string;
@@ -231,18 +231,11 @@ export function ProductForm({
               className={inputClass}
             />
           </label>
-          <label className="block">
-            <span className={labelClass}>
-              Description * (blank line = new paragraph)
-            </span>
-            <textarea
-              name="description"
-              rows={6}
-              required
-              defaultValue={values.description}
-              className={inputClass}
-            />
-          </label>
+          <RichTextEditor
+            name="description"
+            label="Description *"
+            defaultValue={values.description}
+          />
           <label className="block">
             <span className={labelClass}>Inclusions (one per line)</span>
             <textarea
@@ -269,18 +262,6 @@ export function ProductForm({
               name="importantInfo"
               rows={4}
               defaultValue={values.importantInfo}
-              className={inputClass}
-            />
-          </label>
-          <label className="block">
-            <span className={labelClass}>
-              Images — url|alt (one per line, first = cover)
-            </span>
-            <textarea
-              name="images"
-              rows={3}
-              defaultValue={values.images}
-              placeholder="/images/products/fasttrack-departure-lounge-dps.svg|VIP fast track departure"
               className={inputClass}
             />
           </label>

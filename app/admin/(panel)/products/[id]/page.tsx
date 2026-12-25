@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AddonManager } from "@/components/admin/addon-manager";
 import { CarEditor } from "@/components/admin/car-editor";
+import { ImageManager } from "@/components/admin/image-manager";
 import {
   ProductForm,
   type ProductFormValues,
@@ -56,9 +57,6 @@ async function EditProductForm({ params }: Props) {
     inclusions: product.inclusions.join("\n"),
     exclusions: product.exclusions.join("\n"),
     importantInfo: product.importantInfo.join("\n"),
-    images: product.images
-      .map((image) => (image.alt ? `${image.url}|${image.alt}` : image.url))
-      .join("\n"),
     isActive: product.isActive,
     isFeatured: product.isFeatured,
     sortOrder: String(product.sortOrder),
@@ -114,6 +112,14 @@ async function EditProductForm({ params }: Props) {
       <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
         Edit product
       </h1>
+      <ImageManager
+        productId={product.id}
+        images={product.images.map((image) => ({
+          id: image.id,
+          url: image.url,
+          alt: image.alt,
+        }))}
+      />
       <ProductForm airports={airports} values={values} />
       {tour && (
         <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">

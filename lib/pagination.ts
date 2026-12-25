@@ -19,8 +19,15 @@
  * `window.history.replaceState` in handlers (never during render).
  */
 
-/** Default items per page across admin tables and public catalogs. */
+/** Public catalog page size (user-facing listings — infinite scroll + facets). */
 export const PER_PAGE = 12;
+
+/**
+ * Admin table page size. Kept SEPARATE from PER_PAGE so tightening the admin
+ * grids (max 5 rows/table per the panel spec) never shrinks the public
+ * catalog contract (activities/cars/infinite-scroll all rely on PER_PAGE=12).
+ */
+export const ADMIN_PER_PAGE = 5;
 
 export type SearchParamValue = string | string[] | undefined;
 

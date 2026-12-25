@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import type { Category } from "@/lib/generated/prisma/enums";
 import { bookingCapacity, categories } from "@/lib/categories";
 import { BookingPanel } from "@/components/site/booking-panel";
+import { RichText } from "@/components/site/rich-text";
 import { getProductBySlug } from "@/lib/catalog";
 
 export interface ProductProps {
@@ -123,10 +124,8 @@ async function ProductContent({
             <h2 className="font-display text-xl font-semibold text-navy-900">
               Overview
             </h2>
-            <div className="mt-3 space-y-3 text-sm leading-7 text-navy-900/65">
-              {product.description.split("\n\n").map((paragraph) => (
-                <p key={paragraph.slice(0, 40)}>{paragraph}</p>
-              ))}
+            <div className="mt-3 text-sm leading-7 text-navy-900/65">
+              <RichText value={product.description} />
             </div>
           </section>
 

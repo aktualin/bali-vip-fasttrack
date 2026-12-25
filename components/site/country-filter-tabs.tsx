@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { formatUsd } from "@/lib/format";
+import { sharedMediaUrl } from "@/lib/media-url";
 import type { ProductCardDTO } from "./product-card";
 
 export function CountryFilterTabs({
@@ -57,7 +58,7 @@ export function CountryFilterTabs({
             >
               <div className="relative aspect-[4/3] overflow-hidden bg-ivory-100">
                 <Image
-                  src={product.imageUrl || "/images/home/flight.webp"}
+                  src={product.imageUrl || sharedMediaUrl("home/flight.webp")}
                   alt=""
                   fill
                   unoptimized

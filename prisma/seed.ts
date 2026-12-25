@@ -2,6 +2,7 @@ import "dotenv/config";
 import { ensureAddonCatalog } from "./addon-catalog";
 import { ensureBaliCatalog } from "./bali-catalog";
 import { seedTours } from "./seed-tours";
+import { seedMediaUrl } from "./seed-media";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "bcryptjs";
@@ -445,7 +446,7 @@ async function seedCatalog() {
         sortOrder: product.sortOrder,
         isActive: true,
         images: {
-          create: [{ url: imageUrl.trim(), alt: altParts.join("|").trim() || null, order: 0 }],
+          create: [{ url: seedMediaUrl(imageUrl.trim()), alt: altParts.join("|").trim() || null, order: 0 }],
         },
       },
     });
@@ -1115,7 +1116,7 @@ async function seedCars() {
     await prisma.productImage.create({
       data: {
         productId: product.id,
-        url: `/images/cars/${car.image}`,
+        url: seedMediaUrl(`/images/cars/${car.image}`),
         alt: `${car.name} — ${car.vehicleClass} in ${car.city}`,
         order: 0,
       },

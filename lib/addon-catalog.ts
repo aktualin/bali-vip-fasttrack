@@ -3,6 +3,7 @@ import type {
   ServiceAddon,
   AddonGroup,
 } from "@/lib/generated/prisma/client";
+import { looksLikeHtml, sanitizeRichHtml } from "@/lib/richtext";
 import type { AddonOption } from "./booking-pricing";
 
 // Share the same relation filter and ordering between product pages, the
@@ -19,7 +20,13 @@ export function addonOption(
   return {
     id: row.id,
     name: row.name,
-    description: row.description,
+    // RTE content is sanitized HERE (server side) so client components (the
+    // checkout add-on picker) may render it as trusted HTML. Legacy plain
+    // text passes through untouched.
+    description:
+      row.description && looksLikeHtml(row.description)
+        ? sanitizeRichHtml(row.description)
+        : row.description,
     groupName: row.groupName,
     selectMode: row.group?.selectMode ?? "MULTIPLE",
     pricing: row.pricing,

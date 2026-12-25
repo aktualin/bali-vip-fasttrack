@@ -48,3 +48,6 @@ next-env.d.ts
 # local agent tooling
 .claude/
 skills-lock.json
+
+# Supabase CLI local state (login/link artifacts) — never commit
+supabase/.temp/
