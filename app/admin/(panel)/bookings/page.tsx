@@ -1,13 +1,26 @@
-import Link from "next/link";
 import { Suspense } from "react";
+import Link from "next/link";
 
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { AdminPagination } from "@/components/admin/pagination";
 import { StatusBadge } from "@/components/site/status-badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminBookings } from "@/lib/admin-data";
 import type { BookingStatus } from "@/lib/generated/prisma/enums";
 import { formatDateTime, formatUsd, passengerBreakdown } from "@/lib/format";
 import { ADMIN_PER_PAGE, parsePage } from "@/lib/pagination";
+import { cn } from "@/lib/utils";
 
 const STATUS_TABS: { value: BookingStatus | "ALL"; label: string }[] = [
   { value: "ALL", label: "All" },
@@ -24,11 +37,18 @@ interface Props {
 
 export default function AdminBookingsPage(props: Props) {
   return (
-    <Suspense
-      fallback={<p className="text-sm text-zinc-500">Loading bookings…</p>}
-    >
-      <BookingsList searchParams={props.searchParams} />
-    </Suspense>
+    <div className="space-y-6">
+      <Suspense
+        fallback={
+          <>
+            <Skeleton className="h-10 w-40" />
+            <Skeleton className="h-64 rounded-xl" />
+          </>
+        }
+      >
+        <BookingsList searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -48,106 +68,115 @@ async function BookingsList({ searchParams }: Props) {
   );
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-        Bookings
-      </h1>
+    <>
+      <AdminPageHeader
+        title="Bookings"
+        description="Guest bookings across all products."
+      />
 
-      <div className="flex flex-wrap gap-2">
-        {STATUS_TABS.map((tab) => (
-          <Link
-            key={tab.value}
-            href={
-              tab.value === "ALL"
-                ? "/admin/bookings"
-                : `/admin/bookings?status=${tab.value}`
-            }
-            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-              status === tab.value
-                ? "bg-sky-600 text-white"
-                : "border border-zinc-300 text-zinc-600 hover:border-sky-600 hover:text-sky-600 dark:border-zinc-700 dark:text-zinc-400"
-            }`}
-          >
-            {tab.label}
-          </Link>
-        ))}
+      {/* Image-1 style tab strip (link-based — server components, no JS). */}
+      <div className="flex flex-wrap items-center gap-1 border-b">
+        {STATUS_TABS.map((tab) => {
+          const active = status === tab.value;
+          return (
+            <Link
+              key={tab.value}
+              href={
+                tab.value === "ALL"
+                  ? "/admin/bookings"
+                  : `/admin/bookings?status=${tab.value}`
+              }
+              className={cn(
+                "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+                active
+                  ? "border-foreground text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-zinc-100 text-xs uppercase tracking-wide text-zinc-400 dark:border-zinc-900">
-              <th className="px-4 py-3 font-medium">Code</th>
-              <th className="px-4 py-3 font-medium">Service</th>
-              <th className="px-4 py-3 font-medium">Service date</th>
-              <th className="px-4 py-3 font-medium">Pax</th>
-              <th className="px-4 py-3 font-medium">Total</th>
-              <th className="px-4 py-3 font-medium">Payment</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Created</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-900">
+      <Card className="py-0">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Code</TableHead>
+              <TableHead>Service</TableHead>
+              <TableHead>Service date</TableHead>
+              <TableHead>Pax</TableHead>
+              <TableHead>Total</TableHead>
+              <TableHead>Payment</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Created</TableHead>
+              <TableHead className="w-10" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {bookings.map((booking) => (
-              <tr
-                key={booking.id}
-                className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
-              >
-                <td className="px-4 py-3">
+              <TableRow key={booking.id}>
+                <TableCell>
                   <Link
                     href={`/admin/bookings/${booking.id}`}
-                    className="font-mono text-xs font-semibold text-sky-600 hover:underline"
+                    className="font-mono text-xs font-semibold underline-offset-2 hover:underline"
                   >
                     {booking.code}
                   </Link>
-                </td>
-                <td className="max-w-56 truncate px-4 py-3 text-zinc-700 dark:text-zinc-300">
+                </TableCell>
+                <TableCell className="max-w-56 truncate text-muted-foreground">
                   {booking.productName}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-zinc-500 dark:text-zinc-400">
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">
                   {formatDateTime(booking.serviceDate)}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-zinc-500 dark:text-zinc-400">
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">
                   {passengerBreakdown(
                     booking.adults,
                     booking.children,
                     booking.infants,
                   )}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                </TableCell>
+                <TableCell className="whitespace-nowrap font-medium">
                   {formatUsd(Number(booking.totalUsd))}
-                </td>
-                <td className="px-4 py-3">
+                </TableCell>
+                <TableCell>
                   {booking.payments[0] ? (
                     <StatusBadge
                       value={booking.payments[0].status}
                       kind="payment"
                     />
                   ) : (
-                    <span className="text-xs text-zinc-400">—</span>
+                    <span className="text-xs text-muted-foreground">—</span>
                   )}
-                </td>
-                <td className="px-4 py-3">
+                </TableCell>
+                <TableCell>
                   <StatusBadge value={booking.status} />
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-400">
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                   {formatDateTime(booking.createdAt)}
-                </td>
-              </tr>
+                </TableCell>
+                <TableCell>
+                  <Button asChild variant="ghost" size="sm" className="text-xs">
+                    <Link href={`/admin/bookings/${booking.id}`}>View</Link>
+                  </Button>
+                </TableCell>
+              </TableRow>
             ))}
             {bookings.length === 0 && (
-              <tr>
-                <td
-                  colSpan={8}
-                  className="px-4 py-8 text-center text-sm text-zinc-400"
+              <TableRow>
+                <TableCell
+                  colSpan={9}
+                  className="py-8 text-center text-sm text-muted-foreground"
                 >
                   No bookings with this status.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </Card>
 
       <AdminPagination
         page={page}
@@ -157,6 +186,6 @@ async function BookingsList({ searchParams }: Props) {
         query={{ status: status === "ALL" ? undefined : status }}
         unitLabel="bookings"
       />
-    </div>
+    </>
   );
 }
