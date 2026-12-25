@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { useActionState, type ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
 
 import {
   backToAddons,
@@ -9,6 +10,12 @@ import {
   type CheckoutStepState,
 } from "@/app/(site)/booking/[code]/actions";
 import { PHONE_COUNTRY_CODES } from "@/lib/phone-codes";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 
 export interface PassengerSlot {
   index: number;
@@ -43,9 +50,9 @@ export interface DetailsFormInitial {
 
 const initialState: CheckoutStepState = { error: null };
 
-const inputClass = "field";
-
-const labelClass = "field-label";
+/** Label-text class matching ui/Label, applied to the native <label> so the
+ *  implicit label→control association (and form semantics) is untouched. */
+const labelClass = "text-sm font-medium leading-4";
 
 const noopSubscribe = () => () => {};
 
@@ -53,7 +60,8 @@ const noopSubscribe = () => () => {};
  * Checkout step 2 — "Booking Form" (tondest-style): flight + contact +
  * per-traveler full name ("Name as per ID"), editable service date/time,
  * country-code phone, and the "I am the guest" / "I'm booking another
- * person" radio.
+ * person" radio. All controls are NATIVE inputs/selects/radios (the server
+ * action parses the form by field name); only their classNames are shadcn.
  */
 export function DetailsForm({
   bookingCode,
@@ -118,139 +126,130 @@ export function DetailsForm({
   }
 
   return (
-    <form action={formAction} className="checkout-grid">
+    <form action={formAction} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0">
-        <h1>Your Booking</h1>
-        <p className="checkout-caption">
+        <h1 className="text-2xl font-semibold tracking-tight">Your Booking</h1>
+        <p className="mt-1 mb-5 text-sm text-muted-foreground">
           Fill in your details and review your booking.
         </p>
-        <h2>Other Details</h2>
-        <section className="checkout-card mt-2 grid gap-3 p-4 sm:grid-cols-2">
-          <label className="block">
+        <h2 className="text-base font-semibold">Other Details</h2>
+        <Card className="mt-2 grid gap-3 p-4 sm:grid-cols-2">
+          <label className="grid gap-1.5">
             <span className={labelClass}>
               {initial.isAirport ? "Airport" : "Service area"}
             </span>
-            <input
+            <Input
               name="airport"
               value={initial.airportLabel}
               readOnly
-              className={`${inputClass} bg-slate-50 text-slate-500`}
+              className="bg-muted/60 text-muted-foreground"
             />
           </label>
-          <label className="block">
+          <label className="grid gap-1.5">
             <span className={labelClass}>
               {initial.requirePickup
                 ? "Pickup address"
                 : "Location / Address (optional)"}
             </span>
-            <input
+            <Input
               name="locationAddress"
               required={initial.requirePickup}
               defaultValue={initial.locationAddress}
               placeholder="Hotel / destination"
               maxLength={200}
-              className={inputClass}
             />
           </label>
           {initial.isAirport && (
             <>
-              <label className="block">
+              <label className="grid gap-1.5">
                 <span className={labelClass}>
                   Airline ({initial.arrival ? "Arrival" : "Departure"})
                 </span>
-                <input
+                <Input
                   name="airline"
                   minLength={2}
                   maxLength={80}
                   required
                   defaultValue={initial.airline}
                   placeholder="Input airline"
-                  className={inputClass}
                 />
               </label>
-              <label className="block">
+              <label className="grid gap-1.5">
                 <span className={labelClass}>
                   Flight Code ({initial.arrival ? "Arrival" : "Departure"})
                 </span>
-                <input
+                <Input
                   name="flightNumber"
                   minLength={2}
                   required
                   defaultValue={initial.flightNumber}
                   placeholder="code"
                   maxLength={12}
-                  className={inputClass}
                 />
               </label>
             </>
           )}
-          <label className="block">
+          <label className="grid gap-1.5">
             <span className={labelClass}>Date</span>
-            <input
+            <Input
               type="date"
               name="serviceDate"
               required
               defaultValue={initial.serviceDate}
               min={minDateValue}
-              className={inputClass}
             />
           </label>
-          <label className="block">
+          <label className="grid gap-1.5">
             <span className={labelClass}>Time</span>
-            <input
+            <Input
               type="time"
               name="serviceTime"
               required
               defaultValue={initial.serviceTime}
-              className={inputClass}
             />
           </label>
-        </section>
+        </Card>
 
-        <h2 className="mt-4">Contact</h2>
-        <section className="checkout-card mt-2 grid gap-3 p-4 sm:grid-cols-2">
-          <label className="block">
+        <h2 className="mt-6 text-base font-semibold">Contact</h2>
+        <Card className="mt-2 grid gap-3 p-4 sm:grid-cols-2">
+          <label className="grid gap-1.5">
             <span className={labelClass}>First Name</span>
-            <input
+            <Input
               name="contactFirstName"
               required
               value={contactFirst}
               onChange={(event) => setContactFirst(event.target.value)}
               autoComplete="given-name"
-              className={inputClass}
             />
           </label>
-          <label className="block">
+          <label className="grid gap-1.5">
             <span className={labelClass}>Last Name</span>
-            <input
+            <Input
               name="contactLastName"
               placeholder="last name"
               required
               value={contactLast}
               onChange={(event) => setContactLast(event.target.value)}
               autoComplete="family-name"
-              className={inputClass}
             />
           </label>
-          <label className="block">
+          <label className="grid gap-1.5">
             <span className={labelClass}>Email</span>
-            <input
+            <Input
               name="contactEmail"
               type="email"
               required
               defaultValue={initial.contactEmail}
               autoComplete="email"
-              className={inputClass}
             />
           </label>
-          <div className="block">
+          <div className="grid gap-1.5">
             <span className={labelClass}>Phone</span>
-            <div className="mt-1 flex gap-2">
-              <select
+            <div className="flex gap-2">
+              <NativeSelect
                 name="phoneCountryCode"
                 defaultValue={initial.phoneCountryCode}
-                className="field shrink-0"
-                style={{ width: "6.75rem" }}
+                className="w-27 shrink-0"
                 aria-label="Phone country code"
               >
                 {PHONE_COUNTRY_CODES.map((entry) => (
@@ -258,8 +257,8 @@ export function DetailsForm({
                     {entry.label}
                   </option>
                 ))}
-              </select>
-              <input
+              </NativeSelect>
+              <Input
                 name="contactPhone"
                 aria-label="Phone"
                 type="tel"
@@ -269,55 +268,54 @@ export function DetailsForm({
                 defaultValue={initial.contactPhone}
                 placeholder="8123456789"
                 autoComplete="tel-national"
-                className="field min-w-0 flex-1"
+                className="min-w-0 flex-1"
               />
             </div>
           </div>
-          <label className="block sm:col-span-2">
+          <label className="grid gap-1.5 sm:col-span-2">
             <span className={labelClass}>Notes (optional)</span>
-            <textarea
+            <Textarea
               name="notes"
               maxLength={500}
               rows={3}
               defaultValue={initial.notes}
               placeholder="Special requests / extra info…"
-              className={inputClass}
             />
           </label>
-          <fieldset className="flex flex-wrap gap-5 rounded-lg bg-cyan-50 p-4 sm:col-span-2">
+          <fieldset className="flex flex-wrap gap-5 rounded-lg bg-muted p-4 sm:col-span-2">
             <legend className="sr-only">Who is traveling?</legend>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-900">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
               <input
                 type="radio"
                 name="bookingForSelf"
                 value="true"
                 checked={forSelf}
                 onChange={() => setForSelf(true)}
-                className="h-4 w-4 accent-blue-600"
+                className="size-4 accent-primary"
               />
               I am the guest
             </label>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-900">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
               <input
                 type="radio"
                 name="bookingForSelf"
                 value="false"
                 checked={!forSelf}
                 onChange={() => setForSelf(false)}
-                className="h-4 w-4 accent-blue-600"
+                className="size-4 accent-primary"
               />
               I&rsquo;m booking another person
             </label>
           </fieldset>
-        </section>
+        </Card>
 
-        <h2 className="mt-4">Traveler Details</h2>
-        <section className="checkout-card mt-2 space-y-5 p-4 pb-10">
+        <h2 className="mt-6 text-base font-semibold">Traveler Details</h2>
+        <Card className="mt-2 space-y-5 p-4 pb-10">
           {slots.map((slot) => (
             <fieldset key={slot.index} className="min-w-0">
-              <legend className="mb-2 font-bold">
+              <legend className="mb-2 flex items-baseline gap-2 font-semibold">
                 Traveler-{slot.index + 1}
-                <span className="ml-2 text-xs font-normal text-slate-500">
+                <span className="text-xs font-normal text-muted-foreground">
                   {slot.label}
                 </span>
               </legend>
@@ -326,9 +324,9 @@ export function DetailsForm({
                 name={`pax-${slot.index}-type`}
                 value={slot.type}
               />
-              <label className="block">
+              <label className="grid gap-1.5">
                 <span className={labelClass}>Full Name</span>
-                <input
+                <Input
                   name={`pax-${slot.index}-name`}
                   required
                   minLength={2}
@@ -346,23 +344,25 @@ export function DetailsForm({
                       ? "name"
                       : `section-pax${slot.index} name`
                   }
-                  className={inputClass}
                 />
               </label>
             </fieldset>
           ))}
-        </section>
+        </Card>
 
         <div className="flex flex-wrap items-center gap-3">
           {initial.showBackToAddons && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={handleBack}
               disabled={backPending}
-              className="mt-3 text-[13px] font-semibold text-slate-500 hover:text-blue-700"
+              className="-ml-2 mt-3 gap-1.5 text-muted-foreground hover:text-foreground"
             >
-              {backPending ? "Loading…" : "← Back to Additional Service"}
-            </button>
+              <ArrowLeft className="size-4" aria-hidden />
+              {backPending ? "Loading…" : "Back to Additional Service"}
+            </Button>
           )}
         </div>
       </div>
@@ -371,9 +371,14 @@ export function DetailsForm({
         className="min-w-0 lg:sticky lg:top-6"
       >
         {summaryPanel}
-        {pending && <p role="status">Saving…</p>}
+        {pending && (
+          <p role="status" className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner className="size-4" />
+            Saving…
+          </p>
+        )}
         {state.error && (
-          <p role="alert" className="mt-2 text-sm text-red-700">
+          <p role="alert" className="mt-2 text-sm text-destructive">
             {state.error}
           </p>
         )}

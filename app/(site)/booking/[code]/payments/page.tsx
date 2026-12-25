@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default function PaymentsPage(props: Props) {
   return (
-    <div className="checkout bg-[#f4f6f8] px-4 pt-6 pb-14">
+    <div className="bg-muted/40 px-4 pt-6 pb-14">
       <Suspense fallback={<CheckoutSkeleton />}>
         <Payments params={props.params} />
       </Suspense>
@@ -63,11 +63,11 @@ async function Payments({ params }: Props) {
   return (
     <div className="mx-auto max-w-[1136px]">
       {booking.testRates && (
-        <p className="mb-3 text-xs text-amber-900">
+        <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
           Test rates · Local preview only. No real charges.
         </p>
       )}
-      <div className="checkout-grid">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           <PaymentStepWrapper booking={booking} />
         </div>

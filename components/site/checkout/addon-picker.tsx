@@ -1,8 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown, Minus, Plus } from "lucide-react";
+
 import type { AddonOption, AddonSelectionItem } from "@/lib/booking-pricing";
 import { formatUsd } from "@/lib/format";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { RichTextContent } from "@/components/site/rich-text-content";
 
 export function AddonPicker({
@@ -33,7 +37,7 @@ export function AddonPicker({
     : groups.keys().next().value;
 
   return (
-    <div className="checkout-card overflow-hidden">
+    <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
       {[...groups]
         .sort(([a], [b]) => Number(b === firstGroup) - Number(a === firstGroup))
         .map(([name, services], index) => {
@@ -43,26 +47,24 @@ export function AddonPicker({
             <details
               key={name ?? ""}
               open={index === 0 || count > 0}
-              className="group"
+              className="group border-b last:border-b-0"
             >
-              <summary className="flex cursor-pointer items-center gap-2 border-b border-slate-100 bg-[#f6f8fb] px-4 py-4 text-[15px] font-bold text-slate-700 sm:px-[22px]">
+              <summary className="flex cursor-pointer list-none items-center gap-2 border-b bg-muted/60 px-4 py-3.5 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
+                <ChevronDown
+                  aria-hidden
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                />
                 <span className="mr-auto">
                   {name ?? "Other Service"}{" "}
-                  <small className="font-medium text-slate-500">
+                  <small className="font-medium text-muted-foreground">
                     ({single ? "single" : "multiple"})
                   </small>
                 </span>
                 {count > 0 && (
-                  <small className="rounded-full bg-cyan-50 px-2 py-0.5 text-[11px] text-teal-700">
+                  <Badge variant="secondary" className="rounded-full text-[11px]">
                     {count} selected
-                  </small>
+                  </Badge>
                 )}
-                <span
-                  className="text-xs text-slate-400 group-open:rotate-180"
-                  aria-hidden
-                >
-                  ▼
-                </span>
               </summary>
               {services.map((row) => (
                 <AddonRow
@@ -106,7 +108,7 @@ function AddonRow({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border-b border-slate-100 px-4 py-4 sm:px-[22px]">
+    <div className="border-b border-border px-4 py-4 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
@@ -115,18 +117,18 @@ function AddonRow({
           onClick={() => setOpen(!open)}
           className="flex min-w-0 w-full items-center gap-3 text-left sm:flex-1"
         >
-          <span className="mr-auto min-w-0 break-words text-sm font-bold">
+          <span className="mr-auto min-w-0 break-words text-sm font-semibold">
             {addon.name}
             {addon.description && (
-              <span className="mt-0.5 block text-xs font-semibold text-cyan-700">
+              <span className="mt-0.5 block text-xs font-semibold text-primary underline underline-offset-4">
                 See Details
               </span>
             )}
           </span>
-          <strong className="shrink-0 text-right text-sm text-[#152251]">
+          <strong className="shrink-0 text-right text-sm">
             {formatUsd(addon.priceUsd)}
             {addon.pricing === "PER_PERSON" && (
-              <span className="block text-xs font-medium text-slate-600">
+              <span className="block text-xs font-medium text-muted-foreground">
                 per person
               </span>
             )}
@@ -134,42 +136,50 @@ function AddonRow({
           {addon.description && (
             <span
               aria-hidden
-              className="grid size-[30px] shrink-0 place-items-center rounded-lg border border-slate-200 text-xs text-slate-500"
+              className="grid size-[30px] shrink-0 place-items-center rounded-lg border border-input text-muted-foreground"
             >
-              {open ? "▲" : "▼"}
+              {open ? (
+                <ChevronDown className="size-4 rotate-180" />
+              ) : (
+                <ChevronDown className="size-4" />
+              )}
             </span>
           )}
         </button>
-        <div className="ml-auto flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-500 sm:ml-3">
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-[13px] font-medium text-muted-foreground sm:ml-3">
           {addon.pricing === "PER_PERSON"
             ? `Qty each (× ${passengers})`
             : "Qty"}
           {/* Unlimited stepper: no select, no per-addon cap. Zero = unselected. */}
           <div className="flex items-center gap-1">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               aria-label={`Decrease quantity for ${addon.name}${addon.pricing === "PER_PERSON" ? " per passenger" : ""}`}
               disabled={disabled || quantity === 0}
               onClick={() => onChange(Math.max(0, quantity - 1))}
-              className="grid size-[30px] place-items-center rounded-lg border border-slate-300 bg-white text-base leading-none text-slate-600 transition hover:border-cyan-500 hover:text-cyan-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="size-8 rounded-lg"
             >
-              <span aria-hidden>−</span>
-            </button>
+              <Minus aria-hidden />
+            </Button>
             <span
               aria-live="polite"
-              className="w-9 text-center text-sm font-bold text-[#152251]"
+              className="w-9 text-center text-sm font-bold tabular-nums"
             >
               {quantity}
             </span>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               aria-label={`Increase quantity for ${addon.name}${addon.pricing === "PER_PERSON" ? " per passenger" : ""}`}
               disabled={disabled}
               onClick={() => onChange(quantity + 1)}
-              className="grid size-[30px] place-items-center rounded-lg border border-slate-300 bg-white text-base leading-none text-slate-600 transition hover:border-cyan-500 hover:text-cyan-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="size-8 rounded-lg"
             >
-              <span aria-hidden>+</span>
-            </button>
+              <Plus aria-hidden />
+            </Button>
           </div>
         </div>
       </div>
@@ -177,7 +187,7 @@ function AddonRow({
         <RichTextContent
           as="div"
           value={addon.description}
-          className="rich-text mt-3 rounded-lg bg-slate-50 px-4 py-3 text-[13px] text-slate-600"
+          className="rich-text mt-3 rounded-lg bg-muted/60 px-4 py-3 text-[13px] text-muted-foreground"
         />
       )}
     </div>

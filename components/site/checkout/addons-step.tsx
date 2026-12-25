@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { TriangleAlert } from "lucide-react";
+
 import { saveAddonSelection } from "@/app/(site)/booking/[code]/actions";
+import { Button } from "@/components/ui/button";
 import {
   priceAddons,
   type AddonOption,
@@ -36,19 +39,22 @@ export function AddonsStep({
   }
 
   return (
-    <div className="checkout-grid">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section className="min-w-0">
-        <h1>Additional Service</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Additional Service
+        </h1>
         {addons.length ? (
           <>
-            <p className="checkout-caption">
+            <p className="mt-1 mb-4 text-sm text-muted-foreground">
               Add complementary services to your trip (optional).
             </p>
             {initial.changed && (
               <p
                 role="status"
-                className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+                className="mb-4 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"
               >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 Some services or prices have changed. Review your selection
                 before continuing.
               </p>
@@ -67,7 +73,7 @@ export function AddonsStep({
         ) : (
           <p
             role="status"
-            className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+            className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"
           >
             Your selected add-ons are no longer available. Review the updated
             total and continue without them.
@@ -79,18 +85,18 @@ export function AddonsStep({
         items={"rows" in quote ? quote.rows : []}
       >
         {("error" in quote || error) && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-destructive">
             {"error" in quote ? quote.error : error}
           </p>
         )}
-        <button
+        <Button
           type="button"
-          className="checkout-next"
+          className="w-full"
           disabled={pending || "error" in quote}
           onClick={save}
         >
           {pending ? "Saving…" : "Continue"}
-        </button>
+        </Button>
       </ServiceSummary>
     </div>
   );

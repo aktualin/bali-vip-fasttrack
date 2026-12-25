@@ -11,9 +11,15 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { XenditComponents, XenditEventMap } from "xendit-components-web";
+import { ChevronDown, Clock as ClockIcon } from "lucide-react";
 
 import { bookingPath } from "@/lib/checkout";
 import { formatIdr, formatUsd } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Spinner } from "@/components/ui/spinner";
 
 interface PaymentStepProps {
   bookingCode: string;
@@ -365,61 +371,66 @@ export function PaymentStep({
 
   return (
     <section>
-      <h2 className="font-display text-2xl font-bold text-navy-900">Payment</h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <h2 className="text-2xl font-semibold tracking-tight">Payment</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
         Select a payment method and complete your payment within the time
         limit.
       </p>
 
       {remaining !== null && (
         <div
-          className={`mt-4 flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold ${
+          className={`mt-4 flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold ring-1 ${
             expired
-              ? "bg-red-50 text-red-700"
-              : "bg-amber-50 text-amber-800"
+              ? "bg-red-50 text-red-700 ring-red-200"
+              : "bg-amber-50 text-amber-800 ring-amber-200"
           }`}
           role="status"
         >
           <span className="flex items-center gap-2">
-            <span aria-hidden>⏱</span>
+            <ClockIcon aria-hidden className="size-4" />
             {expired ? "Payment time expired" : "Remaining payment time"}
           </span>
-          <span className="font-mono text-base">
+          <span className="font-mono text-base tabular-nums">
             {now === undefined ? "--:--" : mmss(remaining)}
           </span>
         </div>
       )}
 
       {expired ? (
-        <p role="alert" className="mt-4 text-sm text-red-700">
+        <p role="alert" className="mt-4 text-sm text-destructive">
           The 5-minute payment window has closed. This order can no longer be
           paid. You can cancel it below or create a new booking.
         </p>
       ) : (
-        <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <Card className="mt-5 gap-0 overflow-hidden py-0">
+          {/* Native button disclosure (NOT a Radix accordion): the Xendit
+              channel component mounts into .xendit-card-mount asynchronously
+              after the SDK "init" event, so the panel must not sit inside a
+              height-animated container. Only the visual language matches
+              ui/accordion rows; the open/close state machine is unchanged. */}
           {methods.map((option) => (
-            <div key={option.id} className="border-b border-slate-200 last:border-b-0">
+            <div key={option.id} className="border-b last:border-b-0">
               <button
                 type="button"
                 aria-expanded={openMethod === option.id}
                 onClick={() => selectMethod(option.id)}
-                className="flex w-full items-center justify-between bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-navy-900 transition hover:bg-slate-100"
+                className="group flex w-full items-center gap-3 bg-muted/50 px-4 py-3.5 text-left text-sm font-semibold transition-colors hover:bg-muted"
               >
                 <span
                   aria-hidden
                   className={`grid size-4 shrink-0 place-items-center rounded-full border ${
                     method === option.id
-                      ? "border-blue-600"
-                      : "border-slate-300"
+                      ? "border-primary"
+                      : "border-input"
                   }`}
                 >
                   {method === option.id && (
-                    <span className="size-2 rounded-full bg-blue-600" />
+                    <span className="size-2 rounded-full bg-primary" />
                   )}
                 </span>
                 <span className="flex flex-col">
                   <span>{option.label}</span>
-                  <span className="text-xs font-normal text-slate-500">
+                  <span className="text-xs font-normal text-muted-foreground">
                     {option.sub}
                   </span>
                 </span>
@@ -428,13 +439,18 @@ export function PaymentStep({
                     <Logo key={b} name={b} className="h-5 w-auto" />
                   ))}
                 </span>
-                <span aria-hidden>{openMethod === option.id ? "▲" : "▼"}</span>
+                <ChevronDown
+                  aria-hidden
+                  className={`size-4 shrink-0 text-muted-foreground transition-transform ${
+                    openMethod === option.id ? "rotate-180" : ""
+                  }`}
+                />
               </button>
 
               {openMethod === option.id && (
-                <div className="bg-white px-4 py-4">
+                <div className="bg-card px-4 py-4">
                   {!option.configured ? (
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-muted-foreground">
                       {option.label} —{" "}
                       <span className="font-semibold">
                         temporarily unavailable
@@ -444,33 +460,32 @@ export function PaymentStep({
                     <>
                       <div ref={mountRef} className="xendit-card-mount" />
                       {phase === "loading" && (
-                        <p className="mt-2 text-sm text-slate-500">
+                        <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                          <Spinner className="size-4" />
                           Loading secure card form…
                         </p>
                       )}
                       <fieldset className="mt-4">
-                        <legend className="text-sm font-semibold text-navy-900">
+                        <legend className="text-sm font-semibold">
                           Billing address
                         </legend>
                         <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                          <input
-                            className="field sm:col-span-2"
+                          <Input
+                            className="sm:col-span-2"
                             placeholder="Street address"
                             value={billing.address}
                             onChange={(e) =>
                               setBilling({ ...billing, address: e.target.value })
                             }
                           />
-                          <input
-                            className="field"
+                          <Input
                             placeholder="City"
                             value={billing.city}
                             onChange={(e) =>
                               setBilling({ ...billing, city: e.target.value })
                             }
                           />
-                          <input
-                            className="field"
+                          <Input
                             placeholder="Postal code"
                             value={billing.postalCode}
                             onChange={(e) =>
@@ -480,8 +495,8 @@ export function PaymentStep({
                               })
                             }
                           />
-                          <select
-                            className="field sm:col-span-2"
+                          <NativeSelect
+                            className="w-full sm:col-span-2"
                             value={billing.country}
                             onChange={(e) =>
                               setBilling({ ...billing, country: e.target.value })
@@ -497,15 +512,18 @@ export function PaymentStep({
                             <option value="FR">France</option>
                             <option value="NL">Netherlands</option>
                             <option value="OTHER">Other</option>
-                          </select>
+                          </NativeSelect>
                         </div>
                       </fieldset>
-                      <label className="mt-4 flex items-start gap-2 text-sm text-slate-700">
+                      {/* Native checkbox (not ui/Checkbox): it gates Pay Now via
+                          the same `terms` state; kept as a plain form control so
+                          the label-click toggle behavior is byte-for-byte. */}
+                      <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm">
                         <input
                           type="checkbox"
                           checked={terms}
                           onChange={(e) => setTerms(e.target.checked)}
-                          className="mt-0.5 size-4 accent-blue-600"
+                          className="mt-0.5 size-4 accent-primary"
                         />
                         <span>
                           I have read and accept the terms of use, rules of
@@ -524,49 +542,49 @@ export function PaymentStep({
                   ) : (
                     <>
                       <Logo name="paypal" className="h-6 w-auto" />
-                      <p className="mt-3 text-sm text-slate-600">
+                      <p className="mt-3 text-sm text-muted-foreground">
                         Pay with your PayPal balance or a linked card. You will
                         be redirected to PayPal to approve the payment, then
                         returned here automatically.
                       </p>
-                      <dl className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
+                      <dl className="mt-3 space-y-2 rounded-xl bg-muted/60 p-3 text-sm ring-1 ring-foreground/10">
                         <div className="flex justify-between font-semibold">
                           <dt>Pay with PayPal (USD)</dt>
                           <dd>{formatUsd(chargeAmountUsd)}</dd>
                         </div>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted-foreground">
                           PayPal converts to your own currency at its exchange
                           rate.
                         </p>
                       </dl>
-                      <button
+                      <Button
                         type="button"
                         onClick={() => void payPaypal()}
                         disabled={busy}
-                        className="checkout-next mt-4"
+                        className="mt-4 w-full"
                       >
                         {opening ? "Opening PayPal…" : "Pay with PayPal"}
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
               )}
             </div>
           ))}
-        </div>
+        </Card>
       )}
 
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-muted-foreground">
         By proceeding, I agree to the Terms of Use and Privacy Policy.
       </p>
 
       {message && (
-        <p role="alert" className="mt-3 text-sm text-red-700">
+        <p role="alert" className="mt-3 text-sm text-destructive">
           {message}
         </p>
       )}
 
-      <dl className="mt-4 space-y-2 rounded-2xl bg-slate-50 p-4 text-sm">
+      <dl className="mt-4 space-y-2 rounded-xl bg-muted/60 p-4 text-sm ring-1 ring-foreground/10">
         <div className="flex justify-between">
           <dt>Booking total (incl. add-ons)</dt>
           <dd>{formatUsd(totalUsd)}</dd>
