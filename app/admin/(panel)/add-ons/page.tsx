@@ -78,6 +78,6 @@ async function MasterList({ searchParams }: Props) {
         }}
         unitLabel="masters"
       />
-    </>
+    </div>
   );
 }
