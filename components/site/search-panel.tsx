@@ -320,24 +320,15 @@ export function SearchPanel({
                       const below = window.innerHeight - rect.bottom;
                       const up = below < 344 && rect.top > below;
                       setAirportUp(up);
-                      // Only nudge the page when the chosen side really is
-                      // too short for the full panel — a desktop with room
-                      // below must NOT jump on click.
-                      const willScroll = (up ? rect.top : below) < 344;
-                      if (willScroll)
-                        trigger.scrollIntoView({
-                          block: up ? "end" : "start",
-                          behavior: "smooth",
-                        });
-                      // maxHeight = what the side actually offers (after the
-                      // nudge, the trigger sits at the opposite edge).
-                      const available = willScroll
-                        ? window.innerHeight - 64
-                        : up
-                          ? rect.top
-                          : below;
+                      // Size to the space the side offers RIGHT NOW. No
+                      // scrollIntoView: a smooth nudge made the panel height
+                      // depend on an animation completing — mid-animation
+                      // (or an interrupted wheel) clipped the panel top.
+                      // A shorter, internally-scrolling panel always beats
+                      // a clipped one.
+                      const available = up ? rect.top : below;
                       setAirportMaxH(
-                        Math.max(160, Math.min(320, available - 24)),
+                        Math.min(320, Math.max(80, available - 16)),
                       );
                       setAirportOpen((open) => {
                         if (!open) setAirportQuery("");
