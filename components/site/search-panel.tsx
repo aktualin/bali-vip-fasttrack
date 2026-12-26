@@ -131,6 +131,10 @@ export function SearchPanel({
   const [airport, setAirport] = useState(defaults?.airport ?? "");
   const [airportOpen, setAirportOpen] = useState(false);
   const [airportUp, setAirportUp] = useState(false);
+  // Cap the panel to the space actually available on its side at open time,
+  // so it never extends past the viewport even if the smooth scrollIntoView
+  // below is interrupted.
+  const [airportMaxH, setAirportMaxH] = useState(320);
   const [airportQuery, setAirportQuery] = useState("");
   const [dateTime, setDateTime] = useState(defaults?.date ?? "");
   const [counts, setCounts] = useState<PassengerCounts>({
@@ -316,6 +320,12 @@ export function SearchPanel({
                       const below = window.innerHeight - rect.bottom;
                       const up = below < 340 && rect.top > below;
                       setAirportUp(up);
+                      setAirportMaxH(
+                        Math.max(
+                          160,
+                          Math.min(320, (up ? rect.top : below) - 24),
+                        ),
+                      );
                       // Pull the field toward the opposite edge so the
                       // ≤320px panel always fits fully in the viewport.
                       trigger.scrollIntoView({
@@ -363,8 +373,9 @@ export function SearchPanel({
                   <div
                     role="listbox"
                     aria-label="Airport"
+                    style={{ maxHeight: airportMaxH }}
                     className={cn(
-                      "absolute left-0 z-30 max-h-80 w-[min(360px,calc(100vw-2.5rem))] overflow-auto rounded-2xl bg-popover py-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10",
+                      "absolute left-0 z-30 w-[min(360px,calc(100vw-2.5rem))] overflow-auto rounded-2xl bg-popover py-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10",
                       airportUp ? "bottom-full mb-2" : "top-full mt-2",
                     )}
                   >
