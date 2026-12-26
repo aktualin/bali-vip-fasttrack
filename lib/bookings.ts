@@ -1,3 +1,4 @@
+import { arrivalProductFields } from "./arrival-services";
 import "server-only";
 
 import { activeAddonLinks } from "@/lib/addon-catalog";
@@ -16,11 +17,9 @@ export async function getBookingByCode(code: string) {
       payments: { orderBy: { createdAt: "desc" } },
       product: {
         select: {
-          category: true,
-          slug: true,
+          ...arrivalProductFields,
           name: true,
           locationLabel: true,
-          minAdvanceHours: true,
           airport: { select: { code: true, name: true } },
           carProfile: { select: { area: true } },
           // Active catalog add-ons drive the "Additional Service" step; the
@@ -38,7 +37,8 @@ export async function getBookingByVoucherCode(code: string) {
     include: {
       passengers: { orderBy: { type: "asc" } },
       addons: { orderBy: { name: "asc" } },
-      product: { select: { category: true, locationLabel: true } },
+      payments: { select: { status: true } },
+      product: { select: { category: true, locationLabel: true, slug: true } },
     },
   });
 }

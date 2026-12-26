@@ -1,3 +1,4 @@
+import { arrivalFor, productContent } from "../lib/arrival-services";
 import { packages, baliAirport } from "../lib/bali-services";
 import type { PrismaClient } from "../lib/generated/prisma/client";
 import { seedMediaUrl } from "./seed-media";
@@ -10,6 +11,7 @@ export async function ensureBaliCatalog(prisma: PrismaClient) {
     create: { ...baliAirport, country: "Indonesia" },
   });
   for (const [index, { service, option, title }] of packages.entries()) {
+    const arrival = arrivalFor(option.slug);
     await prisma.product.upsert({
       where: { slug: option.slug },
       update: {},
@@ -26,6 +28,7 @@ export async function ensureBaliCatalog(prisma: PrismaClient) {
         inclusions: option.steps,
         exclusions: [option.excluded],
         importantInfo: [option.note],
+        ...(arrival ? productContent(arrival) : {}),
         priceAdultUsd: 0,
         priceChildUsd: 0,
         priceInfantUsd: 0,

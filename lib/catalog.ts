@@ -1,3 +1,8 @@
+import {
+  arrivalAvailabilityError,
+  arrivalFor,
+  productContent,
+} from "./arrival-services";
 import "server-only";
 import { ratesFor } from "./rates";
 
@@ -39,10 +44,14 @@ const seedPhotos: Record<string, string> = {
 function displayImage<T extends { url: string }>(image: T) {
   const match = image.url.match(/(?:^|\/)([a-z-]+)\.svg$/);
   const photo = match && seedPhotos[match[1]];
-  return photo ? { ...image, url: sharedMediaUrl(`home/${photo}.webp`) } : image;
+  return photo
+    ? { ...image, url: sharedMediaUrl(`home/${photo}.webp`) }
+    : image;
 }
 
 const productCardSelect = {
+  category: true,
+  isActive: true,
   id: true,
   slug: true,
   name: true,
@@ -96,7 +105,6 @@ export async function getProductsByAirportCode(airportCode?: string) {
   return listServices({ airportCode });
 }
 
-
 async function listServices({
   category = "AIRPORT_SERVICE",
   country,
@@ -117,13 +125,23 @@ async function listServices({
     select: productCardSelect,
   });
   // Serialize prices before crossing the Next.js cache boundary and
-  // apply the effective rates (database price, or the local test fixture).
+  // use the same published prices as the booking action.
   // Only services with a usable adult price are listed.
   return products
+    .filter((product) => !arrivalAvailabilityError(product))
     .map((product) => {
       const rates = ratesFor(product);
+      const arrival = arrivalFor(product.slug);
       return {
         ...product,
+        ...(arrival
+          ? {
+              name: arrival.name,
+              badge: arrival.badge,
+              shortDescription: arrival.shortDescription,
+              serviceType: arrival.serviceType,
+            }
+          : {}),
         ...rates,
         images: product.images.map(displayImage),
       };
@@ -147,13 +165,17 @@ export async function getProductBySlug(slug: string, category: Category) {
     },
   });
   if (!product) return null;
+  const arrival = arrivalFor(slug);
+  const rates = ratesFor(product);
+  if (arrivalAvailabilityError(product)) return null;
   return {
     ...product,
-    ...ratesFor(product),
+    ...rates,
     // Older descriptions advertised an optional ride even in the exclusions.
     exclusions: product.exclusions.map((item) =>
       item.replace(/^Airport transfer \(.*\)$/i, "Airport transportation"),
     ),
+    ...(arrival ? productContent(arrival) : {}),
     images: product.images.map(displayImage),
   };
 }

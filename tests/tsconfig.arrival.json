@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../*"],
+      "next/navigation": ["./arrival-router.ts"],
+      "next/cache": ["./arrival-router.ts"]
+    }
+  }
+}

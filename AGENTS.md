@@ -1,3 +1,7 @@
+## Bali VIP Fasttrack database
+
+Use the Supabase project configured in the project .env for development, builds and integration tests. Use DATABASE_URL for the app and DIRECT_URL for Prisma migrations. Do not start local PostgreSQL or use local test rates. Keep credentials out of Git. Avoid full seeds on the shared database.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

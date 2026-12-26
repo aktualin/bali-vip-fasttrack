@@ -1,3 +1,4 @@
+import { ArrivalInstructions } from "@/components/site/arrival-info";
 import { AddonBreakdown } from "@/components/site/checkout/addon-breakdown";
 import { passengerCount } from "@/lib/booking-pricing";
 import type { Metadata } from "next";
@@ -117,6 +118,7 @@ async function Lookup({ searchParams }: Props) {
                 Service
               </p>
               <p className="mt-0.5 font-semibold">{booking.productName}</p>
+              <ArrivalInstructions booking={booking} />
               <p className="text-muted-foreground">
                 {booking.product.locationLabel}
               </p>

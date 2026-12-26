@@ -1,28 +1,22 @@
+import { arrivals } from "./arrival-services";
 export const serviceLinks = [
-  { href: "/cari/airport-service#fast-track", label: "Fast Track" },
-  { href: "/cari/airport-service#meet-greet", label: "Meet & Greet" },
-  { href: "/cari/airport-service#lounge", label: "Lounge" },
+  { href: "/cari/airport-service?type=FAST_TRACK", label: "Fast Track" },
+  { href: "/cari/airport-service?type=MEET_GREET", label: "Meet & Greet" },
+  { href: "/cari/airport-service?type=LOUNGE", label: "Lounge" },
 ];
 
-const arrival = (vip: boolean) => ({
-  slug: vip ? "fast-track-arrival-dps" : "meet-greet-arrival-dps",
-  label: "Arrival",
-  photo: vip ? "flight" : "bali",
-  name: vip ? "Bali Arrival Express" : "Bali Easy Arrival",
-  steps: [
-    vip
-      ? "Look for your name on a sign at the end of the aerobridge or in the arrivals hall."
-      : "Meet your assistant at the end of the aerobridge.",
-    "Your assistant will guide you to the Visa on Arrival counter if needed.",
-    vip
-      ? "Use the VIP immigration lane, subject to airport and immigration rules."
-      : "Use the regular immigration counters. Your assistant will wait near baggage claim.",
-    "Get help collecting your bags, then walk with your assistant to meet your driver or representative at the terminal exit.",
-  ],
-  note: "Contact us immediately if you cannot find your assistant. No refunds apply for arrival no-shows.",
-  excluded:
-    "Visa and government fees, porter services, extra baggage handling and transport.",
-});
+const arrival = (vip: boolean) => {
+  const service = arrivals[vip ? 0 : 1];
+  return {
+    slug: service.slug,
+    name: service.name,
+    label: "Arrival",
+    photo: vip ? "flight" : "bali",
+    steps: service.steps,
+    note: service.importantInfo.join(" "),
+    excluded: service.exclusions.join(", "),
+  };
+};
 
 function departure(vip: boolean, lounge = false) {
   return {
@@ -126,7 +120,7 @@ export const packages = services.flatMap((service) =>
     service,
     option,
     title:
-      service.label === "Lounge"
+      option.label === "Arrival" || service.label === "Lounge"
         ? option.name
         : service.label + " " + option.label,
   })),

@@ -10,6 +10,7 @@
  * every other state (form incomplete, paid, cancelled).
  */
 
+import { arrivalFor } from "./arrival-services";
 import type { Category } from "./generated/prisma/enums";
 import {
   addonCents,
@@ -107,6 +108,7 @@ export function airportLabel(booking: {
 /** Structural view of the booking row the summary is built from. */
 export interface SummaryBooking extends PassengerCounts, Rates {
   productName: string;
+  arrivalSnapshot?: unknown;
   serviceDate: Date;
   totalUsd: number | { toString(): string };
   airline: string | null;
@@ -118,6 +120,7 @@ export interface SummaryBooking extends PassengerCounts, Rates {
   rentalDriverOption: string | null;
   addons: AddonCharge[];
   product: {
+    slug?: string;
     category: Category;
     locationLabel: string;
     airport: { code: string; name: string } | null;
@@ -160,7 +163,7 @@ export function buildCheckoutSummary(
       : airportLabel(booking),
     dateTime: rental
       ? `${day} · ${parts.time} → ${rentalEndDay} · ${rentalEndParts?.time}`
-      : `${day} · ${parts.time}`,
+      : `${day} · ${parts.time}${booking.arrivalSnapshot || arrivalFor(booking.product.slug ?? "") ? " WITA" : ""}`,
     passengers: rental
       ? `${booking.rentalPackageName ?? "Package"} · ${booking.rentalDays ?? 1} day(s) · ${
           booking.rentalDriverOption === "SELF_DRIVE" ? "Self-drive" : "With Driver"

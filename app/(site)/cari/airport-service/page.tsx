@@ -17,7 +17,7 @@ interface Props {
 export default function AirportServicesPage(props: Props) {
   return (
     <main className="mx-auto max-w-[1232px] px-4 py-10 sm:px-6 lg:px-7">
-      <Suspense fallback={<p className="py-8 text-sm text-muted-foreground">Finding services…</p>}>
+      <Suspense fallback={<p role="status" className="py-8 text-sm text-muted-foreground">Finding services…</p>}>
         <Directory searchParams={props.searchParams} />
       </Suspense>
     </main>
@@ -39,6 +39,7 @@ async function Directory({ searchParams }: Props) {
   const sp = await searchParams;
   const products = await getAirportServiceProducts();
   const initial: DirectoryInitial = {
+    type: str(sp.type),
     q: str(sp.q),
     airport: str(sp.airport),
     date: str(sp.date),

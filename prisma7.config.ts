@@ -10,6 +10,7 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // Prisma migrations need a session connection, not the transaction pool.
+    url: process.env["DIRECT_URL"],
   },
 });

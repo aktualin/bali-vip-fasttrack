@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { activeAddonLinks, addonOption } from "./addon-catalog";
+import { activeAddonLinks, checkoutOptions } from "./addon-catalog";
 import {
   passengerCount,
   priceAddons,
@@ -31,9 +31,10 @@ export function quoteBooking(
   rates: Rates,
   counts: PassengerCounts,
   selection: AddonSelectionItem[],
+  arrival = false,
 ) {
   const extras = priceAddons(
-    product.addons.map(addonOption),
+    checkoutOptions(product.addons, arrival),
     selection,
     passengerCount(counts),
   );

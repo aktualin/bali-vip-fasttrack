@@ -1,3 +1,7 @@
+import {
+  arrivalPaymentError,
+  arrivalProductFields,
+} from "@/lib/arrival-services";
 import { generateOrderId } from "@/lib/booking-code";
 import { addonCents, serviceCents, usdCents } from "@/lib/booking-pricing";
 import { paymentWindowExpired } from "@/lib/checkout";
@@ -74,6 +78,8 @@ function error(message: string, status = 409) {
   return Response.json({ error: message }, { status });
 }
 
+const paymentProduct = { select: arrivalProductFields };
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ code: string }> },
@@ -82,7 +88,7 @@ export async function POST(
   const booking = await prisma.booking.findUnique({
     where: { code: code.toUpperCase(), product: { ...catalogScope } },
     include: {
-      product: { select: { category: true } },
+      product: paymentProduct,
       addons: true,
       payments: { orderBy: { createdAt: "desc" } },
     },
@@ -96,15 +102,21 @@ export async function POST(
   )
     return error("This booking is not payable.");
 
-  const parsed = requestSchema.safeParse(await request.json().catch(() => null));
+  if (!booking.payments.some((p) => p.status === "PENDING")) {
+    const reason = arrivalPaymentError(booking);
+    if (reason) return error(reason);
+  }
+
+  const parsed = requestSchema.safeParse(
+    await request.json().catch(() => null),
+  );
   if (!parsed.success) return error("Invalid payment request.");
   const provider = parsed.data.method === "card" ? "XENDIT" : "PAYPAL";
   const origin =
     provider === "XENDIT"
       ? checkoutOrigin(booking.testRates)
       : paypalOrigin(booking.testRates);
-  if (!origin)
-    return error("Online payment is temporarily unavailable.", 503);
+  if (!origin) return error("Online payment is temporarily unavailable.", 503);
   // Return URLs use the browsing origin, which may differ from APP_URL (a
   // webhook/return host). Derive it from the request.
   const pageOrigin =
@@ -189,9 +201,9 @@ export async function POST(
       tries === 0
         ? booking
         : await prisma.booking.findUnique({
-            where: { id: booking.id },
+            where: { id: booking.id, product: { ...catalogScope } },
             include: {
-              product: { select: { category: true } },
+              product: paymentProduct,
               addons: true,
             },
           });
@@ -213,6 +225,8 @@ export async function POST(
     )
       return error("The total has changed. Refresh to review the new total.");
 
+    const reason = arrivalPaymentError(current);
+    if (reason) return error(reason);
     // Reserve the unique attempt before contacting the gateway.
     const orderId = generateOrderId(
       booking.code,
@@ -254,10 +268,7 @@ export async function POST(
           booking,
           pageOrigin,
         );
-        if (
-          session.reference_id !== orderId ||
-          session.amount !== attemptIdr
-        )
+        if (session.reference_id !== orderId || session.amount !== attemptIdr)
           throw new Error("Payment mismatch");
         const redirectUrl = checkoutLink(session);
         const bound = await prisma.payment.updateMany({

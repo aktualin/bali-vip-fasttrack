@@ -1,3 +1,6 @@
+import { arrivalPaymentError } from "@/lib/arrival-services";
+import { backToDetails } from "../actions";
+import { Button } from "@/components/ui/button";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -85,6 +88,16 @@ async function PaymentStepWrapper({ booking }: { booking: BookingRow }) {
       p.status === "PENDING" &&
       (p.provider === "XENDIT" || p.provider === "PAYPAL"),
   );
+  const reason = !pending && arrivalPaymentError(booking);
+  if (reason)
+    return (
+      <div className="space-y-4 rounded-xl border bg-card p-5">
+        <p role="alert">{reason}</p>
+        <form action={backToDetails.bind(null, booking.code)}>
+          <Button type="submit">Review booking details</Button>
+        </form>
+      </div>
+    );
   const chargeUsd = Number(pending?.amountUsd ?? booking.totalUsd);
   const chargeIdr = usdToIdr(chargeUsd, (await getUsdIdrRate()).rate);
   const deadline = paymentDeadlineAt(booking.detailsCompletedAt);

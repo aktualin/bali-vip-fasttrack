@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { ArrivalRegistration } from "../arrival-info";
+import {
+  createContext,
+  useContext,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import { useActionState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 
@@ -28,6 +35,10 @@ export interface DetailsFormInitial {
   isAirport: boolean;
   requirePickup: boolean;
   arrival: boolean;
+  baliArrival: boolean;
+  hasTransfer: boolean;
+  signboard: boolean;
+  signboardName: string | null;
   locationAddress: string;
   airline: string;
   flightNumber: string;
@@ -46,6 +57,21 @@ export interface DetailsFormInitial {
   travelerNames: Record<number, string>;
   minAdvanceHours: number;
   showBackToAddons: boolean;
+}
+
+// Keep incomplete details in memory only while switching checkout steps.
+const DraftContext = createContext<{
+  values: Record<string, string>;
+  save: (values: Record<string, string>) => void;
+} | null>(null);
+
+export function CheckoutDraft({ children }: { children: ReactNode }) {
+  const [values, save] = useState<Record<string, string>>({});
+  return (
+    <DraftContext.Provider value={{ values, save }}>
+      {children}
+    </DraftContext.Provider>
+  );
 }
 
 const initialState: CheckoutStepState = { error: null };
@@ -74,20 +100,34 @@ export function DetailsForm({
   slots: PassengerSlot[];
   initial: DetailsFormInitial;
 }) {
+  const draft = useContext(DraftContext);
+  const values = draft?.values ?? {};
   const action = saveBookingDetails.bind(null, bookingCode);
   const [state, formAction, pending] = useActionState(action, initialState);
   const [backPending, startBackTransition] = useTransition();
 
-  const [forSelf, setForSelf] = useState(initial.bookingForSelf);
-  const [contactFirst, setContactFirst] = useState(initial.contactFirstName);
-  const [contactLast, setContactLast] = useState(initial.contactLastName);
+  const [signboard, setSignboard] = useState(
+    values.signboardName ?? initial.signboardName,
+  );
+  const [forSelf, setForSelf] = useState(
+    values.bookingForSelf
+      ? values.bookingForSelf === "true"
+      : initial.bookingForSelf,
+  );
+  const [contactFirst, setContactFirst] = useState(
+    values.contactFirstName ?? initial.contactFirstName,
+  );
+  const [contactLast, setContactLast] = useState(
+    values.contactLastName ?? initial.contactLastName,
+  );
   // Manual edits of a traveler name win over the auto-fill.
   const [travelerOverrides, setTravelerOverrides] = useState<
     Record<number, string>
   >(() => {
     const overrides: Record<number, string> = {};
     for (const slot of slots) {
-      const saved = initial.travelerNames[slot.index];
+      const saved =
+        values[`pax-${slot.index}-name`] ?? initial.travelerNames[slot.index];
       if (saved) overrides[slot.index] = saved;
     }
     return overrides;
@@ -118,7 +158,19 @@ export function DetailsForm({
     return travelerOverrides[index] ?? "";
   }
 
-  function handleBack() {
+  function rememberDetails(form: HTMLFormElement | null) {
+    if (form && initial.baliArrival && draft) {
+      const fields: Record<string, string> = {};
+      new FormData(form).forEach((value, key) => {
+        if (typeof value === "string" && !key.startsWith("$"))
+          fields[key] = value;
+      });
+      draft.save(fields);
+    }
+  }
+
+  function handleBack(form: HTMLFormElement | null) {
+    rememberDetails(form);
     startBackTransition(async () => {
       await backToAddons(bookingCode);
       window.scrollTo(0, 0);
@@ -126,17 +178,27 @@ export function DetailsForm({
   }
 
   return (
-    <form action={formAction} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <form
+      action={formAction}
+      onSubmit={(event) => rememberDetails(event.currentTarget)}
+      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
+    >
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight">Your Booking</h1>
         <p className="mt-1 mb-5 text-sm text-muted-foreground">
           Fill in your details and review your booking.
         </p>
-        <h2 className="text-base font-semibold">Other Details</h2>
+        <h2 className="text-base font-semibold">
+          {initial.baliArrival ? "Arrival flight details" : "Other Details"}
+        </h2>
         <Card className="mt-2 grid gap-3 p-4 sm:grid-cols-2">
           <label className="grid gap-1.5">
             <span className={labelClass}>
-              {initial.isAirport ? "Airport" : "Service area"}
+              {initial.baliArrival
+                ? "Arrival Airport"
+                : initial.isAirport
+                  ? "Airport"
+                  : "Service area"}
             </span>
             <Input
               name="airport"
@@ -145,20 +207,25 @@ export function DetailsForm({
               className="bg-muted/60 text-muted-foreground"
             />
           </label>
-          <label className="grid gap-1.5">
-            <span className={labelClass}>
-              {initial.requirePickup
-                ? "Pickup address"
-                : "Location / Address (optional)"}
-            </span>
-            <Input
-              name="locationAddress"
-              required={initial.requirePickup}
-              defaultValue={initial.locationAddress}
-              placeholder="Hotel / destination"
-              maxLength={200}
-            />
-          </label>
+          {(!initial.baliArrival || initial.hasTransfer) && (
+            <label className="grid gap-1.5">
+              <span className={labelClass}>
+                {initial.hasTransfer
+                  ? "Destination address"
+                  : initial.requirePickup
+                    ? "Pickup address"
+                    : "Location / Address (optional)"}
+              </span>
+              <Input
+                name="locationAddress"
+                pattern={initial.hasTransfer ? ".*\\S.*" : undefined}
+                required={initial.requirePickup || initial.hasTransfer}
+                defaultValue={values.locationAddress ?? initial.locationAddress}
+                placeholder="Hotel / destination"
+                maxLength={200}
+              />
+            </label>
+          )}
           {initial.isAirport && (
             <>
               <label className="grid gap-1.5">
@@ -170,19 +237,27 @@ export function DetailsForm({
                   minLength={2}
                   maxLength={80}
                   required
-                  defaultValue={initial.airline}
+                  defaultValue={values.airline ?? initial.airline}
                   placeholder="Input airline"
                 />
               </label>
               <label className="grid gap-1.5">
                 <span className={labelClass}>
-                  Flight Code ({initial.arrival ? "Arrival" : "Departure"})
+                  {initial.baliArrival
+                    ? "Arrival Flight Number"
+                    : `Flight Code (${initial.arrival ? "Arrival" : "Departure"})`}
                 </span>
                 <Input
                   name="flightNumber"
+                  pattern={
+                    initial.baliArrival
+                      ? "(?=(?: *[a-zA-Z0-9]){2})[a-zA-Z0-9 ]+"
+                      : undefined
+                  }
+                  className={initial.baliArrival ? "uppercase" : undefined}
                   minLength={2}
                   required
-                  defaultValue={initial.flightNumber}
+                  defaultValue={values.flightNumber ?? initial.flightNumber}
                   placeholder="code"
                   maxLength={12}
                 />
@@ -190,26 +265,35 @@ export function DetailsForm({
             </>
           )}
           <label className="grid gap-1.5">
-            <span className={labelClass}>Date</span>
+            <span className={labelClass}>
+              {initial.baliArrival ? "Scheduled Arrival Date" : "Date"}
+            </span>
             <Input
               type="date"
               name="serviceDate"
               required
-              defaultValue={initial.serviceDate}
+              defaultValue={values.serviceDate ?? initial.serviceDate}
               min={minDateValue}
             />
           </label>
           <label className="grid gap-1.5">
-            <span className={labelClass}>Time</span>
+            <span className={labelClass}>
+              {initial.baliArrival ? "Arrival Time (WITA / UTC+8)" : "Time"}
+            </span>
             <Input
               type="time"
               name="serviceTime"
               required
-              defaultValue={initial.serviceTime}
+              defaultValue={values.serviceTime ?? initial.serviceTime}
             />
           </label>
         </Card>
 
+        {initial.baliArrival && (
+          <div className="mt-4">
+            <ArrivalRegistration />
+          </div>
+        )}
         <h2 className="mt-6 text-base font-semibold">Contact</h2>
         <Card className="mt-2 grid gap-3 p-4 sm:grid-cols-2">
           <label className="grid gap-1.5">
@@ -239,16 +323,20 @@ export function DetailsForm({
               name="contactEmail"
               type="email"
               required
-              defaultValue={initial.contactEmail}
+              defaultValue={values.contactEmail ?? initial.contactEmail}
               autoComplete="email"
             />
           </label>
           <div className="grid gap-1.5">
-            <span className={labelClass}>Phone</span>
+            <span className={labelClass}>
+              {initial.baliArrival ? "WhatsApp Number" : "Phone"}
+            </span>
             <div className="flex gap-2">
               <NativeSelect
                 name="phoneCountryCode"
-                defaultValue={initial.phoneCountryCode}
+                defaultValue={
+                  values.phoneCountryCode ?? initial.phoneCountryCode
+                }
                 className="w-27 shrink-0"
                 aria-label="Phone country code"
               >
@@ -260,12 +348,13 @@ export function DetailsForm({
               </NativeSelect>
               <Input
                 name="contactPhone"
-                aria-label="Phone"
+                pattern={initial.baliArrival ? "(?:[^0-9]*[0-9]){6,}[^0-9]*" : undefined}
+                aria-label={initial.baliArrival ? "WhatsApp Number" : "Phone"}
                 type="tel"
                 minLength={6}
                 maxLength={24}
                 required
-                defaultValue={initial.contactPhone}
+                defaultValue={values.contactPhone ?? initial.contactPhone}
                 placeholder="8123456789"
                 autoComplete="tel-national"
                 className="min-w-0 flex-1"
@@ -273,12 +362,16 @@ export function DetailsForm({
             </div>
           </div>
           <label className="grid gap-1.5 sm:col-span-2">
-            <span className={labelClass}>Notes (optional)</span>
+            <span className={labelClass}>
+              {initial.baliArrival
+                ? "Special requests (optional)"
+                : "Notes (optional)"}
+            </span>
             <Textarea
               name="notes"
               maxLength={500}
               rows={3}
-              defaultValue={initial.notes}
+              defaultValue={values.notes ?? initial.notes}
               placeholder="Special requests / extra info…"
             />
           </label>
@@ -311,6 +404,18 @@ export function DetailsForm({
 
         <h2 className="mt-6 text-base font-semibold">Traveler Details</h2>
         <Card className="mt-2 space-y-5 p-4 pb-10">
+          {initial.signboard && (
+            <label className="grid gap-1.5">
+              <span className={labelClass}>Name on your welcome sign</span>
+              <Input
+                name="signboardName"
+                maxLength={120}
+                value={signboard ?? firstSlotValue}
+                onChange={(event) => setSignboard(event.target.value)}
+                placeholder="Defaults to the first adult’s name"
+              />
+            </label>
+          )}
           {slots.map((slot) => (
             <fieldset key={slot.index} className="min-w-0">
               <legend className="mb-2 flex items-baseline gap-2 font-semibold">
@@ -356,7 +461,7 @@ export function DetailsForm({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={handleBack}
+              onClick={(event) => handleBack(event.currentTarget.form)}
               disabled={backPending}
               className="-ml-2 mt-3 gap-1.5 text-muted-foreground hover:text-foreground"
             >
@@ -372,7 +477,10 @@ export function DetailsForm({
       >
         {summaryPanel}
         {pending && (
-          <p role="status" className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+          <p
+            role="status"
+            className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"
+          >
             <Spinner className="size-4" />
             Saving…
           </p>

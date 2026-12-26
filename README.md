@@ -10,7 +10,7 @@ booking. Pengunjung publik **tidak pernah login**; hanya admin yang punya akun.
 - **Next.js 16.5** — App Router, Turbopack, Cache Components + Partial Prefetching
 - **React 19**, **TypeScript** strict, **Tailwind CSS v4**
 - **Prisma 7** — generator `prisma-client` + driver adapter `@prisma/adapter-pg`
-- **PostgreSQL** lokal (tanpa Docker)
+- **Supabase PostgreSQL**
 - **NextAuth v5** — Credentials (email + password bcrypt), JWT session, admin-only
 - **Xendit Payment Sessions** — pembayaran dalam IDR dengan kurs terkini (`lib/fx.ts`)
 - **Add-on dinamis per layanan** — ekstra berharga (per booking / per penumpang) dikelola dari admin, dihitung ulang di server, dan di-snapshot ke booking
@@ -19,33 +19,28 @@ booking. Pengunjung publik **tidak pernah login**; hanya admin yang punya akun.
 ## Prasyarat
 
 - Node.js 20+
-- PostgreSQL lokal (setup ini: user `postgres` / password `postgres`)
-
-```bash
-createdb -h localhost -U postgres bali_vip_fast_track
-```
+- Akses Supabase melalui `.env` proyek. Gunakan konfigurasi proyek yang sama untuk workspace terpisah.
 
 ## Setup
 
 ```bash
-npm install                 # deps + prisma generate (postinstall)
-cp .env.example .env        # isi semua nilai
-npm run db:migrate          # buat tabel
-npm run db:seed             # admin awal + 8 bandara + katalog dan add-on + 3 booking contoh
-npm run dev                 # http://localhost:3000
+npm install
+npm run db:status
+npm run dev
 ```
 
-Jika `prisma/schema.prisma` berubah saat server aktif, hentikan server lalu jalankan kembali `npm run dev` agar Prisma Client dibuat ulang dan dimuat dari skema terbaru.
+Gunakan `npm run db:deploy` untuk menerapkan migrasi yang sudah ditinjau. Hindari full seed atau reset pada database bersama. Jalankan `npm run test:arrival` untuk integrasi Supabase dalam transaksi yang dibatalkan otomatis.
 
-**Login admin:** http://localhost:3000/admin/_/signin —
-`admin@bali-vip-fasttrack.test` / `Admin123!`
-(override: `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
+Jika `prisma/schema.prisma` berubah saat server aktif, hentikan server lalu jalankan kembali `npm run dev` agar Prisma Client dibuat ulang dan dimuat dari skema terbaru.
 
 ### Environment (.env)
 
 | Variabel | Keterangan |
 | --- | --- |
-| `DATABASE_URL` | Koneksi PostgreSQL |
+| `DATABASE_URL` | Supabase transaction pooler untuk aplikasi (6543) |
+| `DIRECT_URL` | Supabase session pooler untuk migrasi (5432) |
+| `WHATSAPP_NUMBER` | Nomor WhatsApp dukungan situs, lengkap dengan kode negara. Dipakai di instruksi/voucher Arrival bila tidak ada nomor khusus. |
+| `ARRIVAL_SUPPORT_WHATSAPP` | Nomor khusus bantuan kedatangan (opsional, dengan kode negara). Menggantikan `WHATSAPP_NUMBER` di Arrival. Jika keduanya tidak valid, pelanggan diarahkan ke help center (`/page/faq`). Kontak Tondest tidak dipakai — dokumen Tondest hanya acuan. |
 | `AUTH_SECRET` | `openssl rand -base64 32` |
 | `XENDIT_SECRET_KEY_TOKEN` | Kunci rahasia server dari akun Xendit. Mulai dengan kunci test `xnd_development_`. |
 | `XENDIT_WEBHOOK_VERIFY_TOKEN` | Token verifikasi webhook dari akun Xendit yang sama |
@@ -53,10 +48,9 @@ Jika `prisma/schema.prisma` berubah saat server aktif, hentikan server lalu jala
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET_KEY` | Kredensial aplikasi PayPal sesuai mode |
 | `PAYPAL_WEBHOOK_ID` | ID webhook PayPal untuk `/api/webhooks/paypal` |
 | `APP_URL` | Origin HTTPS publik untuk kembali ke halaman booking |
-| `LOCAL_TEST_RATES` | `true` hanya untuk uji dengan database lokal. Booking simulasi memerlukan kunci test. |
 | `USD_TO_IDR_RATE` | Cadangan konversi USD→IDR bila API kurs publik tak terjangkau. Normalnya kurs diambil realtime (open.er-api.com → frankfurter.dev) via `lib/fx.ts`; gateway tetap menagih integer IDR |
 
-Jalankan `npm run db:deploy`, `npm run db:generate`, lalu `npx tsx prisma/setup-bali.ts` pada database yang sudah ada. Perintah terakhir hanya menambahkan paket yang belum ada. Atur harga dan batas waktu pemesanan lewat admin. Paket tanpa harga dewasa hanya bisa dipesan dalam simulasi lokal. Nonaktifkan `LOCAL_TEST_RATES` sebelum build untuk publik.
+Harga dan batas waktu mengikuti Supabase dan diatur dinamis lewat admin (keputusan owner 2026-12-26). Paket Arrival dengan harga dewasa nol/negatif atau harga anak/bayi kosong tidak dapat dipesan sampai admin menetapkan tarif — ini fail-safe, bukan bug.
 
 Di dashboard Xendit, arahkan Payment Session Completed dan Payment Session Expired ke `https://<domain>/api/webhooks/xendit`. Periksa [panduan sesi pembayaran](https://docs.xendit.co/docs/payment-1) dan [verifikasi webhook](https://docs.xendit.co/docs/handling-webhooks). Simpan kunci di environment server. Jangan gunakan data penumpang sungguhan saat pengujian.
 
@@ -98,8 +92,10 @@ Status booking: `PENDING → PAYMENT_PAID → CONFIRMED → COMPLETED`
 | --- | --- |
 | `npm run dev` / `npm run build` | Jalankan `prisma generate` sebelum memulai server dev atau build produksi |
 | `npm start` / `npm run lint` | Jalankan server produksi / ESLint |
-| `npm test` | uji perhitungan, validasi, serta pemulihan pilihan add-on |
-| `npm run db:migrate` | `prisma migrate dev` |
+| `npm test` | Unit test harga, validasi, pilihan add-on, batas waktu, bukti pembayaran dan panduan voucher |
+| `npm run test:arrival` | Uji integrasi booking dan checkout dengan Supabase dari `.env`. Respons Xendit dan PayPal disimulasikan. Tes membatalkan transaksi dan memeriksa bahwa booking uji tidak tersimpan. |
+| `npm run db:status` | Periksa migrasi Supabase |
+| `npm run db:migrate` | Alias untuk `db:deploy` |
 | `npm run db:deploy` | `prisma migrate deploy` (produksi) |
 | `npm run db:addons` | Tambah contoh sewa mobil, tur, dan add-on dengan harga aktif |
 | `npm run db:seed` | seed admin + katalog + booking contoh |

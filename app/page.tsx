@@ -41,7 +41,12 @@ export default async function HomePage() {
       <SiteHeader />
       <TravelHero airports={airports} />
       <main className="mx-auto max-w-[1232px] px-4 lg:px-7">
-        <PopularServices images={serviceImages} />
+        <PopularServices
+          images={serviceImages}
+          prices={Object.fromEntries(
+            products.map((p) => [p.slug, p.priceAdultUsd]),
+          )}
+        />
       </main>
       <SiteFooter />
       <MobileBottomBar />

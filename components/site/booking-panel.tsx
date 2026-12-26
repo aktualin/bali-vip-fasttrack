@@ -1,10 +1,15 @@
 "use client";
 
+import { parseBaliTime, withinBookingWindow } from "@/lib/arrival-services";
 import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { createBooking } from "@/app/(site)/airport/actions";
 import type { Category } from "@/lib/generated/prisma/enums";
-import { passengerCount, serviceCents } from "@/lib/booking-pricing";
+import {
+  passengerCount,
+  passengerError,
+  serviceCents,
+} from "@/lib/booking-pricing";
 import { formatUsd } from "@/lib/format";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { PassengerFields, type PassengerCounts } from "./passenger-counter";
 
 interface BookingPanelProps {
+  arrival?: boolean;
   category: Category;
   capacity?: number;
   testRates: boolean;
@@ -39,6 +45,7 @@ const noopSubscribe = () => () => {};
  */
 export function BookingPanel({
   category,
+  arrival,
   capacity,
   testRates,
   productId,
@@ -93,12 +100,19 @@ export function BookingPanel({
     minDateValue !== undefined && date !== "" && date < minDateValue;
 
   function handleBook() {
+    if (pending) return;
+    const invalidPassengers = passengerError(counts);
+    if (invalidPassengers) {
+      setError(invalidPassengers);
+      return;
+    }
     setError(null);
-    if (!date) {
+    const selected = parseBaliTime(date);
+    if (!selected) {
       setError("Please select the service date & time.");
       return;
     }
-    if (dateTooSoon) {
+    if (dateTooSoon || !withinBookingWindow(selected, minAdvanceHours)) {
       setError(`Please book at least ${minAdvanceHours} hours ahead.`);
       return;
     }
@@ -144,7 +158,9 @@ export function BookingPanel({
         <div className="mt-5">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">
-              {dateLabel} date & time (Bali)
+              {arrival
+                ? "Scheduled Arrival Date & Time"
+                : `${dateLabel} date & time (Bali)`}
             </span>
             {/* Native datetime-local on purpose: value format feeds the
                 naive-UTC booking columns (CLAUDE.md). Do not swap for a
@@ -153,18 +169,30 @@ export function BookingPanel({
               type="datetime-local"
               value={date}
               min={minDateValue}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={(event) => {
+                setDate(event.target.value);
+                setError(null);
+              }}
               className="h-10 text-sm [appearance:auto]"
             />
           </label>
           <p className="mt-2 text-xs text-muted-foreground">
+            {arrival && (
+              <span className="block">Bali Local Time (WITA / UTC+8)</span>
+            )}
             Book at least {minAdvanceHours} hours ahead
           </p>
         </div>
 
         <div className="mt-5">
           <span className="mb-1 block text-sm font-medium">Passengers</span>
-          <PassengerFields counts={counts} onChange={setCounts} />
+          <PassengerFields
+            counts={counts}
+            onChange={(next) => {
+              setCounts(next);
+              setError(null);
+            }}
+          />
           {overCapacity && (
             <p role="alert" className="mt-2 text-sm text-destructive">
               This car accommodates up to {capacity} guests.

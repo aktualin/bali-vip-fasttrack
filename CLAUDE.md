@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-`bali-vip-fasttrack` — an airport VIP-services booking marketplace (tondest.com-style flow) built on Next.js 16.5.3 (App Router, Turbopack, **cacheComponents + partialPrefetching ON**), Prisma 7 + local PostgreSQL, and NextAuth v5 **admin-only** Credentials auth. Public visitors never sign in — they book as guests and look bookings up by code. UI copy is English; prices are USD.
+`bali-vip-fasttrack` — an airport VIP-services booking marketplace (tondest.com-style flow) built on Next.js 16.5.3 (App Router, Turbopack, **cacheComponents + partialPrefetching ON**), Prisma 7 + Supabase PostgreSQL, and NextAuth v5 **admin-only** Credentials auth. Public visitors never sign in — they book as guests and look bookings up by code. UI copy is English; prices are USD.
 
 ## UI stack (shadcn/ui)
 
@@ -20,14 +20,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev          # dev server at localhost:3000
 npm run build        # prisma generate && next build (also the typecheck)
 npm run lint         # eslint flat config
-npm run db:migrate   # prisma migrate dev
+npm run db:status    # check Supabase migrations via DIRECT_URL
 npm run db:deploy    # prisma migrate deploy
 npm run db:seed      # seed admin + airports + products + sample bookings
 npm run db:generate  # prisma generate
 npm run db:studio    # prisma studio
 ```
 
-Unit suite: `npm test` (`tsx --test tests/*.test.ts` — node:test, pure logic, no DB/network). Verification is build + lint + unit + runtime E2E (see Verification below).
+Unit suite: `npm test` (`tsx --test tests/*.test.ts` — node:test, pure logic, no DB/network). `npm run test:arrival` = Supabase integration suite (`tests/arrival.integration.ts`, reads `.env`, gateway responses simulated, everything runs in a rolled-back transaction so no test booking survives). Verification is build + lint + unit + runtime E2E (see Verification below).
 
 ## Media (product images → Supabase Storage)
 
@@ -104,6 +104,13 @@ Unit suite: `npm test` (`tsx --test tests/*.test.ts` — node:test, pure logic, 
 - Home hero Car Rental tab = `components/home/car-rental-search.tsx` (city field with Top-destinations tile dropdown, driver radio box, start/end date+time) submitting GET `/car-rental?city&driver&from&to&ft&rt`; the listing search strip is `components/site/car-rental/car-search-bar.tsx`. Seed fleet (20 cars) covers Bali, Jakarta, Japan, Labuan Bajo, Malang with fleet SVG illustrations (migrated to Supabase `images/shared/cars/…`; per-product copies under `images/{productId}/…`).
 - User-facing listings scroll down via `components/site/infinite-scroll.tsx` (PER_PAGE=12, `?page=N` deep links); admin lists keep numbered AdminPagination.
 
+### Arrival services (DPS — phase 01 of `.claude/docs/01-airport-arrival-service.md`)
+- Two products: `fast-track-arrival-dps` (Bali Arrival Express, FAST_TRACK, VIP lane, name sign) and `meet-greet-arrival-dps` (Bali Easy Arrival, MEET_GREET, regular lane, reunion near baggage claim). Content source of truth = `lib/arrival-services.ts` (pure, unit-tested); `npx tsx prisma/sync-arrival.ts` syncs CONTENT ONLY via `updateMany` — it must never overwrite prices, images or isActive (admin-owned). Tondest docs are a REFERENCE, not our data: never hardcode their prices or render their contacts.
+- **Prices are dynamic, set in admin** (owner decision 2026-12-26). `arrivalAvailabilityError` is the single eligibility gate on every sell/pay path: inactive/wrong slug/category/airport/serviceType ⇒ unavailable; adult price ≤ 0 or any child/infant price null/non-finite/negative ⇒ "Arrival rates are not yet available" (Easy Arrival at USD 0 is deliberately unsellable until admin sets rates — fail-safe, not a bug). `arrivalPaymentError` re-checks the `minAdvanceHours` window at payment time.
+- Booking extras (migration `20261226192000_arrival_service`): `Booking.signboardName` (VIP only; defaults to lead adult, editable, ≤120 chars, no newlines), `specialRequests`, `arrivalSnapshot` Json (slug/lane/steps/meetingPoint/signboard — `bookedArrival` validates it against the live definition and falls back to the product slug, so a stale snapshot can't upgrade Easy to VIP). Airport Transfer add-on (`groupName = "Airport Transfer"`) requires `locationAddress` before payment; transfer masters carry `vehicleCapacity` → `minimumVehicles` in `lib/booking-pricing.ts`.
+- Times are Bali (WITA, +08:00): `parseBaliTime` round-trip-validates `YYYY-MM-DDTHH:mm` inputs; `withinBookingWindow` is pure. Support contact on instructions/vouchers = `ARRIVAL_SUPPORT_WHATSAPP` override → site `WHATSAPP_NUMBER` → help-center link (`/page/faq`); no email fallback, never Tondest's (owner decision 2026-12-26).
+- Public failure UX: `app/(site)/{airport,booking,cari/airport-service,cek-booking,voucher}/error.tsx` + `components/site/service-error.tsx` (retry). Unit: `tests/arrival*.test.ts`; integration: `npm run test:arrival`.
+
 ### Add-ons (master catalog + paste links)
 - Add-ons are GLOBAL masters, not per-product copies: `AddonMaster` (name, description, default priceUsd, pricing `PER_BOOKING`|`PER_PERSON`, groupName + selectMode, isActive, sortOrder) + `ProductAddon` paste link (`@@id([productId, masterId])`, optional `priceUsd` override — null = master default, `sortOrder` display order). Legacy `ServiceAddon`/`AddonGroup` were dropped by migration `20261225180000_addon_master_catalog` (deduped 147 rows → 53 masters + 147 links + booking_addons.addonId remap; CSV backups under /tmp/bvf-*.csv).
 - Groups live ON the master: saving any member of a groupName syncs `selectMode` across the group (`saveAddonMaster`), so "Airport Transfer" behaves identically on every product.
@@ -128,7 +135,7 @@ Unit suite: `npm test` (`tsx --test tests/*.test.ts` — node:test, pure logic, 
 
 ## Verification (how changes were proven)
 
-1. `npm run db:migrate && npm run db:seed && npm run build && npm run lint` — all green.
+1. `npm run db:status && npm test && npm run build && npm run lint` — all green.
 2. Runtime: `npx next start -p 3100` then curl flows — unauthenticated `/admin` 307→login; admin APIs 401; public pages 200; wrong-password login rejected.
 3. Server actions can be driven over HTTP for E2E without a browser: find action ids in `.next/server/server-reference-manifest.json`, then `curl -X POST <page-url> -H "Next-Action: <id>" -H "Content-Type: text/plain;charset=UTF-8" -d '[<json args>]'` (admin actions need a session cookie; login via `/api/auth/csrf` + urlencoded callback POST). Verified: createBooking redirect + server-side total, too-soon-date rejection, status transitions, voucher issuance, illegal-transition rejection, webhook signature accept/reject + idempotency.
 4. Payment E2E (2026-12-25, sandbox creds, `APP_URL` https dummy, `next start`): PayPal order create + amount guards; method switch both directions — old PayPal attempt superseded, old Xendit session confirmed `CANCELED` via the Xendit API; resume returns the same link with no new row; concurrent POSTs converge to one live attempt (loser gets the P2002 refusal); return route 303s without capture pre-approval and refuses post-settlement; webhooks reject unauthenticated events (401); simulated settle proved idempotency (duplicate settle and supersede-on-PAID update 0 rows) and that a paid booking refuses both methods.

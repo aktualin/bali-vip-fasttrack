@@ -425,6 +425,7 @@ export async function ensureAddonCatalog(db: PrismaClient) {
       master = await db.addonMaster.create({
         data: {
           name: row.name,
+          vehicleCapacity: row.groupName === "Airport Transfer" && row.name.includes("(1 - 3 pax)") ? 3 : null,
           description: row.description,
           priceUsd: row.priceUsd,
           pricing: row.pricing,

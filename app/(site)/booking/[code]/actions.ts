@@ -1,5 +1,14 @@
 "use server";
 
+import {
+  bookedArrival,
+  parseBaliTime,
+  arrivalAvailabilityError,
+  arrivalProductFields,
+  arrivalFormValues,
+  hasAirportTransfer,
+  withinBookingWindow,
+} from "@/lib/arrival-services";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -51,7 +60,7 @@ export async function saveAddonSelection(
     include: {
       product: {
         select: {
-          category: true,
+          ...arrivalProductFields,
           addons: activeAddonLinks,
         },
       },
@@ -70,11 +79,15 @@ export async function saveAddonSelection(
     return { error: "Add-ons can no longer be changed for this booking." };
   }
 
+  const arrival = bookedArrival(booking);
+  const unavailable = arrivalAvailabilityError(booking.product, arrival?.slug);
+  if (unavailable) return { error: unavailable };
   const quote = quoteBooking(
     booking.product,
     booking,
     booking,
     parsedItems.data,
+    !!arrival,
   );
   if ("error" in quote) return { error: quote.error };
 
@@ -89,6 +102,9 @@ export async function saveAddonSelection(
       },
       data: {
         totalUsd: quote.totalUsd,
+        ...(arrival && !hasAirportTransfer(quote.rows)
+          ? { locationAddress: null }
+          : {}),
         addonsCompletedAt: new Date(),
       },
     });
@@ -146,7 +162,10 @@ export async function cancelOrder(code: string): Promise<void> {
     select: {
       id: true,
       status: true,
-      payments: { where: { status: "PENDING" }, orderBy: { createdAt: "desc" } },
+      payments: {
+        where: { status: "PENDING" },
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
   if (!booking || booking.status !== "PENDING") {
@@ -155,7 +174,9 @@ export async function cancelOrder(code: string): Promise<void> {
   }
   const pending = booking.payments[0];
   if (pending) {
-    const released = await releaseAttempt(pending).catch(() => "failed" as const);
+    const released = await releaseAttempt(pending).catch(
+      () => "failed" as const,
+    );
     if (released === "busy" || released === "failed") {
       redirect(paymentsPath(upper));
       return;
@@ -213,7 +234,8 @@ export async function saveRentalDetails(
     contactFirstName: formData.get("contactFirstName"),
     contactLastName: formData.get("contactLastName"),
     contactEmail: formData.get("contactEmail"),
-    phoneCountryCode: formData.get("phoneCountryCode") ?? DEFAULT_PHONE_COUNTRY_CODE,
+    phoneCountryCode:
+      formData.get("phoneCountryCode") ?? DEFAULT_PHONE_COUNTRY_CODE,
     contactPhone: formData.get("contactPhone"),
     notes: formData.get("notes") ?? "",
     bookingForSelf: formData.get("bookingForSelf") ?? "true",
@@ -305,8 +327,7 @@ export async function saveBookingDetails(
     include: {
       product: {
         select: {
-          minAdvanceHours: true,
-          category: true,
+          ...arrivalProductFields,
           addons: {
             where: { master: { isActive: true } },
             select: { masterId: true },
@@ -314,7 +335,7 @@ export async function saveBookingDetails(
           },
         },
       },
-      addons: { select: { id: true }, take: 1 },
+      addons: { select: { groupName: true } },
       payments: {
         where: { status: { in: ["PENDING", "PAID"] } },
         select: { id: true },
@@ -348,6 +369,9 @@ export async function saveBookingDetails(
   ) {
     return { error: "Review additional services first." };
   }
+  const arrival = bookedArrival(booking);
+  const unavailable = arrivalAvailabilityError(booking.product, arrival?.slug);
+  if (unavailable) return { error: unavailable };
   const airport = booking.product.category === "AIRPORT_SERVICE";
   const schema = airport
     ? detailsSchema
@@ -408,19 +432,28 @@ export async function saveBookingDetails(
   }
 
   const details = parsed.data;
+  const fields = arrival
+    ? arrivalFormValues({
+        includesSignboard: arrival.includesSignboard,
+        signboardName: formData.get("signboardName"),
+        passengers: validPassengers,
+        transfer: hasAirportTransfer(booking.addons),
+        locationAddress: details.locationAddress,
+        phone: details.contactPhone,
+        flightNumber: details.flightNumber,
+        notes: details.notes,
+      })
+    : null;
+  if (fields?.error) return { error: fields.error };
 
   // Re-validate the (possibly edited) service date/time: Bali local time,
   // in the future and respecting the product's lead time — same rules as
   // createBooking.
-  const serviceDate = new Date(
-    `${details.serviceDate}T${details.serviceTime}:00+08:00`,
+  const serviceDate = parseBaliTime(
+    `${details.serviceDate}T${details.serviceTime}`,
   );
-  if (Number.isNaN(serviceDate.getTime())) {
-    return { error: "Please choose a valid date & time." };
-  }
-  const earliest =
-    Date.now() + booking.product.minAdvanceHours * 60 * 60 * 1000;
-  if (serviceDate.getTime() < earliest) {
+  if (!serviceDate) return { error: "Please choose a valid date & time." };
+  if (!withinBookingWindow(serviceDate, booking.product.minAdvanceHours)) {
     return {
       error: `Please book at least ${booking.product.minAdvanceHours} hours before the service time.`,
     };
@@ -435,7 +468,9 @@ export async function saveBookingDetails(
       },
       data: {
         serviceDate,
-        locationAddress: details.locationAddress || null,
+        ...(fields?.data ?? {
+          locationAddress: details.locationAddress || null,
+        }),
         airline: details.airline,
         flightNumber: details.flightNumber,
         contactFirstName: details.contactFirstName,
@@ -443,7 +478,7 @@ export async function saveBookingDetails(
         contactEmail: details.contactEmail,
         phoneCountryCode: details.phoneCountryCode,
         contactPhone: details.contactPhone,
-        notes: details.notes || null,
+        notes: arrival ? undefined : details.notes || null,
         bookingForSelf: details.bookingForSelf,
         addonsCompletedAt: booking.addonsCompletedAt ?? new Date(),
         detailsCompletedAt: new Date(),

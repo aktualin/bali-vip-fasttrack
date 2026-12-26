@@ -14,7 +14,7 @@ const xenditEnv = {
   secretKey: "xnd_development_abc123",
   webhookVerifyToken: "callback-token",
 };
-const xenditOff = { testRates: false, localRates: false } as const;
+const xenditOff = { testRates: false } as const;
 
 const paypalEnv = {
   appUrl: "https://shop.example.com",
@@ -85,25 +85,10 @@ test("xendit: missing or blank credentials → null", () => {
   }
 });
 
-test("xendit: test-rate bookings need local rates AND a development key", () => {
-  // The local sandbox scenario: local DB + development key.
-  assert.equal(
-    xenditCheckoutOrigin(xenditEnv, { testRates: true, localRates: true }),
-    "https://shop.example.com",
-  );
-  // No local DB → never charge a test-rate booking.
-  assert.equal(
-    xenditCheckoutOrigin(xenditEnv, { testRates: true, localRates: false }),
-    null,
-  );
-  // A production key must never see test-rate bookings.
-  assert.equal(
-    xenditCheckoutOrigin(
-      { ...xenditEnv, secretKey: "xnd_production_abc123" },
-      { testRates: true, localRates: true },
-    ),
-    null,
-  );
+test("xendit: historical fixture bookings cannot open new sessions", () => {
+  for (const secretKey of ["xnd_development_abc", "xnd_production_abc"]) {
+    assert.equal(xenditCheckoutOrigin({ ...xenditEnv, secretKey }, { testRates: true }), null);
+  }
 });
 
 // --- PayPal -------------------------------------------------------------------

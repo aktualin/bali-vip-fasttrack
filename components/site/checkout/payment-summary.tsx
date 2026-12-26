@@ -1,3 +1,6 @@
+import { bookedArrival } from "@/lib/arrival-services";
+import { AddonBreakdown } from "./addon-breakdown";
+import { ArrivalInstructions } from "@/components/site/arrival-info";
 import { MapPin } from "lucide-react";
 
 import { cancelOrder } from "@/app/(site)/booking/[code]/actions";
@@ -39,6 +42,7 @@ export function PaymentSummary({
   booking: BookingRow;
   summary: CheckoutSummary;
 }) {
+  const arrival = bookedArrival(booking);
   const addonTotal = addonCents(booking.addons);
   const latestPayment = booking.payments[0];
   const action = cancelOrder.bind(null, booking.code);
@@ -60,7 +64,22 @@ export function PaymentSummary({
             <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             {summary.location}
           </p>
-          <p className="my-2">{summary.dateTime}</p>
+          {arrival ? (
+            <>
+              <ArrivalInstructions booking={booking} />
+              {booking.specialRequests && (
+                <p className="wrap-anywhere">
+                  Special requests · {booking.specialRequests}
+                </p>
+              )}
+              <AddonBreakdown
+                items={booking.addons}
+                passengers={summary.passengerCount}
+              />
+            </>
+          ) : (
+            <p className="my-2">{summary.dateTime}</p>
+          )}
           <p className="pl-2">{summary.passengers}</p>
         </CardContent>
         <p className="flex justify-between px-4 pt-3 text-sm">
@@ -120,7 +139,7 @@ export function PaymentSummary({
               <dd>{summary.flight}</dd>
             </div>
           )}
-          {booking.notes && (
+          {!arrival && booking.notes && (
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Note</dt>
               <dd className="text-right">{booking.notes}</dd>

@@ -19,6 +19,7 @@ const passengers = passengerCount(counts);
 // Master rows are global; products paste them via ProductAddon links (thin
 // overrides: priceUsd null = master default, sortOrder = display order).
 const masterPickup = {
+  vehicleCapacity: null,
   id: "m-pickup",
   name: "Hotel pickup",
   description: null,

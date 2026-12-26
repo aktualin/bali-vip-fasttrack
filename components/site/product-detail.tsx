@@ -1,3 +1,5 @@
+import { arrivalFor } from "@/lib/arrival-services";
+import { ArrivalGuide, ArrivalJourney } from "./arrival-info";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,12 +12,7 @@ import { bookingCapacity, categories } from "@/lib/categories";
 import { BookingPanel } from "@/components/site/booking-panel";
 import { RichText } from "@/components/site/rich-text";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getProductBySlug } from "@/lib/catalog";
 
@@ -74,6 +71,7 @@ async function ProductContent({
     /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time)
       ? `${date}T${time}`
       : date;
+  const arrival = arrivalFor(slug);
   const image = product.images[0];
 
   return (
@@ -137,6 +135,27 @@ async function ProductContent({
             </div>
           )}
 
+          {arrival && product.images.length > 1 && (
+            <div className="mt-3 flex gap-3 overflow-x-auto max-lg:order-3">
+              {product.images.slice(1).map((photo) => (
+                <a
+                  key={photo.id}
+                  href={photo.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Image
+                    src={photo.url}
+                    alt={photo.alt ?? product.name}
+                    width={180}
+                    height={120}
+                    unoptimized
+                    className="h-28 w-44 max-w-none rounded-xl object-cover"
+                  />
+                </a>
+              ))}
+            </div>
+          )}
           <section className="max-lg:order-3 lg:mt-8">
             <h2 className="text-lg font-semibold tracking-tight">Overview</h2>
             <div className="mt-3 text-sm leading-7 text-muted-foreground">
@@ -144,10 +163,13 @@ async function ProductContent({
             </div>
           </section>
 
+          {arrival && <ArrivalJourney service={arrival} />}
           {product.importantInfo.length > 0 && (
             <section className="max-lg:order-3 lg:mt-8">
               <h2 className="text-lg font-semibold tracking-tight">
-                Important Information
+                {arrival
+                  ? "Important Arrival Information"
+                  : "Important Information"}
               </h2>
               <Card className="mt-3 gap-0 py-0">
                 <CardContent className="p-0">
@@ -191,7 +213,10 @@ async function ProductContent({
                         key={item}
                         className="flex gap-2 text-sm leading-6 text-muted-foreground"
                       >
-                        <Check className="mt-1 size-3.5 shrink-0 text-emerald-600" aria-hidden />
+                        <Check
+                          className="mt-1 size-3.5 shrink-0 text-emerald-600"
+                          aria-hidden
+                        />
                         {item}
                       </li>
                     ))}
@@ -219,7 +244,10 @@ async function ProductContent({
                         key={item}
                         className="flex gap-2 text-sm leading-6 text-muted-foreground"
                       >
-                        <X className="mt-1 size-3.5 shrink-0 text-red-500" aria-hidden />
+                        <X
+                          className="mt-1 size-3.5 shrink-0 text-red-500"
+                          aria-hidden
+                        />
                         {item}
                       </li>
                     ))}
@@ -228,10 +256,12 @@ async function ProductContent({
               </Card>
             )}
           </section>
+          {arrival && <ArrivalGuide service={arrival} />}
         </div>
 
         {product.priceAdultUsd > 0 ? (
           <BookingPanel
+            arrival={!!arrival}
             category={category}
             capacity={bookingCapacity(product)}
             testRates={product.testRates}
@@ -275,7 +305,11 @@ async function ProductContent({
 
 function ProductSkeleton() {
   return (
-    <div className="mx-auto max-w-[1232px] animate-pulse px-4 py-8 sm:px-6 lg:px-7">
+    <div
+      role="status"
+      aria-label="Loading service"
+      className="mx-auto max-w-[1232px] animate-pulse px-4 py-8 sm:px-6 lg:px-7"
+    >
       <Skeleton className="h-4 w-64" />
       <Skeleton className="mt-4 h-9 w-96 max-w-full" />
       <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:gap-8 lg:grid-cols-[1fr_380px]">

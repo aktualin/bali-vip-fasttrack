@@ -1,3 +1,5 @@
+import { bookedArrival } from "@/lib/arrival-services";
+import { ArrivalInstructions } from "@/components/site/arrival-info";
 import { AddonBreakdown } from "@/components/site/checkout/addon-breakdown";
 import { passengerCount } from "@/lib/booking-pricing";
 import type { Metadata } from "next";
@@ -26,9 +28,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default function VoucherPage(props: Props) {
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 print:py-2">
       <Suspense
-        fallback={<Card className="h-96 animate-pulse bg-muted py-0" />}
+        fallback={
+          <Card role="status" aria-label="Loading voucher" className="h-96 animate-pulse bg-muted py-0" />
+        }
       >
         <Voucher params={props.params} />
       </Suspense>
@@ -43,9 +47,10 @@ async function Voucher({ params }: Props) {
   const { code } = await params;
   const booking = await getBookingByVoucherCode(code);
   if (!booking) notFound();
+  const arrival = bookedArrival(booking);
 
   return (
-    <article>
+    <article className="wrap-anywhere">
       <Card className="gap-0 overflow-hidden py-0 shadow-sm print:shadow-none">
         {/* Ticket head */}
         <CardHeader className="flex-row items-center justify-between gap-3 border-b border-dashed px-5 py-5 sm:px-6">
@@ -61,16 +66,18 @@ async function Voucher({ params }: Props) {
         </CardHeader>
 
         {/* Ticket body */}
-        <CardContent className="space-y-6 px-5 py-6 sm:px-6">
+        <CardContent className="space-y-6 px-5 py-6 sm:px-6 print:space-y-2 print:py-2">
           <div>
             <p className={FIELD_LABEL}>Service</p>
-            <p className="mt-0.5 text-lg font-semibold">{booking.productName}</p>
+            <p className="mt-0.5 text-lg font-semibold">
+              {booking.productName}
+            </p>
             <p className="text-sm text-muted-foreground">
               {booking.product.locationLabel}
             </p>
           </div>
 
-          <div className="grid gap-4 rounded-xl bg-muted/60 p-4 text-sm sm:grid-cols-2 print:bg-transparent print:p-0">
+          <div className="grid gap-4 rounded-xl bg-muted/60 p-4 text-sm sm:grid-cols-2 print:bg-transparent print:p-0 print:gap-2">
             <div>
               <p className={FIELD_LABEL}>Booking code</p>
               <p className="mt-0.5 font-mono text-base font-bold">
@@ -104,7 +111,9 @@ async function Voucher({ params }: Props) {
               </>
             ) : (
               <div>
-                <p className={FIELD_LABEL}>Date & time</p>
+                <p className={FIELD_LABEL}>
+                  {arrival ? "Scheduled arrival (WITA)" : "Date & time"}
+                </p>
                 <p className="mt-0.5 font-medium">
                   {formatDateTime(booking.serviceDate)}
                 </p>
@@ -130,7 +139,9 @@ async function Voucher({ params }: Props) {
             )}
             {booking.locationAddress && (
               <div className="sm:col-span-2">
-                <p className={FIELD_LABEL}>Location / Address</p>
+                <p className={FIELD_LABEL}>
+                  {arrival ? "Transfer destination" : "Location / Address"}
+                </p>
                 <p className="mt-0.5 font-medium">{booking.locationAddress}</p>
               </div>
             )}
@@ -165,19 +176,33 @@ async function Voucher({ params }: Props) {
             </ul>
           </div>
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-xs leading-5 text-amber-800">
+          {arrival && (
+            <div>
+              <p className={FIELD_LABEL}>Payment status</p>
+              <p>
+                {booking.payments.some((p) => p.status === "PAID")
+                  ? "Paid"
+                  : "Check booking status"}
+              </p>
+              <ArrivalInstructions booking={booking} voucher />
+            </div>
+          )}
+          <div className="print:break-inside-avoid rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-xs leading-5 text-amber-800">
             <p className="font-bold">How to use this voucher</p>
             <ul className="mt-1.5 list-disc space-y-1 pl-4">
               <li>
                 Present this voucher (screen or printout) to our agent at the
                 meeting point.
               </li>
-              {booking.product.category === "AIRPORT_SERVICE" && (
-                <li>
-                  Allow at least 2.5 hours before international departure (2
-                  hours for domestic flights).
-                </li>
-              )}
+              {!arrival &&
+                booking.product.slug !==
+                  "meet-greet-arrival-with-transfer-dps" &&
+                booking.product.category === "AIRPORT_SERVICE" && (
+                  <li>
+                    Allow at least 2.5 hours before international departure (2
+                    hours for domestic flights).
+                  </li>
+                )}
               <li>Contact our support team if your schedule changes.</li>
             </ul>
           </div>

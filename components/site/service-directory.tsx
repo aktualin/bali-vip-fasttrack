@@ -29,6 +29,7 @@ export interface DirectoryProduct {
 }
 
 export interface DirectoryInitial {
+  type: string;
   q: string;
   airport: string;
   date: string;
@@ -66,7 +67,7 @@ export function ServiceDirectory({
   initial: DirectoryInitial;
 }) {
   const [query, setQuery] = useState(initial.q);
-  const [type, setType] = useState("All");
+  const [type, setType] = useState(TYPE_LABELS[initial.type] ?? "All");
   const [airport, setAirport] = useState(initial.airport || "All");
   const [sort, setSort] = useState<"low" | "high">("low");
   // Mobile-only: facets sit behind a "Filters" toggle so results come first
@@ -84,7 +85,7 @@ export function ServiceDirectory({
     return products.filter((product) => {
       if (!terms.length) return true;
       const haystack = [
-        product.name,
+        product.name, product.badge ?? "",
         product.shortDescription,
         product.country,
         product.locationLabel,

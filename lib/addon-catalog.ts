@@ -1,4 +1,9 @@
-import type { Prisma, ProductAddon, AddonMaster } from "@/lib/generated/prisma/client";
+import { transferGroup } from "./arrival-services";
+import type {
+  Prisma,
+  ProductAddon,
+  AddonMaster,
+} from "@/lib/generated/prisma/client";
 import { looksLikeHtml, sanitizeRichHtml } from "@/lib/richtext";
 import type { AddonOption } from "./booking-pricing";
 
@@ -21,7 +26,23 @@ export const activeAddonLinks = {
   ],
 } satisfies Prisma.ProductAddonFindManyArgs;
 
-export function addonOption(link: ProductAddon & { master: AddonMaster }): AddonOption {
+export function checkoutOptions(
+  links: (ProductAddon & { master: AddonMaster })[],
+  arrival: boolean,
+) {
+  return links.map((link) => {
+    const option = addonOption(link);
+    if (arrival && option.groupName === transferGroup) {
+      option.vehicleCapacity = link.master.vehicleCapacity;
+      option.selectMode = "SINGLE";
+    }
+    return option;
+  });
+}
+
+export function addonOption(
+  link: ProductAddon & { master: AddonMaster },
+): AddonOption {
   const master = link.master;
   return {
     // Checkout ids are MASTER ids — stable across products and the drift key

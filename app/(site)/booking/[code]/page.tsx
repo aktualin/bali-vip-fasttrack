@@ -1,3 +1,4 @@
+import { bookedArrival, hasAirportTransfer } from "@/lib/arrival-services";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -8,7 +9,7 @@ import { AddonsStep } from "@/components/site/checkout/addons-step";
 import { CheckoutBreadcrumb } from "@/components/site/checkout/breadcrumb";
 import { CheckoutSkeleton } from "@/components/site/checkout/skeleton";
 import { categories } from "@/lib/categories";
-import { addonOption } from "@/lib/addon-catalog";
+import { checkoutOptions } from "@/lib/addon-catalog";
 import { passengerCount, restoreSelection } from "@/lib/booking-pricing";
 import {
   airportLabel,
@@ -18,6 +19,7 @@ import {
   paymentsPath,
 } from "@/lib/checkout";
 import {
+  CheckoutDraft,
   DetailsForm,
   type DetailsFormInitial,
   type PassengerSlot,
@@ -56,7 +58,10 @@ async function Checkout({ params }: Props) {
   if (!booking) notFound();
 
   const latestPayment = booking.payments[0];
-  const options = booking.product.addons.map(addonOption);
+  const options = checkoutOptions(
+    booking.product.addons,
+    !!bookedArrival(booking),
+  );
   const hasAddons = options.length > 0 || booking.addons.length > 0;
   const passengers = passengerCount(booking);
 
@@ -107,58 +112,62 @@ async function Checkout({ params }: Props) {
       )}
 
       <div className="mt-6">
-        {step === 1 ? (
-          <AddonsStep
-            bookingCode={booking.code}
-            addons={options}
-            initial={restoreSelection(options, booking.addons, passengers)}
-            summary={summary}
-          />
-        ) : step === 2 ? (
-          rental ? (
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-              <RentalDetailsForm
+        <CheckoutDraft key={booking.code}>
+          {step === 1 ? (
+            <AddonsStep
+              bookingCode={booking.code}
+              addons={options}
+              initial={restoreSelection(options, booking.addons, passengers)}
+              summary={summary}
+            />
+          ) : step === 2 ? (
+            rental ? (
+              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+                <RentalDetailsForm
+                  bookingCode={booking.code}
+                  initial={rentalDetailsInitial(booking)}
+                />
+                <ServiceSummary summary={summary} items={booking.addons}>
+                  <></>
+                </ServiceSummary>
+              </div>
+            ) : (
+              <DetailsForm
                 bookingCode={booking.code}
-                initial={rentalDetailsInitial(booking)}
+                slots={slots}
+                initial={detailsInitial(booking, slots, hasAddons)}
+                summaryPanel={
+                  <ServiceSummary summary={summary} items={booking.addons}>
+                    <Button type="submit" className="w-full">
+                      Continue to Payment
+                    </Button>
+                  </ServiceSummary>
+                }
               />
+            )
+          ) : booking.status === "CANCELLED" ? (
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+              <div className="min-w-0">
+                <CancelledNotice code={booking.code} />
+              </div>
               <ServiceSummary summary={summary} items={booking.addons}>
-                <></>
+                {latestPayment && (
+                  <Card
+                    size="sm"
+                    className="flex-row items-center justify-between px-4 py-3"
+                  >
+                    <span className="text-sm text-muted-foreground">
+                      Payment
+                    </span>
+                    <StatusBadge value={latestPayment.status} kind="payment" />
+                  </Card>
+                )}
               </ServiceSummary>
             </div>
           ) : (
-            <DetailsForm
-              bookingCode={booking.code}
-              slots={slots}
-              initial={detailsInitial(booking, slots, hasAddons)}
-              summaryPanel={
-                <ServiceSummary summary={summary} items={booking.addons}>
-                  <Button type="submit" className="w-full">
-                    Continue to Payment
-                  </Button>
-                </ServiceSummary>
-              }
-            />
-          )
-        ) : booking.status === "CANCELLED" ? (
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="min-w-0">
-              <CancelledNotice code={booking.code} />
-            </div>
-            <ServiceSummary summary={summary} items={booking.addons}>
-              {latestPayment && (
-                <Card
-                  size="sm"
-                  className="flex-row items-center justify-between px-4 py-3"
-                >
-                  <span className="text-sm text-muted-foreground">Payment</span>
-                  <StatusBadge value={latestPayment.status} kind="payment" />
-                </Card>
-              )}
-            </ServiceSummary>
-          </div>
-        ) : (
-          <PaymentReceipt booking={booking} />
-        )}
+            <PaymentReceipt booking={booking} />
+          )}
+        </CheckoutDraft>
       </div>
     </div>
   );
@@ -201,6 +210,7 @@ function detailsInitial(
     if (name) travelerNames[slot.index] = name;
   }
 
+  const arrival = bookedArrival(booking);
   const parts = baliDateParts(booking.serviceDate);
   return {
     airportLabel: airportLabel(booking),
@@ -208,7 +218,13 @@ function detailsInitial(
     requirePickup:
       booking.product.category === "CAR_RENTAL" ||
       booking.product.category === "TOUR_PACKAGE",
-    arrival: /arrival/i.test(booking.product.slug),
+    arrival: !!arrival || /arrival/i.test(booking.product.slug),
+    baliArrival: !!arrival,
+    hasTransfer:
+      !!arrival &&
+      hasAirportTransfer(booking.addons),
+    signboard: arrival?.includesSignboard ?? false,
+    signboardName: booking.signboardName,
     locationAddress: booking.locationAddress ?? "",
     airline: booking.airline ?? "",
     flightNumber: booking.flightNumber ?? "",
@@ -219,7 +235,7 @@ function detailsInitial(
     contactEmail: booking.contactEmail ?? "",
     phoneCountryCode: booking.phoneCountryCode,
     contactPhone: booking.contactPhone ?? "",
-    notes: booking.notes ?? "",
+    notes: booking.specialRequests ?? booking.notes ?? "",
     bookingForSelf: booking.bookingForSelf,
     travelerNames,
     minAdvanceHours: booking.product.minAdvanceHours,
@@ -234,7 +250,8 @@ function CancelledNotice({ code }: { code: string }) {
         Booking cancelled
       </h2>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        Booking <span className="font-mono font-semibold text-foreground">{code}</span>{" "}
+        Booking{" "}
+        <span className="font-mono font-semibold text-foreground">{code}</span>{" "}
         has been cancelled. If you already paid, our team will contact you about
         the refund.
       </p>

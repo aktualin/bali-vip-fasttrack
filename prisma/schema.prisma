@@ -134,6 +134,7 @@ enum AddonSelectMode {
 // Group headings live ON the master (groupName + selectMode); saving one
 // member of a group syncs selectMode across the whole group.
 model AddonMaster {
+  vehicleCapacity Int?
   id          String          @id @default(cuid())
   name        String
   description String?
@@ -250,6 +251,9 @@ enum PaymentProvider {
 }
 
 model Booking {
+  signboardName String?
+  specialRequests String?
+  arrivalSnapshot Json?
   id       String @id @default(cuid())
   code     String @unique // BVF-XXXXXXXX, guest-facing reference
   product  Product @relation(fields: [productId], references: [id])

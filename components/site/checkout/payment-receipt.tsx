@@ -1,3 +1,4 @@
+import { ArrivalInstructions } from "@/components/site/arrival-info";
 import Link from "next/link";
 
 import { PrintButton } from "@/components/site/print-button";
@@ -86,6 +87,7 @@ export function PaymentReceipt({ booking }: { booking: BookingRow }) {
             </>
           )}
         </p>
+        <ArrivalInstructions booking={booking} />
         <p className="mt-3 text-sm leading-6 text-slate-600">
           Thank you for choosing our services. Please review this invoice
           carefully and keep your booking code safe — you can check the status

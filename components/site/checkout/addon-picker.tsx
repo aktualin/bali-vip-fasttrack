@@ -1,5 +1,6 @@
 "use client";
 
+import { minimumVehicles } from "@/lib/booking-pricing";
 import { useState } from "react";
 import { ChevronDown, Minus, Plus } from "lucide-react";
 
@@ -61,7 +62,10 @@ export function AddonPicker({
                   </small>
                 </span>
                 {count > 0 && (
-                  <Badge variant="secondary" className="rounded-full text-[11px]">
+                  <Badge
+                    variant="secondary"
+                    className="rounded-full text-[11px]"
+                  >
                     {count} selected
                   </Badge>
                 )}
@@ -106,7 +110,14 @@ function AddonRow({
   onChange: (value: number) => void;
   disabled: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const needed =
+    addon.vehicleCapacity === undefined
+      ? 1
+      : addon.pricing === "PER_BOOKING"
+        ? minimumVehicles(passengers, addon.vehicleCapacity)
+        : null;
+  const minimum = needed ?? 1;
+  const [open, setOpen] = useState(!!addon.vehicleCapacity);
   return (
     <div className="border-b border-border px-4 py-4 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -127,6 +138,9 @@ function AddonRow({
           </span>
           <strong className="shrink-0 text-right text-sm">
             {formatUsd(addon.priceUsd)}
+            {!!addon.vehicleCapacity && (
+              <span className="block text-xs">per vehicle</span>
+            )}
             {addon.pricing === "PER_PERSON" && (
               <span className="block text-xs font-medium text-muted-foreground">
                 per person
@@ -149,7 +163,11 @@ function AddonRow({
         <div className="ml-auto flex flex-wrap items-center gap-2 text-[13px] font-medium text-muted-foreground sm:ml-3">
           {addon.pricing === "PER_PERSON"
             ? `Qty each (× ${passengers})`
-            : "Qty"}
+            : needed === null
+              ? "Capacity unavailable"
+              : addon.vehicleCapacity
+                ? `Vehicles (min. ${minimum})`
+                : "Qty"}
           {/* Unlimited stepper: no select, no per-addon cap. Zero = unselected. */}
           <div className="flex items-center gap-1">
             <Button
@@ -158,7 +176,7 @@ function AddonRow({
               size="icon"
               aria-label={`Decrease quantity for ${addon.name}${addon.pricing === "PER_PERSON" ? " per passenger" : ""}`}
               disabled={disabled || quantity === 0}
-              onClick={() => onChange(Math.max(0, quantity - 1))}
+              onClick={() => onChange(quantity <= minimum ? 0 : quantity - 1)}
               className="size-8 rounded-lg"
             >
               <Minus aria-hidden />
@@ -174,8 +192,8 @@ function AddonRow({
               variant="outline"
               size="icon"
               aria-label={`Increase quantity for ${addon.name}${addon.pricing === "PER_PERSON" ? " per passenger" : ""}`}
-              disabled={disabled}
-              onClick={() => onChange(quantity + 1)}
+              disabled={disabled || needed === null}
+              onClick={() => onChange(Math.max(minimum, quantity + 1))}
               className="size-8 rounded-lg"
             >
               <Plus aria-hidden />

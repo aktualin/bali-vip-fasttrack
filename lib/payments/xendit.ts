@@ -1,5 +1,4 @@
 import "server-only";
-import { localRatesEnabled } from "../rates";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
@@ -13,7 +12,7 @@ export function checkoutOrigin(testRates: boolean) {
       secretKey: process.env.XENDIT_SECRET_KEY_TOKEN,
       webhookVerifyToken: process.env.XENDIT_WEBHOOK_VERIFY_TOKEN,
     },
-    { testRates, localRates: localRatesEnabled() },
+    { testRates },
   );
 }
 

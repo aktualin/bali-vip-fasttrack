@@ -10,11 +10,13 @@
     "test": "tsx --test tests/*.test.ts",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
+    "test:arrival": "TSX_TSCONFIG_PATH=tests/tsconfig.arrival.json node --env-file=.env --conditions=react-server --import tsx --test tests/arrival.integration.ts",
+    "db:status": "prisma migrate status --config prisma7.config.ts",
+    "db:migrate": "npm run db:deploy",
+    "db:deploy": "prisma migrate deploy --config prisma7.config.ts",
     "db:addons": "tsx prisma/setup-addons.ts",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio --config prisma7.config.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",

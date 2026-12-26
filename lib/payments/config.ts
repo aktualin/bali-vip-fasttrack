@@ -57,16 +57,10 @@ function publicHttpsOrigin(appUrl?: string | null): string | null {
 
 export function xenditCheckoutOrigin(
   env: XenditEnv,
-  opts: { testRates: boolean; localRates: boolean },
+  opts: { testRates: boolean },
 ): string | null {
-  // Test-rate bookings only charge in the local test scenario: local DB plus
-  // a Xendit DEVELOPMENT key. Never mix test rates with live credentials.
-  if (
-    opts.testRates &&
-    (!opts.localRates ||
-      !env.secretKey?.trim().startsWith("xnd_development_"))
-  )
-    return null;
+  // Historical fixture bookings must never open new payment sessions.
+  if (opts.testRates) return null;
   if (!env.secretKey?.trim() || !env.webhookVerifyToken?.trim()) return null;
   return publicHttpsOrigin(env.appUrl);
 }

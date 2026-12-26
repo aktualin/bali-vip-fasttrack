@@ -1,9 +1,20 @@
 "use server";
 
+import {
+  arrivalFor,
+  arrivalAvailabilityError,
+  arrivalSnapshot,
+  parseBaliTime,
+  withinBookingWindow,
+} from "@/lib/arrival-services";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { passengerCount, serviceCents } from "@/lib/booking-pricing";
+import {
+  passengerCount,
+  passengerError,
+  serviceCents,
+} from "@/lib/booking-pricing";
 import { bookingCapacity } from "@/lib/categories";
 import { generateBookingCode } from "@/lib/booking-code";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -49,20 +60,20 @@ export async function createBooking(
   }
   const { productId, adults, children, infants } = parsed.data;
 
-  const serviceDate = new Date(parsed.data.serviceDate + ":00+08:00");
-  if (Number.isNaN(serviceDate.getTime())) {
+  const serviceDate = parseBaliTime(parsed.data.serviceDate);
+  if (!serviceDate) {
     return { error: "Please choose a valid date & time." };
   }
   if (serviceDate.getTime() <= Date.now()) {
     return { error: "The service date must be in the future." };
   }
-  if (infants > adults) {
-    return { error: "Each infant must be accompanied by an adult." };
-  }
+  const invalidPassengers = passengerError(parsed.data);
+  if (invalidPassengers) return { error: invalidPassengers };
 
   const product = await prisma.product.findFirst({
     where: { id: productId, ...catalogScope },
     include: {
+      airport: { select: { code: true } },
       carPackages: { where: { isActive: true }, select: { id: true } },
     },
   });
@@ -86,8 +97,10 @@ export async function createBooking(
   if (!(rates.priceAdultUsd > 0))
     return { error: "Rates are not yet available." };
 
-  const earliest = Date.now() + product.minAdvanceHours * 60 * 60 * 1000;
-  if (serviceDate.getTime() < earliest) {
+  const arrival = arrivalFor(product.slug);
+  const unavailable = arrivalAvailabilityError(product);
+  if (unavailable) return { error: unavailable };
+  if (!withinBookingWindow(serviceDate, product.minAdvanceHours)) {
     return {
       error: `Please book at least ${product.minAdvanceHours} hours before the service time.`,
     };
@@ -112,7 +125,8 @@ export async function createBooking(
         data: {
           code: generateBookingCode(),
           productId: product.id,
-          productName: product.name,
+          productName: arrival?.name ?? product.name,
+          arrivalSnapshot: arrival ? arrivalSnapshot(arrival) : undefined,
           ...rates,
           serviceDate,
           adults,

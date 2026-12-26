@@ -1,5 +1,6 @@
 "use client";
 
+import { formatUsd } from "@/lib/format";
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -24,18 +25,21 @@ const filters = ["All", "Arrival", "Departure"];
 
 export function PopularServices({
   images,
+  prices,
 }: {
   /** Admin-uploaded photo per product slug; cards fall back to a service icon. */
+  prices: Record<string, number>;
   images?: Record<string, string | null>;
 }) {
   const [active, setActive] = useState("All");
   const rail = useRef<HTMLDivElement>(null);
   const visible = services.filter(
     ({ option }) =>
-      active === "All" ||
-      (active === "Arrival"
-        ? option.label === "Arrival"
-        : option.label !== "Arrival"),
+      (option.label !== "Arrival" || prices[option.slug] > 0) &&
+      (active === "All" ||
+        (active === "Arrival"
+          ? option.label === "Arrival"
+          : option.label !== "Arrival")),
   );
 
   return (
@@ -46,11 +50,7 @@ export function PopularServices({
             Popular services
           </h2>
         </div>
-        <Button
-          asChild
-          variant="link"
-          className="shrink-0 gap-1 px-0 text-sm"
-        >
+        <Button asChild variant="link" className="shrink-0 gap-1 px-0 text-sm">
           <Link href="/cari/airport-service">
             See all
             <ArrowRight className="size-3.5" />
@@ -80,6 +80,11 @@ export function PopularServices({
           ref={rail}
           className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pt-4 pb-3 [scrollbar-width:none] sm:gap-4"
         >
+          {!visible.length && (
+            <p className="py-6 text-sm text-muted-foreground" role="status">
+              No arrival services are available to book right now.
+            </p>
+          )}
           {visible.map((item) => (
             <Card
               key={item.option.name}
@@ -116,6 +121,11 @@ export function PopularServices({
                     {item.title}
                   </h3>
                   <div className="mt-4 flex items-center justify-between border-t pt-3">
+                    {item.option.label === "Arrival" && (
+                      <span className="text-sm font-semibold">
+                        From {formatUsd(prices[item.option.slug])}
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-1 text-xs font-semibold">
                       View details
                       <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />

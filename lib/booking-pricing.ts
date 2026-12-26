@@ -19,6 +19,7 @@ export interface Rates {
 }
 
 export interface AddonOption {
+  vehicleCapacity?: number | null;
   id: string;
   name: string;
   description: string | null;
@@ -50,6 +51,31 @@ interface PricedAddon extends AddonCharge {
 
 export function passengerCount(counts: PassengerCounts) {
   return counts.adults + counts.children + counts.infants;
+}
+
+export function passengerError({ adults, children, infants }: PassengerCounts) {
+  if (!Number.isInteger(adults) || adults < 1)
+    return "Please select at least one adult.";
+  if (
+    ![adults, children, infants].every(
+      (value) => Number.isInteger(value) && value >= 0 && value <= 50,
+    )
+  )
+    return "Please check the passenger counts.";
+  if (infants > adults) return "Each infant must be accompanied by an adult.";
+  return null;
+}
+
+export function minimumVehicles(passengers: number, capacity: number | null) {
+  if (
+    !Number.isSafeInteger(passengers) ||
+    passengers < 1 ||
+    !capacity ||
+    !Number.isSafeInteger(capacity) ||
+    capacity < 1
+  )
+    return null;
+  return Math.ceil(passengers / capacity);
 }
 
 export function usdCents(usd: Money) {
@@ -100,6 +126,17 @@ export function priceAddons(
       return {
         error: `Choose a whole number of 1 or more for “${option.name}”.`,
       };
+    }
+    if (option.vehicleCapacity !== undefined) {
+      const minimum = minimumVehicles(passengers, option.vehicleCapacity);
+      if (minimum === null || option.pricing !== "PER_BOOKING")
+        return {
+          error: "Transfer capacity unavailable. Please contact reservations.",
+        };
+      if (quantity < minimum)
+        return {
+          error: `Please select at least ${minimum} vehicles for your group.`,
+        };
     }
     if (option.selectMode === "SINGLE" && option.groupName) {
       if (exclusive.has(option.groupName))
