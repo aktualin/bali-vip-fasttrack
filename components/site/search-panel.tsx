@@ -318,20 +318,27 @@ export function SearchPanel({
                       const trigger = event.currentTarget as HTMLElement;
                       const rect = trigger.getBoundingClientRect();
                       const below = window.innerHeight - rect.bottom;
-                      const up = below < 340 && rect.top > below;
+                      const up = below < 344 && rect.top > below;
                       setAirportUp(up);
+                      // Only nudge the page when the chosen side really is
+                      // too short for the full panel — a desktop with room
+                      // below must NOT jump on click.
+                      const willScroll = (up ? rect.top : below) < 344;
+                      if (willScroll)
+                        trigger.scrollIntoView({
+                          block: up ? "end" : "start",
+                          behavior: "smooth",
+                        });
+                      // maxHeight = what the side actually offers (after the
+                      // nudge, the trigger sits at the opposite edge).
+                      const available = willScroll
+                        ? window.innerHeight - 64
+                        : up
+                          ? rect.top
+                          : below;
                       setAirportMaxH(
-                        Math.max(
-                          160,
-                          Math.min(320, (up ? rect.top : below) - 24),
-                        ),
+                        Math.max(160, Math.min(320, available - 24)),
                       );
-                      // Pull the field toward the opposite edge so the
-                      // ≤320px panel always fits fully in the viewport.
-                      trigger.scrollIntoView({
-                        block: up ? "end" : "start",
-                        behavior: "smooth",
-                      });
                       setAirportOpen((open) => {
                         if (!open) setAirportQuery("");
                         return !open;
