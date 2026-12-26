@@ -281,6 +281,11 @@ export async function POST(
       if (bound.count !== 1) return error(BUSY);
       return Response.json({ redirectUrl });
     } catch (e) {
+      console.error("payment create attempt failed", {
+        provider,
+        orderId,
+        error: e instanceof Error ? e.message : String(e),
+      });
       await prisma.payment.updateMany({
         where: { id: attempt.id, status: "PENDING", sessionId: null },
         data: { status: "FAILED" },
