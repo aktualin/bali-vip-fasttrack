@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
@@ -9,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { packages } from "@/lib/bali-services";
-import { sharedMediaUrl } from "@/lib/media-url";
+import { ServiceIcon } from "./service-icon";
 
 // Show one option from each service before the remaining variants.
 const featured = packages.filter(
@@ -84,13 +83,10 @@ export function PopularServices() {
                 href={`/airport/${item.option.slug}`}
                 className="flex h-full flex-col"
               >
-                <div className="relative aspect-[1.55] overflow-hidden bg-muted">
-                  <Image
-                    src={sharedMediaUrl(`home/${item.option.photo}.webp`)}
-                    alt=""
-                    fill
-                    unoptimized
-                    className="object-cover transition duration-300 group-hover:scale-105"
+                <div className="relative flex aspect-[1.55] items-center justify-center overflow-hidden bg-muted">
+                  <ServiceIcon
+                    icon={item.option.photo === "lounge" ? "lounge" : "plane"}
+                    className="size-12 text-muted-foreground/60"
                   />
                   <Badge className="absolute left-3 top-3 rounded-full text-[10px] uppercase tracking-wider">
                     {item.option.label === "Arrival" ? "Arrival" : "Departure"}

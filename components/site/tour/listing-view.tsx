@@ -31,21 +31,21 @@ export async function TourListingView({
 
   return (
     <main className="bg-muted/30 pb-16 text-foreground">
-      <section className="bg-primary pb-24 pt-10 text-primary-foreground">
+      <section className="bg-background pb-24 pt-10 text-foreground">
         <div className="mx-auto max-w-[1232px] px-4 lg:px-7">
-          <nav aria-label="Breadcrumb" className="text-sm text-primary-foreground/70">
-            <Link href="/" className="underline-offset-4 hover:text-primary-foreground hover:underline">
+          <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+            <Link href="/" className="underline-offset-4 hover:text-foreground hover:underline">
               Home
             </Link>
             <span className="mx-2" aria-hidden>
               /
             </span>
-            <span className="font-medium text-primary-foreground">Tour Package</span>
+            <span className="font-medium text-foreground">Tour Package</span>
           </nav>
           <h1 className="mt-6 text-center text-4xl font-semibold tracking-tight sm:text-5xl">
             Find Your Dream Tour Package
           </h1>
-          <p className="mt-3 text-center text-primary-foreground/80">
+          <p className="mt-3 text-center text-muted-foreground">
             Pick your destination — we will handle the itinerary.
           </p>
         </div>

@@ -385,7 +385,6 @@ export function ServiceDirectory({
                     airportCode: product.airport?.code ?? null,
                     airportCity: product.airport?.city ?? null,
                     priceFromUsd: product.priceAdultUsd,
-                    imageUrl: product.images[0]?.url ?? null,
                   }}
                   href={`/airport/${product.slug}${tripParams}`}
                 />

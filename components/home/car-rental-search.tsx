@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { CalendarDays, Car, MapPin, Search, X } from "lucide-react";
@@ -133,21 +132,8 @@ export function CarRentalSearch({
                   }}
                   className="group cursor-pointer text-left"
                 >
-                  <span className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-muted">
-                    {option.imageUrl ? (
-                      <Image
-                        src={option.imageUrl}
-                        alt={option.imageAlt ?? option.city}
-                        fill
-                        unoptimized
-                        sizes="(min-width: 640px) 33vw, 50vw"
-                        className="object-cover transition duration-300 group-hover:scale-105"
-                      />
-                    ) : (
-                      <span className="grid h-full w-full place-items-center text-muted-foreground/60">
-                        <Car className="size-8" />
-                      </span>
-                    )}
+                  <span className="grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground/60">
+                    <Car className="size-8" />
                   </span>
                   <span className="mt-2 block text-sm font-semibold group-hover:underline group-hover:underline-offset-4">
                     {option.city}
