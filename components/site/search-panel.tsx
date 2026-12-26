@@ -311,11 +311,17 @@ export function SearchPanel({
                     onClick={(event) => {
                       // Read the rect synchronously: React clears
                       // currentTarget before the state updater runs.
-                      const rect = (
-                        event.currentTarget as HTMLElement
-                      ).getBoundingClientRect();
+                      const trigger = event.currentTarget as HTMLElement;
+                      const rect = trigger.getBoundingClientRect();
                       const below = window.innerHeight - rect.bottom;
-                      setAirportUp(below < 340 && rect.top > below);
+                      const up = below < 340 && rect.top > below;
+                      setAirportUp(up);
+                      // Pull the field toward the opposite edge so the
+                      // ≤320px panel always fits fully in the viewport.
+                      trigger.scrollIntoView({
+                        block: up ? "end" : "start",
+                        behavior: "smooth",
+                      });
                       setAirportOpen((open) => {
                         if (!open) setAirportQuery("");
                         return !open;
