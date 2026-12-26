@@ -19,31 +19,46 @@ import {
   YAxis,
 } from "recharts";
 
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
 /**
  * Dashboard charts (Recharts). Pure client components fed plain,
  * pre-bucketed data from the server page — nothing here reads cookies,
  * searchParams or Date.now(), so cacheComponents prerendering is safe.
  *
- * Palette = dataviz skill reference (light): single-series time charts use
- * series-1 blue; the status donut uses categorical slots 1-5 in the validated
- * fixed order (never cycled); magnitude bars stay one-hue because identity is
- * already on the axis. 2px lines, 4px rounded data-ends, hairline grid.
+ * Chart math/props are unchanged; colors target the neutral radix-nova theme
+ * via CSS vars. Single-series time charts use a mid chart slot; the status
+ * donut uses categorical slots 1-5 in the validated fixed order (never
+ * cycled); magnitude bars stay one-hue because identity is already on the
+ * axis. 2px lines, 4px rounded data-ends, hairline grid.
  */
 
-const BLUE = "#257de0";
-const CATEGORY_SLOTS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"];
-const GRID = "#e7e7e7";
-const AXIS = "#c2c2c2";
-const INK = "#666666";
+const PRIMARY = "var(--chart-3)";
+const CATEGORY_SLOTS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+];
+const GRID = "var(--border)";
+const AXIS = "var(--border)";
+const INK = "var(--muted-foreground)";
 
 const tooltipStyle = {
   contentStyle: {
     borderRadius: 10,
-    border: "1px solid #e2e8f0",
+    border: "1px solid var(--border)",
     boxShadow: "0 5px 22px #18376114",
     fontSize: 12,
   },
-  labelStyle: { color: "#18181b", fontWeight: 600 },
+  labelStyle: { color: "var(--foreground)", fontWeight: 600 },
 } as const;
 
 function usd(value: number): string {
@@ -60,11 +75,13 @@ function ChartCard({
   children: ReactNode;
 }) {
   return (
-    <section className="form-panel">
-      <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{title}</h2>
-      <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>
-      <div className="mt-3 h-64 w-full">{children}</div>
-    </section>
+    <Card className="py-0">
+      <CardHeader className="gap-0.5 border-b py-3.5">
+        <CardTitle className="text-sm font-semibold">{title}</CardTitle>
+        <CardDescription className="text-xs">{subtitle}</CardDescription>
+      </CardHeader>
+      <CardContent className="h-64 w-full px-2 py-3">{children}</CardContent>
+    </Card>
   );
 }
 
@@ -122,9 +139,9 @@ export function RevenueChart({ data }: { data: MonthlyPoint[] }) {
           <Line
             type="monotone"
             dataKey="revenueUsd"
-            stroke={BLUE}
+            stroke={PRIMARY}
             strokeWidth={2}
-            dot={{ r: 3, fill: BLUE, strokeWidth: 0 }}
+            dot={{ r: 3, fill: PRIMARY, strokeWidth: 0 }}
             activeDot={{ r: 5 }}
           />
         </LineChart>
@@ -152,9 +169,9 @@ export function BookingsDailyChart({ data }: { data: DailyPoint[] }) {
             {...tooltipStyle}
             labelFormatter={(date) => dayLabel(String(date))}
             formatter={(value) => [String(value), "Bookings"]}
-            cursor={{ fill: "#f4f6f8" }}
+            cursor={{ fill: "var(--accent)" }}
           />
-          <Bar dataKey="count" fill={BLUE} radius={[4, 4, 0, 0]} maxBarSize={18} />
+          <Bar dataKey="count" fill={PRIMARY} radius={[4, 4, 0, 0]} maxBarSize={18} />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -180,7 +197,7 @@ export function StatusDonut({ data }: { data: StatusSlice[] }) {
             innerRadius="55%"
             outerRadius="80%"
             paddingAngle={0}
-            stroke="#ffffff"
+            stroke="var(--card)"
             strokeWidth={2}
           >
             {data.map((slice, index) => (
@@ -220,9 +237,9 @@ export function CategoryRevenueChart({ data }: { data: CategoryPoint[] }) {
             {...tooltipStyle}
             labelFormatter={(c) => CATEGORY_LABELS[String(c)] ?? String(c)}
             formatter={(value) => [usd(Number(value)), "Revenue"]}
-            cursor={{ fill: "#f4f6f8" }}
+            cursor={{ fill: "var(--accent)" }}
           />
-          <Bar dataKey="revenueUsd" fill={BLUE} radius={[0, 4, 4, 0]} maxBarSize={22}>
+          <Bar dataKey="revenueUsd" fill={PRIMARY} radius={[0, 4, 4, 0]} maxBarSize={22}>
             <LabelList dataKey="usd" position="right" style={{ fill: INK, fontSize: 11 }} />
           </Bar>
         </BarChart>
@@ -259,9 +276,9 @@ export function TopProductsChart({ data }: { data: TopProduct[] }) {
               usd(Number(value)),
               String((item?.payload as TopProduct | undefined)?.name ?? "Product"),
             ]}
-            cursor={{ fill: "#f4f6f8" }}
+            cursor={{ fill: "var(--accent)" }}
           />
-          <Bar dataKey="revenueUsd" fill={BLUE} radius={[0, 4, 4, 0]} maxBarSize={22} />
+          <Bar dataKey="revenueUsd" fill={PRIMARY} radius={[0, 4, 4, 0]} maxBarSize={22} />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>

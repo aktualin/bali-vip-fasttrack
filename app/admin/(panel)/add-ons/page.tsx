@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 
 import { AddonsPanel } from "@/components/admin/addons-panel";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { AdminPagination } from "@/components/admin/pagination";
+import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/lib/auth-guard";
 import {
   getAdminAddonGroupNames,
@@ -16,9 +18,19 @@ interface Props {
 export default function AdminAddonsPage(props: Props) {
   // searchParams read inside Suspense (cacheComponents rule).
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">Loading add-ons…</p>}>
-      <MasterList searchParams={props.searchParams} />
-    </Suspense>
+    <div className="space-y-6">
+      <Suspense
+        fallback={
+          <>
+            <Skeleton className="h-10 w-40" />
+            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-64 rounded-xl" />
+          </>
+        }
+      >
+        <MasterList searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -41,16 +53,10 @@ async function MasterList({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-          Add-ons master catalog
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          Define every add-on ONCE here, then paste them onto products from the
-          product editor. A change to a master updates every product using it;
-          per-product price overrides live on the product itself.
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Add-ons master catalog"
+        description="Define every add-on ONCE here, then paste them onto products from the product editor. A change to a master updates every product using it; per-product price overrides live on the product itself."
+      />
 
       <AddonsPanel
         items={items}

@@ -9,8 +9,24 @@ import type {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useSyncExternalStore } from "react";
+import {
+  Car,
+  ChevronDown,
+  Clock,
+  Map,
+  Plane,
+  Search,
+  Ticket,
+  TicketCheck,
+  X,
+} from "lucide-react";
 
 import { CarRentalSearch } from "@/components/home/car-rental-search";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import {
   PassengerFields,
   passengerSummary,
@@ -49,26 +65,26 @@ function getMinSlotSnapshot(): string {
 const getEmptySnapshot = () => "";
 
 /**
- * tiket.com-style search card: a single white pill tab bar (Airport
- * Service / Car Rental / Tour Package / Activities) stacked over the top
- * edge of a floating white card. This rail is the ONLY category tab bar on
- * the page — it switches every panel inside the card: the airport + date &
- * time + passenger form that submits to /cari/airport-service (airport
- * picker groups airports by country with a "List All" entry), the tour
- * country/destination search when tour data is passed in, and a
- * coming-soon note with a directory link for the categories without a
- * live panel yet.
+ * shadcn-styled search card: a neutral pill tab rail (Airport Service / Car
+ * Rental / Tour Package / Activities) stacked over the top edge of a Card.
+ * This rail is the ONLY category tab bar on the page — it switches every
+ * panel inside the card: the airport + date & time + passenger form that
+ * submits to /cari/airport-service (airport picker groups airports by
+ * country with a "List All" entry), the tour country/destination search
+ * when tour data is passed in, and a coming-soon note with a directory link
+ * for the categories without a live panel yet. All query params and the
+ * client time store are unchanged by the restyle.
  */
 const categories = [
-  { key: "airport", icon: "✈️", label: "Airport Service" },
-  { key: "car", icon: "🚗", ...productCategories.CAR_RENTAL },
-  { key: "tour", icon: "🗺️", ...productCategories.TOUR_PACKAGE },
-  { key: "activity", icon: "🎟️", ...productCategories.ACTIVITY },
+  { key: "airport", icon: Plane, label: "Airport Service" },
+  { key: "car", icon: Car, ...productCategories.CAR_RENTAL },
+  { key: "tour", icon: Map, ...productCategories.TOUR_PACKAGE },
+  { key: "activity", icon: Ticket, ...productCategories.ACTIVITY },
 ] as const;
 
 type CategoryKey = (typeof categories)[number]["key"];
 
-/** Small grey circle with an ×, clears one field (tiket.com clear affordance). */
+/** Soft circle with an ×, clears one field (clear affordance). */
 function ClearButton({
   label,
   onClick,
@@ -81,23 +97,17 @@ function ClearButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-[#dfe5ec] text-[#5a6a80] transition hover:bg-[#cfd8e2] hover:text-[#112038]"
+      className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-muted text-muted-foreground transition hover:bg-muted/70 hover:text-foreground"
     >
-      <svg
-        width="11"
-        height="11"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-        aria-hidden
-      >
-        <path d="M6 6l12 12M18 6L6 18" />
-      </svg>
+      <X className="size-3" strokeWidth={3} aria-hidden />
     </button>
   );
 }
+
+/** Grey inset cell holding a stacked label + control (tiket-style field). */
+const fieldCell =
+  "flex min-h-16 items-center gap-1.5 rounded-xl bg-muted/60 px-4 py-2 ring-1 ring-inset ring-border/60 transition focus-within:ring-2 focus-within:ring-ring/40";
+const fieldCaption = "text-xs font-medium text-muted-foreground";
 
 export function SearchPanel({
   airports,
@@ -163,10 +173,10 @@ export function SearchPanel({
 
   return (
     <div className="relative">
-      {/* Product tab bar: white pill with its own shadow, stacked over the
-          top edge of the card; scrolls horizontally with an arrow button
-          on narrow screens. */}
-      <div className="absolute -top-7 left-1/2 z-20 flex w-max max-w-full -translate-x-1/2 items-center rounded-full bg-white p-1.5 shadow-[0_10px_30px_#071b3347]">
+      {/* Product tab bar: neutral pill card with its own shadow, stacked over
+          the top edge of the search card; scrolls horizontally with an arrow
+          button on narrow screens. */}
+      <div className="absolute -top-7 left-1/2 z-20 flex w-max max-w-full -translate-x-1/2 items-center rounded-full bg-card p-1.5 shadow-lg ring-1 ring-foreground/10">
         <div
           ref={tabRail}
           role="tablist"
@@ -180,15 +190,14 @@ export function SearchPanel({
               role="tab"
               aria-selected={category === item.key}
               onClick={() => setCategory(item.key)}
-              className={`flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm transition outline-[#1668c9] outline-offset-2 focus-visible:outline-2 sm:px-4 ${
+              className={cn(
+                "flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm transition focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 sm:px-4",
                 category === item.key
-                  ? "bg-[#e3efff] font-bold text-[#1668c9]"
-                  : "font-semibold text-[#5a6a80] hover:bg-[#f2f6fb] hover:text-[#112038]"
-              }`}
+                  ? "bg-primary font-bold text-primary-foreground"
+                  : "font-semibold text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
             >
-              <span aria-hidden className="text-base leading-none">
-                {item.icon}
-              </span>
+              <item.icon className="size-4 leading-none" aria-hidden />
               {item.label}
             </button>
           ))}
@@ -204,25 +213,13 @@ export function SearchPanel({
                 behavior: "smooth",
               });
           }}
-          className="mr-0.5 ml-1 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-white text-[#112038] shadow-[0_3px_12px_#071b3329] ring-1 ring-[#e4e9f0] transition hover:text-[#1668c9] md:hidden"
+          className="mr-0.5 ml-1 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-card text-foreground shadow-sm ring-1 ring-foreground/10 transition hover:text-primary md:hidden"
         >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="M5 12h14M13 6l6 6-6 6" />
-          </svg>
+          <Search className="size-4" aria-hidden />
         </button>
       </div>
 
-      <div className="rounded-3xl bg-white px-4 pt-12 pb-5 shadow-[0_24px_70px_#05182e59] sm:px-8 sm:pb-6 lg:px-10">
+      <Card className="rounded-3xl bg-card px-4 pt-12 pb-5 shadow-md ring-1 ring-foreground/10 sm:px-8 sm:pb-6 lg:px-10">
         {category === "airport" ? (
           <>
             {/* Option row: passenger selector with icon + chevron, divider,
@@ -233,60 +230,44 @@ export function SearchPanel({
                   type="button"
                   onClick={() => setShowPassengers((open) => !open)}
                   aria-expanded={showPassengers}
-                  className="flex cursor-pointer items-center gap-2.5 rounded-full py-1 text-[15px] font-bold text-[#112038]"
+                  className="flex cursor-pointer items-center gap-2.5 rounded-full py-1 text-[15px] font-bold text-foreground"
                 >
-                  <svg
-                    width="19"
-                    height="19"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    className="text-[#41506b]"
+                  <TicketCheck
+                    className="size-5 text-muted-foreground"
                     aria-hidden
-                  >
-                    <path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2.2c-4.1 0-7.5 2.3-7.5 5.1V21h15v-1.7c0-2.8-3.4-5.1-7.5-5.1Z" />
-                  </svg>
+                  />
                   {passengerSummary(counts)}
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className={`text-[#41506b] transition ${showPassengers ? "rotate-180" : ""}`}
+                  <ChevronDown
+                    className={cn(
+                      "size-4 text-muted-foreground transition",
+                      showPassengers && "rotate-180",
+                    )}
                     aria-hidden
-                  >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
+                  />
                 </button>
                 {showPassengers && (
-                  <div className="absolute left-0 z-30 mt-3 w-[290px] rounded-2xl border border-ivory-200 bg-white p-4 shadow-[0_18px_50px_#071b3329]">
+                  <div className="absolute left-0 z-30 mt-3 w-[290px] rounded-2xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-foreground/10">
                     <PassengerFields counts={counts} onChange={setCounts} />
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      className="mt-3 w-full"
                       onClick={() => setShowPassengers(false)}
-                      className="mt-3 w-full cursor-pointer rounded-xl border border-blue-100 bg-white py-2 text-sm font-semibold text-blue-600"
                     >
                       Done
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
-              <span aria-hidden className="hidden h-6 w-px bg-[#e4e9f0] sm:block" />
-              <p className="flex items-center gap-2 text-sm text-[#71829a]">
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="shrink-0 text-[#8a97a8]"
+              <span
+                aria-hidden
+                className="hidden h-6 w-px bg-border sm:block"
+              />
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Clock
+                  className="size-4 shrink-0 text-muted-foreground"
                   aria-hidden
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3.2 2" strokeLinecap="round" />
-                </svg>
+                />
                 Advance booking — earliest slot 3 hours from now.
               </p>
             </div>
@@ -302,7 +283,7 @@ export function SearchPanel({
                     setAirportOpen(false);
                 }}
               >
-                <div className="flex min-h-16 items-center gap-1.5 rounded-[10px] bg-[#f5f7fa] px-4 py-2">
+                <div className={fieldCell}>
                   <button
                     type="button"
                     aria-haspopup="listbox"
@@ -310,14 +291,13 @@ export function SearchPanel({
                     onClick={() => setAirportOpen((open) => !open)}
                     className="flex min-w-0 flex-1 cursor-pointer flex-col items-start justify-center py-0.5 text-left"
                   >
-                    <span className="text-xs font-medium text-[#8a97a8]">
-                      Airport
-                    </span>
+                    <span className={fieldCaption}>Airport</span>
                     <span className="flex w-full items-center gap-2">
                       <span
-                        className={`truncate text-[15px] font-bold ${
-                          selected ? "text-[#112038]" : "text-[#7d8ba0]"
-                        }`}
+                        className={cn(
+                          "truncate text-[15px] font-bold",
+                          selected ? "text-foreground" : "text-muted-foreground",
+                        )}
                       >
                         {selected
                           ? `${selected.code} · ${selected.city} · ${selected.name
@@ -325,18 +305,13 @@ export function SearchPanel({
                               .replace(" International Airport", "")}`
                           : "Select airport"}
                       </span>
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        className={`shrink-0 text-[#41506b] ${airportOpen ? "rotate-180" : ""}`}
+                      <ChevronDown
+                        className={cn(
+                          "size-4 shrink-0 text-muted-foreground",
+                          airportOpen && "rotate-180",
+                        )}
                         aria-hidden
-                      >
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
+                      />
                     </span>
                   </button>
                   {selected && (
@@ -350,7 +325,7 @@ export function SearchPanel({
                   <div
                     role="listbox"
                     aria-label="Airport"
-                    className="absolute inset-x-0 z-30 mt-2 max-h-80 overflow-auto rounded-2xl border border-ivory-200 bg-white py-1 shadow-[0_18px_50px_#071b3329]"
+                    className="absolute inset-x-0 z-30 mt-2 max-h-80 overflow-auto rounded-2xl bg-popover py-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10"
                   >
                     <button
                       type="button"
@@ -360,17 +335,18 @@ export function SearchPanel({
                         setAirport("");
                         setAirportOpen(false);
                       }}
-                      className={`block w-full px-3 py-2.5 text-center text-sm font-semibold ${
+                      className={cn(
+                        "block w-full px-3 py-2.5 text-center text-sm font-semibold transition",
                         airport === ""
-                          ? "bg-blue-50 text-blue-700"
-                          : "text-navy-900 hover:bg-ivory-50"
-                      }`}
+                          ? "bg-primary/10 text-primary"
+                          : "text-foreground hover:bg-muted",
+                      )}
                     >
                       List All
                     </button>
                     {groups.map((group) => (
                       <div key={group.country}>
-                        <p className="bg-ivory-100 px-3 py-1.5 text-xs font-semibold text-slate-500">
+                        <p className="bg-muted/60 px-3 py-1.5 text-xs font-semibold text-muted-foreground">
                           {group.country}
                         </p>
                         {group.items.map((option) => (
@@ -383,14 +359,15 @@ export function SearchPanel({
                               setAirport(option.code);
                               setAirportOpen(false);
                             }}
-                            className={`block w-full px-3 py-2 text-left transition hover:bg-ivory-50 ${
-                              airport === option.code ? "bg-blue-50/60" : ""
-                            }`}
+                            className={cn(
+                              "block w-full px-3 py-2 text-left transition hover:bg-muted",
+                              airport === option.code && "bg-primary/5",
+                            )}
                           >
-                            <span className="block text-sm font-semibold text-navy-900">
+                            <span className="block text-sm font-semibold text-foreground">
                               {option.country}, {option.city}
                             </span>
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-xs text-muted-foreground">
                               {option.code} - {option.name}
                             </span>
                           </button>
@@ -401,19 +378,18 @@ export function SearchPanel({
                 )}
               </div>
 
-              <label className="flex min-h-16 items-center gap-1.5 rounded-[10px] bg-[#f5f7fa] px-4 py-2">
+              <Label className={cn(fieldCell, "cursor-text")}>
                 <span className="flex min-w-0 flex-1 flex-col justify-center py-0.5">
-                  <span className="text-xs font-medium text-[#8a97a8]">
-                    Date & Time
-                  </span>
-                  <input
+                  <span className={fieldCaption}>Date &amp; Time</span>
+                  <Input
                     type="datetime-local"
                     value={dateTime}
                     min={minDate || undefined}
                     onChange={(event) => setDateTime(event.target.value)}
-                    className={`w-full bg-transparent text-[15px] font-bold outline-none ${
-                      dateTime ? "text-[#112038]" : "text-[#7d8ba0]"
-                    }`}
+                    className={cn(
+                      "h-auto w-full border-0 bg-transparent p-0 text-[15px] font-bold focus-visible:ring-0 dark:bg-transparent",
+                      dateTime ? "text-foreground" : "text-muted-foreground",
+                    )}
                   />
                 </span>
                 {dateTime && (
@@ -422,26 +398,16 @@ export function SearchPanel({
                     onClick={() => setDateTime("")}
                   />
                 )}
-              </label>
+              </Label>
 
-              <button
+              <Button
                 type="submit"
-                className="flex min-h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#2b7de9] px-8 text-[15px] font-bold text-white transition hover:bg-[#1f6bd2] sm:col-span-2 lg:col-span-1 lg:w-auto"
+                size="lg"
+                className="h-16 gap-2 px-8 text-[15px] font-bold sm:col-span-2 lg:col-span-1 lg:w-auto"
               >
-                <svg
-                  width="17"
-                  height="17"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden
-                >
-                  <circle cx="10.5" cy="10.5" r="7.5" />
-                  <path d="m16 16 6 6" strokeLinecap="round" />
-                </svg>
+                <Search aria-hidden />
                 Search Airport Service
-              </button>
+              </Button>
             </form>
           </>
         ) : category === "car" && carDestinations ? (
@@ -454,48 +420,39 @@ export function SearchPanel({
         ) : (
           /* Coming-soon panel: status note plus the category directory link
              (car rental / activities / tour fallback). */
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-[#f5f7fa] px-4 py-3">
-            <p className="text-sm text-[#71829a]">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/60 px-4 py-3 ring-1 ring-inset ring-border/60">
+            <p className="text-sm text-muted-foreground">
               {activeCategory?.label} is coming soon — airport services are
               open for booking now.
             </p>
             {activeCategory && "directory" in activeCategory ? (
-              <Link
-                href={activeCategory.directory}
-                className="rounded-[8px] bg-[#2b7de9] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1f6bd2]"
-              >
-                Browse {activeCategory.label} →
-              </Link>
+              <Button asChild className="gap-1">
+                <Link href={activeCategory.directory}>
+                  Browse {activeCategory.label}
+                </Link>
+              </Button>
             ) : null}
           </div>
         )}
 
         {/* Info row under a thin divider: real site feature (booking lookup),
             no invented discounts. */}
-        <div className="mt-6 flex items-start gap-2.5 border-t border-[#edf1f6] px-1 pt-4 text-sm text-[#71829a]">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="mt-0.5 shrink-0 text-[#2b7de9]"
+        <div className="mt-6 flex items-start gap-2.5 border-t pt-4 text-sm text-muted-foreground">
+          <Ticket
+            className="mt-0.5 size-4 shrink-0 text-primary"
             aria-hidden
-          >
-            <path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4ZM15 6v12" />
-          </svg>
+          />
           <p>
             Already have a booking code? Look up your voucher anytime.{" "}
             <Link
               href="/cek-booking"
-              className="font-bold text-[#2b7de9] hover:underline"
+              className="font-bold text-primary underline-offset-4 hover:underline"
             >
               Check booking
             </Link>
           </p>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -543,21 +500,12 @@ function TourSearch({
               : "/tour-package",
           );
         }}
-        className="flex min-h-16 items-center gap-3 rounded-[10px] bg-[#f5f7fa] px-4 py-2"
+        className={cn(fieldCell, "gap-3")}
       >
-        <svg
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          className="shrink-0 text-[#8a97a8]"
+        <Search
+          className="size-4 shrink-0 text-muted-foreground"
           aria-hidden
-        >
-          <circle cx="10.5" cy="10.5" r="7.5" />
-          <path d="m16 16 6 6" strokeLinecap="round" />
-        </svg>
+        />
         <input
           value={draft}
           onFocus={() => setOpen(true)}
@@ -568,14 +516,11 @@ function TourSearch({
           }}
           placeholder="Search country or destination…"
           aria-label="Search country or destination"
-          className="min-w-0 flex-1 bg-transparent text-[15px] font-bold text-[#112038] outline-none placeholder:font-medium placeholder:text-[#7d8ba0]"
+          className="min-w-0 flex-1 bg-transparent text-[15px] font-bold text-foreground outline-none placeholder:font-medium placeholder:text-muted-foreground"
         />
-        <button
-          type="submit"
-          className="shrink-0 cursor-pointer rounded-[8px] bg-[#2b7de9] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1f6bd2]"
-        >
+        <Button type="submit" size="lg" className="shrink-0 px-5">
           Search Tours
-        </button>
+        </Button>
       </form>
 
       {open && (shownCountries.length > 0 || shownDestinations.length > 0) && (
@@ -585,11 +530,11 @@ function TourSearch({
         // whatever sits beneath the dropdown).
         <div
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-[#edf1f6] bg-white p-4 shadow-[0_18px_50px_#071b3329]"
+          className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-foreground/10"
         >
           {shownCountries.length > 0 && (
             <>
-              <p className="text-xs font-bold tracking-wide text-[#8a97a8] uppercase">
+              <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
                 Countries
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -597,12 +542,12 @@ function TourSearch({
                   <Link
                     key={option.country}
                     href={`/tour-package?country=${encodeURIComponent(option.country)}`}
-                    className="flex items-center gap-2 rounded-full border border-[#e4e9f0] px-4 py-2 text-sm hover:border-[#9cc4ff] hover:bg-[#e3efff]"
+                    className="flex items-center gap-2 rounded-full border px-4 py-2 text-sm transition hover:border-primary/40 hover:bg-primary/5"
                   >
-                    <span className="font-semibold text-[#112038]">
+                    <span className="font-semibold text-foreground">
                       {option.country}
                     </span>
-                    <span className="text-xs text-[#8a97a8]">
+                    <span className="text-xs text-muted-foreground">
                       {option.count} packages
                     </span>
                   </Link>
@@ -612,25 +557,25 @@ function TourSearch({
           )}
           {shownDestinations.length > 0 && (
             <>
-              <p className="mt-4 text-xs font-bold tracking-wide text-[#8a97a8] uppercase">
+              <p className="mt-4 text-xs font-bold tracking-wide text-muted-foreground uppercase">
                 Popular destinations
               </p>
-              <ul className="mt-2 divide-y divide-[#edf1f6]">
+              <ul className="mt-2 divide-y">
                 {shownDestinations.map((option) => (
                   <li key={`${option.country}-${option.destination}`}>
                     <Link
                       href={`/tour-package?loc=${encodeURIComponent(option.destination)}`}
-                      className="flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 hover:bg-[#f2f6fb]"
+                      className="flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition hover:bg-muted"
                     >
                       <span>
-                        <span className="block font-semibold text-[#112038]">
+                        <span className="block font-semibold text-foreground">
                           {option.destination}
                         </span>
-                        <span className="block text-xs text-[#8a97a8]">
+                        <span className="block text-xs text-muted-foreground">
                           {option.country}
                         </span>
                       </span>
-                      <span className="rounded-full bg-[#e3efff] px-3 py-1 text-xs font-semibold text-[#1668c9]">
+                      <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                         {option.count} packages
                       </span>
                     </Link>

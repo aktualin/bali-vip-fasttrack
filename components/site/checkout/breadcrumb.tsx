@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 
 import { StatusBadge } from "@/components/site/status-badge";
 
@@ -24,12 +25,30 @@ export function CheckoutBreadcrumb({
   return (
     <nav
       aria-label="Breadcrumb"
-      className="mb-6 flex flex-wrap items-center gap-1 text-[13px] text-slate-500"
+      className="mb-6 flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground"
     >
-      <Link href="/">Home</Link> ›<Link href={directory}>{label}</Link> ›
-      <Link href={productPath}>{productName}</Link> ›<strong>Booking</strong>
+      <Link href="/" className="underline-offset-4 hover:text-foreground hover:underline">
+        Home
+      </Link>
+      <ChevronRight aria-hidden className="size-3.5 opacity-60" />
+      <Link
+        href={directory}
+        className="underline-offset-4 hover:text-foreground hover:underline"
+      >
+        {label}
+      </Link>
+      <ChevronRight aria-hidden className="size-3.5 opacity-60" />
+      <Link
+        href={productPath}
+        className="max-w-[280px] truncate underline-offset-4 hover:text-foreground hover:underline"
+      >
+        {productName}
+      </Link>
+      <ChevronRight aria-hidden className="size-3.5 opacity-60" />
+      <strong className="font-medium text-foreground">Booking</strong>
       <span className="ml-auto flex items-center gap-2">
-        {code} <StatusBadge value={status} />
+        <span className="font-mono font-semibold text-foreground">{code}</span>{" "}
+        <StatusBadge value={status} />
       </span>
     </nav>
   );

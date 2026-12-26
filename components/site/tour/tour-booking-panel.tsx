@@ -1,10 +1,20 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
+import { Minus, Plus } from "lucide-react";
 
 import { createTourBooking } from "@/app/(site)/tour-package/actions";
 import { formatUsd } from "@/lib/format";
 import type { TourPriceTierDto } from "@/lib/tour-catalog";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 interface TourBookingPanelProps {
   productId: string;
@@ -80,109 +90,135 @@ export function TourBookingPanel({
   }
 
   return (
-    <aside className="form-panel h-fit lg:sticky lg:top-6">
-      {tiers.length ? (
-        <div>
-          <p className="text-sm text-slate-500">price for {pax} pax</p>
-          <p className="font-display text-2xl font-semibold text-navy-900">
-            {formatUsd(adultUnit)}
-            <span className="font-sans text-sm font-normal text-slate-500">
-              {" "}
-              / person · cheaper in larger groups
-            </span>
-          </p>
-          <details className="mt-2 rounded-md border border-ivory-200 bg-ivory-50 px-3 py-2 text-sm">
-            <summary className="cursor-pointer font-medium text-navy-900">
-              Price by group size
-            </summary>
-            <ul className="mt-2 space-y-1">
-              {tiers.map((tier) => (
-                <li key={tier.pax} className="flex justify-between">
-                  <span>{tier.pax} pax</span>
-                  <span className="font-medium text-navy-900">
-                    {formatUsd(tier.pricePerPaxUsd)} /pax
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </div>
-      ) : (
-        <div>
-          <p className="text-sm text-slate-500">from</p>
-          <p className="font-display text-2xl font-semibold text-navy-900">
-            {formatUsd(priceAdultUsd)}
-            <span className="font-sans text-sm font-normal text-slate-500">
-              {" "}
-              / person
-            </span>
-          </p>
-        </div>
-      )}
+    <Card className="h-fit gap-0 py-0 lg:sticky lg:top-6">
+      <CardContent className="p-5">
+        {tiers.length ? (
+          <div>
+            <p className="text-xs text-muted-foreground">price for {pax} pax</p>
+            <p className="text-2xl font-bold tracking-tight tabular-nums">
+              {formatUsd(adultUnit)}
+              <span className="text-sm font-normal text-muted-foreground">
+                {" "}
+                / person · cheaper in larger groups
+              </span>
+            </p>
+            {/* The full tier ladder is reference material — collapsed by
+                default so the sidebar stays short (accordion, not Card). */}
+            <Accordion
+              type="single"
+              collapsible
+              className="mt-3 rounded-xl bg-muted/40 px-3 ring-1 ring-foreground/10"
+            >
+              <AccordionItem value="tiers" className="border-b-0">
+                <AccordionTrigger className="py-2 text-sm font-medium">
+                  Price by group size
+                </AccordionTrigger>
+                <AccordionContent>
+                  <ul className="pb-1 text-sm">
+                    {tiers.map((tier) => (
+                      <li
+                        key={tier.pax}
+                        className="flex justify-between py-1 tabular-nums"
+                      >
+                        <span className="text-muted-foreground">
+                          {tier.pax} pax
+                        </span>
+                        <span className="font-medium">
+                          {formatUsd(tier.pricePerPaxUsd)}{" "}
+                          <span className="text-xs font-normal text-muted-foreground">
+                            /pax
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </div>
+        ) : (
+          <div>
+            <p className="text-xs text-muted-foreground">from</p>
+            <p className="text-2xl font-bold tracking-tight tabular-nums">
+              {formatUsd(priceAdultUsd)}
+              <span className="text-sm font-normal text-muted-foreground">
+                {" "}
+                / person
+              </span>
+            </p>
+          </div>
+        )}
 
-      <div className="mt-4">
-        <label className="block">
-          <span className="field-label">Select departure date</span>
-          <input
-            type="date"
-            value={date}
-            min={minDateValue}
-            onChange={(event) => setDate(event.target.value)}
-            className="field"
+        <div className="mt-5">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">
+              Select departure date
+            </span>
+            {/* Native date input on purpose: value format feeds the
+                naive-UTC booking columns (CLAUDE.md). */}
+            <Input
+              type="date"
+              value={date}
+              min={minDateValue}
+              onChange={(event) => setDate(event.target.value)}
+              className="h-10 text-sm"
+            />
+          </label>
+          <p className="mt-2 text-xs font-semibold text-muted-foreground">
+            Book min. {minDays} days before the date.
+          </p>
+        </div>
+
+        <div className="mt-5 space-y-3">
+          <CounterRow
+            label="Adult"
+            hint="age >12 yrs"
+            unit={adultUnit}
+            value={adults}
+            min={1}
+            onChange={setAdults}
           />
-        </label>
-        <p className="mt-2 text-xs font-semibold text-slate-600">
-          Book min. {minDays} days before the date.
-        </p>
-      </div>
+          <CounterRow
+            label="Child"
+            hint="age 2–11 yrs"
+            unit={childUnit}
+            value={children}
+            min={0}
+            onChange={setChildren}
+          />
+        </div>
 
-      <div className="mt-5 space-y-3">
-        <CounterRow
-          label="Adult"
-          hint="age >12 yrs"
-          unit={adultUnit}
-          value={adults}
-          min={1}
-          onChange={setAdults}
-        />
-        <CounterRow
-          label="Child"
-          hint="age 2–11 yrs"
-          unit={childUnit}
-          value={children}
-          min={0}
-          onChange={setChildren}
-        />
-      </div>
+        <div className="mt-4 flex items-center justify-between border-t pt-4">
+          <span className="text-sm font-medium text-muted-foreground">
+            Total
+          </span>
+          <span className="text-xl font-bold tracking-tight text-primary tabular-nums">
+            {formatUsd(total)}
+          </span>
+        </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-4">
-        <span className="text-sm font-medium text-slate-600">Total</span>
-        <span className="font-display text-xl font-semibold text-blue-600">
-          {formatUsd(total)}
-        </span>
-      </div>
+        {error && (
+          <p
+            role="alert"
+            className="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600"
+        <Button
+          type="button"
+          onClick={handleContinue}
+          disabled={pending || !date || dateTooSoon}
+          className="mt-5 h-11 w-full text-sm"
         >
-          {error}
+          {pending ? "Preparing your booking…" : "Continue"}
+        </Button>
+        <p className="mt-2 text-center text-xs text-muted-foreground">
+          No payment yet — you&rsquo;ll review the details first.
         </p>
-      )}
-
-      <button
-        type="button"
-        onClick={handleContinue}
-        disabled={pending || !date || dateTooSoon}
-        className="primary-action mt-5 w-full disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {pending ? "Preparing your booking…" : "Continue"}
-      </button>
-      <p className="mt-2 text-center text-xs text-slate-500">
-        No payment yet — you&rsquo;ll review the details first.
-      </p>
-    </aside>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -204,31 +240,37 @@ function CounterRow({
   return (
     <div className="flex items-center justify-between gap-3">
       <div>
-        <p className="text-sm font-medium text-navy-900">{label}</p>
-        <p className="text-xs text-slate-500">
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-xs text-muted-foreground tabular-nums">
           {hint} · {formatUsd(unit)}
         </p>
       </div>
-      <div className="flex items-center gap-3">
-        <button
+      <div className="flex items-center gap-2.5">
+        <Button
           type="button"
+          variant="outline"
+          size="icon-lg"
           aria-label={`Decrease ${label}`}
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
-          className="h-8 w-8 rounded-full border border-ivory-200 text-lg leading-none disabled:opacity-40"
+          className="rounded-full [&_svg]:size-4"
         >
-          −
-        </button>
-        <span className="w-5 text-center text-sm font-semibold">{value}</span>
-        <button
+          <Minus />
+        </Button>
+        <span className="w-6 text-center text-sm font-semibold tabular-nums">
+          {value}
+        </span>
+        <Button
           type="button"
+          variant="outline"
+          size="icon-lg"
           aria-label={`Increase ${label}`}
           disabled={value >= 15}
           onClick={() => onChange(Math.min(15, value + 1))}
-          className="h-8 w-8 rounded-full border border-ivory-200 text-lg leading-none disabled:opacity-40"
+          className="rounded-full [&_svg]:size-4"
         >
-          +
-        </button>
+          <Plus />
+        </Button>
       </div>
     </div>
   );

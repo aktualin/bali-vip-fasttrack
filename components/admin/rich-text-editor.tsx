@@ -4,22 +4,31 @@ import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useRef } from "react";
 
+import { Button } from "@/components/ui/button";
+
 /**
  * Admin rich-text field (Tiptap). Submits clean HTML through a hidden input
  * of the given `name`, so it drops into the existing server-action forms
  * (formData.get(name)) without any plumbing changes. Rendered to visitors via
  * components/site/rich-text.tsx, which sanitizes the stored HTML.
+ *
+ * `form` (optional) is the HTML form-association attribute on the hidden
+ * input — it lets the editor live inside a layout column that is NOT a DOM
+ * descendant of its <form> (the image-2 builder grid). It changes nothing for
+ * every existing in-form usage.
  */
 export function RichTextEditor({
   name,
   defaultValue,
   placeholder,
   label,
+  form,
 }: {
   name: string;
   defaultValue?: string | null;
   placeholder?: string;
   label?: string;
+  form?: string;
 }) {
   const hidden = useRef<HTMLInputElement>(null);
   const initial = defaultValue ?? "";
@@ -58,122 +67,151 @@ export function RichTextEditor({
     editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
   };
 
-  const button =
-    "cursor-pointer rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800";
-
   return (
     <div>
-      {label && <span className="field-label">{label}</span>}
-      <div className="mt-1 overflow-hidden rounded-lg border border-zinc-300 focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500 dark:border-zinc-700">
-        <div className="flex flex-wrap gap-1 border-b border-zinc-200 bg-zinc-50 p-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-          <button
+      {label && (
+        <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
+          {label}
+        </span>
+      )}
+      <div className="overflow-hidden rounded-xl border ring-1 ring-foreground/10 focus-within:ring-3 focus-within:ring-ring/50 dark:ring-0">
+        <div className="flex flex-wrap items-center gap-0.5 border-b bg-muted/40 p-1">
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => editor?.chain().focus().toggleBold().run()}
             aria-pressed={editor?.isActive("bold") ?? false}
             disabled={!editor}
-            className={button}
+            className="aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
           >
             <b>B</b>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => editor?.chain().focus().toggleItalic().run()}
             aria-pressed={editor?.isActive("italic") ?? false}
             disabled={!editor}
-            className={button}
+            className="aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
           >
             <i>I</i>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => editor?.chain().focus().toggleUnderline().run()}
             aria-pressed={editor?.isActive("underline") ?? false}
             disabled={!editor}
-            className={button}
+            className="aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
           >
             <u>U</u>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
             aria-pressed={editor?.isActive("heading", { level: 2 }) ?? false}
             disabled={!editor}
-            className={button}
+            className="aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
           >
             H2
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}
             aria-pressed={editor?.isActive("heading", { level: 3 }) ?? false}
             disabled={!editor}
-            className={button}
+            className="aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
           >
             H3
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => editor?.chain().focus().toggleBulletList().run()}
             aria-pressed={editor?.isActive("bulletList") ?? false}
             disabled={!editor}
-            className={button}
+            className="aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
           >
             • List
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => editor?.chain().focus().toggleOrderedList().run()}
             aria-pressed={editor?.isActive("orderedList") ?? false}
             disabled={!editor}
-            className={button}
+            className="aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
           >
             1. List
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => editor?.chain().focus().toggleBlockquote().run()}
             aria-pressed={editor?.isActive("blockquote") ?? false}
             disabled={!editor}
-            className={button}
+            className="aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
           >
             ❝
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={setLink}
             aria-pressed={editor?.isActive("link") ?? false}
             disabled={!editor}
-            className={button}
+            className="aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
           >
             Link
-          </button>
-          <span className="mx-1 border-l border-zinc-300 dark:border-zinc-700" />
-          <button
+          </Button>
+          <span className="mx-1 h-4 w-px bg-border" />
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => editor?.chain().focus().undo().run()}
             disabled={!editor?.can().undo()}
-            className={button}
+            aria-label="Undo"
           >
             ↺
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => editor?.chain().focus().redo().run()}
             disabled={!editor?.can().redo()}
-            className={button}
+            aria-label="Redo"
           >
             ↻
-          </button>
+          </Button>
         </div>
         <EditorContent editor={editor} />
         {placeholder && editor?.isEmpty && (
-          <p className="pointer-events-none px-3 pb-2 text-xs text-zinc-400">
+          <p className="pointer-events-none px-3 pb-2 text-xs text-muted-foreground">
             {placeholder}
           </p>
         )}
       </div>
       {/* The submitted value: kept in sync by onUpdate. */}
-      <input ref={hidden} type="hidden" name={name} defaultValue={initial} />
+      <input
+        ref={hidden}
+        type="hidden"
+        name={name}
+        defaultValue={initial}
+        form={form}
+      />
     </div>
   );
 }

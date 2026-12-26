@@ -23,6 +23,5 @@ export function toProductCardDTO(product: CatalogProductRow): ProductCardDTO {
     airportCode: product.airport?.code ?? null,
     airportCity: product.airport?.city ?? null,
     priceFromUsd: Number(product.priceAdultUsd),
-    imageUrl: product.images[0]?.url ?? null,
   };
 }

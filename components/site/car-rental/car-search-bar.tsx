@@ -2,8 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MapPinIcon, SearchIcon } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { RENTAL_TIME_OPTIONS } from "@/lib/rental-times";
+import { cn } from "@/lib/utils";
 
 export interface CarSearchInitial {
   city?: string;
@@ -15,17 +18,19 @@ export interface CarSearchInitial {
 }
 
 const cellClass =
-  "flex min-w-[132px] flex-1 flex-col gap-0.5 rounded-xl bg-[#f4f6f9] px-4 py-2.5";
-const labelClass = "text-xs font-bold text-[#5a6a80]";
+  "flex min-w-[132px] flex-1 flex-col gap-0.5 rounded-lg bg-muted/60 px-4 py-2.5 transition-colors focus-within:bg-muted";
+const labelClass = "text-xs font-medium text-muted-foreground";
 const controlClass =
-  "w-full bg-transparent text-sm font-semibold text-[#112038] outline-none";
+  "w-full bg-transparent text-sm font-semibold text-foreground outline-none";
 
 /**
  * Results-page search strip (reference design): Location / Start of Use /
- * Pickup Time / End / Return Time / Driver in one grey-cell row with an
- * orange "Search Cars" CTA. Submits a GET to /car-rental so filtered results
+ * Pickup Time / End / Return Time / Driver in one grey-cell row with a
+ * primary "Search Cars" CTA. Submits a GET to /car-rental so filtered results
  * stay shareable and prerender-friendly. Initial values come from props
- * (never from useSearchParams) so the component prerenders safely.
+ * (never from useSearchParams) so the component prerenders safely. Native
+ * inputs/selects only — the query-string contract (city/driver/from/to/ft/rt)
+ * is built in the submit handler.
  */
 export function CarSearchBar({
   cities,
@@ -65,14 +70,12 @@ export function CarSearchBar({
   return (
     <form
       onSubmit={submit}
-      className="flex flex-wrap items-stretch gap-2 rounded-2xl bg-white p-3 shadow-[0_10px_30px_#071b3314]"
+      className="flex flex-wrap items-stretch gap-2 rounded-2xl border bg-card p-3 shadow-sm"
     >
-      <label className={`${cellClass} min-w-[180px] flex-[1.4]`}>
+      <label className={cn(cellClass, "min-w-[180px] flex-[1.4]")}>
         <span className={labelClass}>Location</span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="text-orange-500">
-            📍
-          </span>
+          <MapPinIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <input
             value={city}
             onChange={(event) => setCity(event.target.value)}
@@ -103,13 +106,13 @@ export function CarSearchBar({
         />
       </label>
 
-      <label className={`${cellClass} min-w-[92px] flex-[0.6]`}>
+      <label className={cn(cellClass, "min-w-[92px] flex-[0.6]")}>
         <span className={labelClass}>Pickup Time</span>
         <select
           value={ft}
           onChange={(event) => setFt(event.target.value)}
           aria-label="Pickup time"
-          className={`${controlClass} cursor-pointer`}
+          className={cn(controlClass, "cursor-pointer")}
         >
           {RENTAL_TIME_OPTIONS.map((time) => (
             <option key={time}>{time}</option>
@@ -129,13 +132,13 @@ export function CarSearchBar({
         />
       </label>
 
-      <label className={`${cellClass} min-w-[92px] flex-[0.6]`}>
+      <label className={cn(cellClass, "min-w-[92px] flex-[0.6]")}>
         <span className={labelClass}>Return Time</span>
         <select
           value={rt}
           onChange={(event) => setRt(event.target.value)}
           aria-label="Return time"
-          className={`${controlClass} cursor-pointer`}
+          className={cn(controlClass, "cursor-pointer")}
         >
           {RENTAL_TIME_OPTIONS.map((time) => (
             <option key={time}>{time}</option>
@@ -143,37 +146,26 @@ export function CarSearchBar({
         </select>
       </label>
 
-      <label className={`${cellClass} min-w-[120px] flex-[0.8]`}>
+      <label className={cn(cellClass, "min-w-[120px] flex-[0.8]")}>
         <span className={labelClass}>Driver</span>
         <select
           value={driver}
           onChange={(event) => setDriver(event.target.value as "with" | "self")}
           aria-label="Driver option"
-          className={`${controlClass} cursor-pointer`}
+          className={cn(controlClass, "cursor-pointer")}
         >
           <option value="with">With Driver</option>
           <option value="self">Self-drive</option>
         </select>
       </label>
 
-      <button
+      <Button
         type="submit"
-        className="flex cursor-pointer items-center gap-2 self-stretch rounded-xl bg-orange-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-orange-600"
+        className="self-stretch gap-2 rounded-lg px-6"
       >
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          aria-hidden
-        >
-          <circle cx="10.5" cy="10.5" r="7.5" />
-          <path d="m16 16 6 6" strokeLinecap="round" />
-        </svg>
+        <SearchIcon />
         Search Cars
-      </button>
+      </Button>
     </form>
   );
 }

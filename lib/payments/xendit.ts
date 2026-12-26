@@ -3,11 +3,7 @@ import { localRatesEnabled } from "../rates";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
-import {
-  cardSessionRequest,
-  componentsSdkKeyOf,
-  xenditCheckoutOrigin,
-} from "./config";
+import { cardSessionRequest, xenditCheckoutOrigin } from "./config";
 
 /** Env-bound wrapper around the pure rule in ./config (unit-tested there). */
 export function checkoutOrigin(testRates: boolean) {
@@ -113,17 +109,13 @@ export function cancelSession(id: string) {
 }
 
 /**
- * Card-only embedded checkout: a COMPONENTS-mode Payment Session restricted to
- * the CARDS channel. The guest fills Xendit's hosted card fields inline on our
- * payment page (xendit-components-web SDK) and 3DS runs in the SDK's action
- * modal — no redirect to a hosted checkout. The session entity, and therefore
- * settle.ts and the payment_session.* webhooks, is unchanged from the old
- * hosted-link flow. `components_configuration.origins` must exactly match the
- * origin the guest is BROWSING (the SDK enforces it), so it is taken from the
- * request origin — NOT from APP_URL, which may be a different webhook/return
- * host. `checkoutOrigin(APP_URL)` remains the availability gate (keys + https).
- * The components_sdk_key is handed to the client and NEVER persisted/logged —
- * only the session id is stored (re-fetch the key via GET /sessions/{id}).
+ * Card checkout: a PAYMENT_LINK-mode Payment Session restricted to the CARDS
+ * channel. The guest is REDIRECTED to Xendit's hosted checkout to enter their
+ * card (the original integration; card data never touches our server). The
+ * session entity — and therefore settle.ts / releaseXendit / cancelSession and
+ * the payment_session.* webhooks — is unchanged. Return URLs use the browsing
+ * origin (from the request, not necessarily APP_URL) so the guest lands back
+ * where they were; `checkoutOrigin(APP_URL)` remains the availability gate.
  */
 export function createCardSession(
   orderId: string,
@@ -137,17 +129,26 @@ export function createCardSession(
     productName: string;
   },
   pageOrigin: string,
-  billing?: Record<string, string>,
 ) {
   if (!checkoutOrigin(booking.testRates) || !booking.contactFirstName)
     throw new Error("Checkout not configured");
   return requestSession(
     "",
-    cardSessionRequest(pageOrigin, orderId, amount, booking, billing),
+    cardSessionRequest(pageOrigin, orderId, amount, booking),
   );
 }
 
-/** Client SDK key of an ACTIVE embedded session — never logged or stored. */
-export function componentsSdkKey(session: Session): string {
-  return componentsSdkKeyOf(session);
+/** Hosted checkout link of an ACTIVE session, host-validated. */
+export function checkoutLink(session: Session) {
+  if (session.status !== "ACTIVE" || !session.payment_link_url)
+    throw new Error("Inactive session");
+  const link = new URL(session.payment_link_url);
+  if (
+    link.protocol !== "https:" ||
+    link.username ||
+    link.password ||
+    !/(^|\.)(xendit\.co|xen\.to)$/.test(link.hostname)
+  )
+    throw new Error("Unexpected checkout host");
+  return link.href;
 }

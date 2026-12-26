@@ -7,6 +7,9 @@ import type { Category } from "@/lib/generated/prisma/enums";
 import { passengerCount, serviceCents } from "@/lib/booking-pricing";
 import { formatUsd } from "@/lib/format";
 
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { PassengerFields, type PassengerCounts } from "./passenger-counter";
 
 interface BookingPanelProps {
@@ -113,93 +116,102 @@ export function BookingPanel({
   }
 
   return (
-    <aside className="form-panel h-fit min-w-0 lg:sticky lg:top-6">
-      {testRates && (
-        <p className="mb-4 text-xs font-medium text-amber-800">
-          Test rates · Local preview only
-        </p>
-      )}
-      <div className="flex items-baseline justify-between">
-        <div>
-          <p className="text-sm text-slate-500">Starting from</p>
-          <p className="font-display text-2xl font-semibold text-navy-900">
-            {formatUsd(priceAdultUsd)}
-            <span className="font-sans text-sm font-normal text-slate-500">
-              {" "}
-              / {rental ? "car" : "adult"}
+    <Card className="h-fit min-w-0 gap-0 py-0 lg:sticky lg:top-6">
+      <CardContent className="p-5">
+        {testRates && (
+          <p className="mb-4 rounded-md bg-amber-100 px-3 py-1.5 text-xs font-medium text-amber-800">
+            Test rates · Local preview only
+          </p>
+        )}
+        <div className="flex items-baseline justify-between gap-3">
+          <div>
+            <p className="text-xs text-muted-foreground">Starting from</p>
+            <p className="text-2xl font-bold tracking-tight tabular-nums">
+              {formatUsd(priceAdultUsd)}
+              <span className="text-sm font-normal text-muted-foreground">
+                {" "}
+                / {rental ? "car" : "adult"}
+              </span>
+            </p>
+          </div>
+          {!rental && priceChildUsd > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Child {formatUsd(priceChildUsd)}
+            </p>
+          )}
+        </div>
+
+        <div className="mt-5">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">
+              {dateLabel} date & time (Bali)
             </span>
+            {/* Native datetime-local on purpose: value format feeds the
+                naive-UTC booking columns (CLAUDE.md). Do not swap for a
+                Radix date picker. */}
+            <Input
+              type="datetime-local"
+              value={date}
+              min={minDateValue}
+              onChange={(event) => setDate(event.target.value)}
+              className="h-10 text-sm [appearance:auto]"
+            />
+          </label>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Book at least {minAdvanceHours} hours ahead
           </p>
         </div>
-        {!rental && priceChildUsd > 0 && (
-          <p className="text-xs text-slate-500">
-            Child {formatUsd(priceChildUsd)}
+
+        <div className="mt-5">
+          <span className="mb-1 block text-sm font-medium">Passengers</span>
+          <PassengerFields counts={counts} onChange={setCounts} />
+          {overCapacity && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              This car accommodates up to {capacity} guests.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 flex items-center justify-between border-t pt-4">
+          <span className="text-sm font-medium text-muted-foreground">
+            Total
+          </span>
+          <span
+            aria-live="polite"
+            className="text-xl font-bold tracking-tight text-primary tabular-nums"
+          >
+            {formatUsd(total)}
+          </span>
+        </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {error}
           </p>
         )}
-      </div>
 
-      <div className="mt-4">
-        <label className="block">
-          <span className="field-label">{dateLabel} date & time (Bali)</span>
-          <input
-            type="datetime-local"
-            value={date}
-            min={minDateValue}
-            onChange={(event) => setDate(event.target.value)}
-            className="field"
-          />
-        </label>
-        <p className="mt-2 text-xs text-slate-500">
-          Book at least {minAdvanceHours} hours ahead
-        </p>
-      </div>
-
-      <div className="mt-6">
-        <span className="field-label">Passengers</span>
-        <PassengerFields counts={counts} onChange={setCounts} />
-        {overCapacity && (
-          <p role="alert" className="mt-2 text-sm text-red-700">
-            This car accommodates up to {capacity} guests.
-          </p>
-        )}
-      </div>
-
-      <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-4">
-        <span className="text-sm font-medium text-slate-600">Total</span>
-        <span
-          aria-live="polite"
-          className="font-display text-xl font-semibold text-blue-600"
+        {/* tondest-style: the CTA reads "Select date & time" (disabled) until a
+            date is chosen, then "Book Now". */}
+        <Button
+          type="button"
+          onClick={handleBook}
+          disabled={pending || !date || overCapacity}
+          className="mt-5 h-11 w-full text-sm"
         >
-          {formatUsd(total)}
-        </span>
-      </div>
-
-      {error && (
-        <p
-          role="alert"
-          className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600"
-        >
-          {error}
+          {pending
+            ? "Preparing your booking…"
+            : date
+              ? "Book Now"
+              : "Select date & time"}
+        </Button>
+        <p className="mt-2 text-center text-xs text-muted-foreground">
+          No payment yet — you&rsquo;ll review the details first.
         </p>
-      )}
-
-      {/* tondest-style: the CTA reads "Select date & time" (disabled) until a
-          date is chosen, then "Book Now". */}
-      <button
-        type="button"
-        onClick={handleBook}
-        disabled={pending || !date || overCapacity}
-        className="primary-action mt-5 w-full disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {pending
-          ? "Preparing your booking…"
-          : date
-            ? "Book Now"
-            : "Select date & time"}
-      </button>
-      <p className="mt-2 text-center text-xs text-slate-500">
-        No payment yet — you&rsquo;ll review the details first.
-      </p>
-    </aside>
+      </CardContent>
+    </Card>
   );
 }
 

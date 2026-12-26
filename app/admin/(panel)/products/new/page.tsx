@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { AdminPageHeader } from "@/components/admin/page-header";
 import {
   ProductForm,
   type ProductFormValues,
@@ -32,7 +33,7 @@ const EMPTY_VALUES: ProductFormValues = {
 
 export default function NewProductPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
       <NewProductForm />
     </Suspense>
   );
@@ -45,11 +46,14 @@ async function NewProductForm() {
     select: { id: true, code: true, city: true },
   });
 
+  // Images / tour / car / add-on managers need a persisted product — after
+  // creation saveProduct redirects to /admin/products/{id}#addons.
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-        New product
-      </h1>
+      <AdminPageHeader
+        title="New product"
+        description="Images, packages and add-ons unlock after the first save."
+      />
       <ProductForm airports={airports} values={EMPTY_VALUES} />
     </div>
   );

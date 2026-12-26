@@ -3,11 +3,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Check, MapPin, X } from "lucide-react";
 
 import type { Category } from "@/lib/generated/prisma/enums";
 import { bookingCapacity, categories } from "@/lib/categories";
 import { BookingPanel } from "@/components/site/booking-panel";
 import { RichText } from "@/components/site/rich-text";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getProductBySlug } from "@/lib/catalog";
 
 export interface ProductProps {
@@ -68,38 +77,46 @@ async function ProductContent({
   const image = product.images[0];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <nav className="text-xs text-slate-500" aria-label="Breadcrumb">
-        <Link href="/" className="hover:text-blue-600">
+    <div className="mx-auto max-w-[1232px] px-4 py-8 sm:px-6 lg:px-7">
+      <nav className="text-xs text-muted-foreground" aria-label="Breadcrumb">
+        <Link href="/" className="hover:text-foreground">
           Home
         </Link>
         <span className="px-1">/</span>
-        <Link href={directory} className="hover:text-blue-600">
+        <Link href={directory} className="hover:text-foreground">
           {label}
         </Link>
         <span className="px-1">/</span>
-        <span className="text-navy-900/70">{product.name}</span>
+        <span className="text-foreground/70">{product.name}</span>
       </nav>
 
       {/* Hero */}
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             {product.badge && (
-              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
+              <Badge className="rounded-full text-[10px] uppercase tracking-wider">
                 {product.badge}
-              </span>
+              </Badge>
             )}
+            {product.airport?.code && (
+              <Badge variant="secondary" className="rounded-full font-mono">
+                {product.airport.code}
+              </Badge>
+            )}
+            <Badge
+              variant="outline"
+              className="gap-1 rounded-full font-normal text-muted-foreground"
+            >
+              <MapPin className="size-3" aria-hidden />
+              {product.locationLabel}
+            </Badge>
           </div>
-          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
             {product.name}
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            <span className="font-semibold text-navy-900">
-              {product.airport?.code}
-            </span>{" "}
-            {product.airport && " — "}
-            {product.locationLabel}
+          <p className="mt-2 text-sm text-muted-foreground">
+            {product.shortDescription}
           </p>
         </div>
       </div>
@@ -107,7 +124,7 @@ async function ProductContent({
       <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:gap-8 lg:grid-cols-[1fr_380px]">
         <div className="contents lg:block lg:min-w-0">
           {image && (
-            <div className="relative h-44 w-full overflow-hidden rounded-2xl border border-ivory-200 bg-ivory-100 shadow-[0_8px_28px_#071b3314] sm:h-80">
+            <div className="relative h-44 w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-foreground/10 sm:h-80">
               <Image
                 src={image.url}
                 alt={image.alt ?? product.name}
@@ -121,75 +138,94 @@ async function ProductContent({
           )}
 
           <section className="max-lg:order-3 lg:mt-8">
-            <h2 className="font-display text-xl font-semibold text-navy-900">
-              Overview
-            </h2>
-            <div className="mt-3 text-sm leading-7 text-navy-900/65">
+            <h2 className="text-lg font-semibold tracking-tight">Overview</h2>
+            <div className="mt-3 text-sm leading-7 text-muted-foreground">
               <RichText value={product.description} />
             </div>
           </section>
 
           {product.importantInfo.length > 0 && (
             <section className="max-lg:order-3 lg:mt-8">
-              <h2 className="font-display text-xl font-semibold text-navy-900">
+              <h2 className="text-lg font-semibold tracking-tight">
                 Important Information
               </h2>
-              <ul className="mt-3 space-y-2">
-                {product.importantInfo.map((info) => (
-                  <li
-                    key={info}
-                    className="flex gap-2 text-sm leading-6 text-navy-900/65"
-                  >
-                    <span className="mt-0.5 text-blue-500" aria-hidden>
-                      •
-                    </span>
-                    {info}
-                  </li>
-                ))}
-              </ul>
+              <Card className="mt-3 gap-0 py-0">
+                <CardContent className="p-0">
+                  <ul className="divide-y text-sm">
+                    {product.importantInfo.map((info) => (
+                      <li
+                        key={info}
+                        className="flex gap-2.5 px-4 py-2.5 leading-6 text-muted-foreground"
+                      >
+                        <span
+                          className="mt-2 size-1.5 shrink-0 rounded-full bg-foreground/30"
+                          aria-hidden
+                        />
+                        {info}
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
             </section>
           )}
 
           <section className="max-lg:order-3 lg:mt-8 grid gap-5 sm:grid-cols-2">
             {product.inclusions.length > 0 && (
-              <div className="rounded-2xl border border-ivory-200 bg-white p-5 shadow-[0_1px_8px_#071b330a]">
-                <h2 className="text-sm font-bold uppercase tracking-wide text-emerald-700">
-                  Included
-                </h2>
-                <ul className="mt-3 space-y-2">
-                  {product.inclusions.map((item) => (
-                    <li
-                      key={item}
-                      className="flex gap-2 text-sm leading-6 text-navy-900/70"
-                    >
-                      <span className="text-emerald-600" aria-hidden>
-                        ✓
-                      </span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <Card className="gap-0 py-0">
+                <CardHeader className="flex-row items-center gap-2 border-b py-3.5">
+                  <span
+                    className="grid size-6 place-items-center rounded-md bg-emerald-100 text-emerald-700"
+                    aria-hidden
+                  >
+                    <Check className="size-3.5" />
+                  </span>
+                  <CardTitle className="text-sm font-semibold">
+                    Included
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="px-4 pt-3 pb-4">
+                  <ul className="space-y-2">
+                    {product.inclusions.map((item) => (
+                      <li
+                        key={item}
+                        className="flex gap-2 text-sm leading-6 text-muted-foreground"
+                      >
+                        <Check className="mt-1 size-3.5 shrink-0 text-emerald-600" aria-hidden />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
             )}
             {product.exclusions.length > 0 && (
-              <div className="rounded-2xl border border-ivory-200 bg-white p-5 shadow-[0_1px_8px_#071b330a]">
-                <h2 className="text-sm font-bold uppercase tracking-wide text-red-700">
-                  Not Included
-                </h2>
-                <ul className="mt-3 space-y-2">
-                  {product.exclusions.map((item) => (
-                    <li
-                      key={item}
-                      className="flex gap-2 text-sm leading-6 text-navy-900/70"
-                    >
-                      <span className="text-red-500" aria-hidden>
-                        ✕
-                      </span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <Card className="gap-0 py-0">
+                <CardHeader className="flex-row items-center gap-2 border-b py-3.5">
+                  <span
+                    className="grid size-6 place-items-center rounded-md bg-red-100 text-red-700"
+                    aria-hidden
+                  >
+                    <X className="size-3.5" />
+                  </span>
+                  <CardTitle className="text-sm font-semibold">
+                    Not Included
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="px-4 pt-3 pb-4">
+                  <ul className="space-y-2">
+                    {product.exclusions.map((item) => (
+                      <li
+                        key={item}
+                        className="flex gap-2 text-sm leading-6 text-muted-foreground"
+                      >
+                        <X className="mt-1 size-3.5 shrink-0 text-red-500" aria-hidden />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
             )}
           </section>
         </div>
@@ -212,21 +248,25 @@ async function ProductContent({
             }}
           />
         ) : (
-          <aside className="rounded-2xl border border-ivory-200 bg-white p-6">
-            <h2 className="font-display text-xl font-semibold">
-              Booking unavailable
-            </h2>
-            <p className="mt-3 text-sm text-slate-600">
-              Rates for this service haven’t been published yet. Please check
-              back before booking.
-            </p>
-            <Link
-              href={directory}
-              className="mt-5 inline-block text-sm font-semibold text-blue-700"
-            >
-              Browse services →
-            </Link>
-          </aside>
+          <Card className="gap-3 py-5">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold">
+                Booking unavailable
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm text-muted-foreground">
+              <p>
+                Rates for this service haven&rsquo;t been published yet. Please
+                check back before booking.
+              </p>
+              <Link
+                href={directory}
+                className="inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                Browse services →
+              </Link>
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>
@@ -235,12 +275,12 @@ async function ProductContent({
 
 function ProductSkeleton() {
   return (
-    <div className="mx-auto max-w-6xl animate-pulse px-4 py-8 sm:px-6">
-      <div className="h-4 w-64 rounded bg-zinc-100" />
-      <div className="mt-4 h-9 w-96 max-w-full rounded bg-zinc-100" />
+    <div className="mx-auto max-w-[1232px] animate-pulse px-4 py-8 sm:px-6 lg:px-7">
+      <Skeleton className="h-4 w-64" />
+      <Skeleton className="mt-4 h-9 w-96 max-w-full" />
       <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:gap-8 lg:grid-cols-[1fr_380px]">
-        <div className="h-80 rounded-2xl bg-zinc-100" />
-        <div className="h-96 rounded-2xl bg-zinc-100" />
+        <Skeleton className="h-80 rounded-2xl" />
+        <Skeleton className="h-96 rounded-2xl" />
       </div>
     </div>
   );

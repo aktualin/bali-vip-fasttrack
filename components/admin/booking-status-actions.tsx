@@ -1,19 +1,40 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ComponentProps } from "react";
+import { TriangleAlert } from "lucide-react";
 
 import { setBookingStatus } from "@/app/admin/(panel)/bookings/actions";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import type { BookingStatus } from "@/lib/generated/prisma/enums";
 
-const BUTTON_STYLES: Partial<Record<BookingStatus, string>> = {
-  PAYMENT_PAID:
-    "bg-sky-600 text-white hover:bg-sky-700",
-  CONFIRMED:
-    "bg-emerald-600 text-white hover:bg-emerald-700",
-  COMPLETED: "bg-zinc-800 text-white hover:bg-zinc-700",
-  CANCELLED:
-    "border border-red-300 text-red-600 hover:bg-red-50",
+/* shadcn Button variant per transition (image-1 palette). CANCELLED is the
+ * destructive one and gets an AlertDialog instead of the old window.confirm. */
+const BUTTON_VARIANTS: Partial<
+  Record<BookingStatus, NonNullable<ComponentProps<typeof Button>["variant"]>>
+> = {
+  PAYMENT_PAID: "secondary",
+  CONFIRMED: "default",
+  COMPLETED: "outline",
+  CANCELLED: "destructive",
 };
+
+function transitionLabel(status: BookingStatus, hasVoucher: boolean) {
+  return status === "CONFIRMED" && !hasVoucher
+    ? "Confirm & issue voucher"
+    : `Mark ${status.replace("_", " ").toLowerCase()}`;
+}
 
 export function BookingStatusActions({
   bookingId,
@@ -38,39 +59,64 @@ export function BookingStatusActions({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        {allowed.map((status) => (
-          <button
-            key={status}
-            type="button"
-            disabled={pending}
-            onClick={() => {
-              if (
-                status === "CANCELLED" &&
-                !window.confirm("Cancel this booking?")
-              ) {
-                return;
-              }
-              run(() => setBookingStatus(bookingId, status));
-            }}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-              BUTTON_STYLES[status] ??
-              "border border-zinc-300 text-zinc-700 hover:bg-zinc-100"
-            }`}
-          >
-            {status === "CONFIRMED" && !hasVoucher
-              ? "Confirm & issue voucher"
-              : `Mark ${status.replace("_", " ").toLowerCase()}`}
-          </button>
-        ))}
+        {allowed.map((status) =>
+          status === "CANCELLED" ? (
+            <AlertDialog key={status}>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={pending}
+                >
+                  {transitionLabel(status, hasVoucher)}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogMedia>
+                    <TriangleAlert className="text-destructive" />
+                  </AlertDialogMedia>
+                  <AlertDialogTitle>Cancel this booking?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    The booking will be marked cancelled. This is for the
+                    operator to record — double-check before continuing.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep booking</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    onClick={() => run(() => setBookingStatus(bookingId, status))}
+                  >
+                    Cancel booking
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          ) : (
+            <Button
+              key={status}
+              variant={BUTTON_VARIANTS[status] ?? "outline"}
+              size="sm"
+              disabled={pending}
+              onClick={() => run(() => setBookingStatus(bookingId, status))}
+            >
+              {transitionLabel(status, hasVoucher)}
+            </Button>
+          ),
+        )}
         {!hasVoucher &&
           !allowed.includes("CONFIRMED") && (
-            <span className="self-center text-xs text-zinc-400">
+            <span className="self-center text-xs text-muted-foreground">
               No status transitions available.
             </span>
           )}
       </div>
       {error && (
-        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600">
+        <p
+          role="alert"
+          className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
           {error}
         </p>
       )}

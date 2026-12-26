@@ -1,5 +1,11 @@
-import Link from "next/link";
-
+import { Button } from "@/components/ui/button";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+} from "@/components/ui/pagination";
 import {
   getPageCount,
   getRange,
@@ -10,8 +16,8 @@ import {
 
 /**
  * Link-based pagination for admin tables (Server Component — no JS needed
- * to navigate). Preserves the caller's query params (e.g. `status`) on every
- * page link and omits `page` for page 1.
+ * to navigate) on the shadcn Pagination primitives. Preserves the caller's
+ * query params (e.g. `status`) on every page link and omits `page` for page 1.
  *
  * Renders a "Showing X–Y of Z <unitLabel>" summary whenever there are rows,
  * and prev/numbered/next controls only when there is more than one page.
@@ -30,12 +36,22 @@ export interface AdminPaginationProps {
   unitLabel: string;
 }
 
-const linkClass =
-  "flex h-8 min-w-8 items-center justify-center rounded-lg border border-zinc-200 px-2 text-xs font-medium text-zinc-600 transition hover:border-sky-600 hover:text-sky-600 dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-sky-500 dark:hover:text-sky-400";
-const activeClass =
-  "flex h-8 min-w-8 items-center justify-center rounded-lg border border-sky-600 bg-sky-600 px-2 text-xs font-semibold text-white";
-const disabledClass =
-  "flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-lg border border-zinc-200 px-2 text-xs font-medium text-zinc-300 dark:border-zinc-800 dark:text-zinc-600";
+function Chevron({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="size-4"
+    >
+      {dir === "left" ? <path d="m15 18-6-6 6-6" /> : <path d="m9 18 6-6-6-6" />}
+    </svg>
+  );
+}
 
 export function AdminPagination({
   page,
@@ -54,73 +70,71 @@ export function AdminPagination({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+      <p className="text-xs text-muted-foreground">
         Showing{" "}
-        <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+        <span className="font-semibold text-foreground">
           {from}–{to}
         </span>{" "}
-        of{" "}
-        <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-          {total}
-        </span>{" "}
+        of <span className="font-semibold text-foreground">{total}</span>{" "}
         {unitLabel}
       </p>
 
       {pages > 1 && (
-        <nav aria-label="Pagination" className="flex items-center gap-1">
-          {current > 1 ? (
-            <Link
-              href={hrefFor(current - 1)}
-              aria-label="Previous page"
-              className={linkClass}
-            >
-              ‹
-            </Link>
-          ) : (
-            <span aria-hidden className={disabledClass}>
-              ‹
-            </span>
-          )}
+        <Pagination className="mx-0 w-auto">
+          <PaginationContent>
+            <PaginationItem>
+              {current > 1 ? (
+                <PaginationLink
+                  href={hrefFor(current - 1)}
+                  aria-label="Previous page"
+                  size="icon"
+                >
+                  <Chevron dir="left" />
+                </PaginationLink>
+              ) : (
+                <Button size="icon" variant="ghost" disabled aria-hidden>
+                  <Chevron dir="left" />
+                </Button>
+              )}
+            </PaginationItem>
 
-          {pageItems(current, pages).map((item, index) =>
-            item === "…" ? (
-              <span
-                key={`gap-${index}`}
-                className="px-1 text-xs text-zinc-400"
-                aria-hidden
-              >
-                …
-              </span>
-            ) : item === current ? (
-              <span key={item} aria-current="page" className={activeClass}>
-                {item}
-              </span>
-            ) : (
-              <Link
-                key={item}
-                href={hrefFor(item)}
-                aria-label={`Page ${item}`}
-                className={linkClass}
-              >
-                {item}
-              </Link>
-            ),
-          )}
+            {pageItems(current, pages).map((item, index) =>
+              item === "…" ? (
+                <PaginationItem key={`gap-${index}`}>
+                  <PaginationEllipsis />
+                </PaginationItem>
+              ) : item === current ? (
+                <PaginationItem key={item}>
+                  <PaginationLink href={hrefFor(item)} isActive>
+                    {item}
+                  </PaginationLink>
+                </PaginationItem>
+              ) : (
+                <PaginationItem key={item}>
+                  <PaginationLink href={hrefFor(item)} aria-label={`Page ${item}`}>
+                    {item}
+                  </PaginationLink>
+                </PaginationItem>
+              ),
+            )}
 
-          {current < pages ? (
-            <Link
-              href={hrefFor(current + 1)}
-              aria-label="Next page"
-              className={linkClass}
-            >
-              ›
-            </Link>
-          ) : (
-            <span aria-hidden className={disabledClass}>
-              ›
-            </span>
-          )}
-        </nav>
+            <PaginationItem>
+              {current < pages ? (
+                <PaginationLink
+                  href={hrefFor(current + 1)}
+                  aria-label="Next page"
+                  size="icon"
+                >
+                  <Chevron dir="right" />
+                </PaginationLink>
+              ) : (
+                <Button size="icon" variant="ghost" disabled aria-hidden>
+                  <Chevron dir="right" />
+                </Button>
+              )}
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
       )}
     </div>
   );

@@ -17,7 +17,7 @@ interface Props {
 export default function AirportServicesPage(props: Props) {
   return (
     <main className="mx-auto max-w-[1232px] px-4 py-10 sm:px-6 lg:px-7">
-      <Suspense fallback={<p className="py-8 text-slate-500">Finding services…</p>}>
+      <Suspense fallback={<p className="py-8 text-sm text-muted-foreground">Finding services…</p>}>
         <Directory searchParams={props.searchParams} />
       </Suspense>
     </main>

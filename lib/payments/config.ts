@@ -55,6 +55,21 @@ export function xenditCheckoutOrigin(
   return publicHttpsOrigin(env.appUrl);
 }
 
+/**
+ * PayPal Orders v2 return/cancel URLs. Success returns through the capture
+ * route (/api/bookings/<code>/paypal) which settles server-side BEFORE
+ * redirecting to the booking page — so a paid guest lands on the invoice
+ * receipt, never on the payment page with a "Resume" button. Cancel lands on
+ * the booking page (still payable → payment step).
+ */
+export function paypalReturnUrls(origin: string, code: string) {
+  const c = encodeURIComponent(code);
+  return {
+    returnUrl: origin + "/api/bookings/" + c + "/paypal",
+    cancelUrl: origin + "/booking/" + c,
+  };
+}
+
 export function paypalCheckoutOrigin(
   env: PaypalEnv,
   opts: { testRates: boolean },
@@ -64,7 +79,7 @@ export function paypalCheckoutOrigin(
   return publicHttpsOrigin(env.appUrl);
 }
 
-// --- Card-only embedded (COMPONENTS) checkout -------------------------------
+// --- Card checkout: hosted Xendit payment link (redirect) -------------------
 
 export interface CardSessionBooking {
   code: string;
@@ -75,26 +90,30 @@ export interface CardSessionBooking {
 }
 
 /**
- * Pure request body for a COMPONENTS-mode, CARDS-only Payment Session. The
- * guest fills Xendit's hosted card fields inline on our page; `origins` must
- * exactly match the origin the guest BROWSES (passed in from the request —
- * not necessarily APP_URL, which may be a separate webhook/return host) or the
- * SDK refuses to load, and `return_url` brings redirect channels back to the
- * booking. The server adds Basic auth and POSTs this to /sessions.
+ * Pure request body for a PAYMENT_LINK-mode, CARDS-only Payment Session: the
+ * guest is REDIRECTED to Xendit's hosted checkout to enter their card (the
+ * original integration; card data never touches our server). `origin` is the
+ * browsing origin (from the request, not necessarily APP_URL) so the
+ * success/cancel return URLs bring the guest back to where they were. The
+ * server adds Basic auth and POSTs this to /sessions.
  */
 export function cardSessionRequest(
   origin: string,
   orderId: string,
   amountIdr: number,
   booking: CardSessionBooking,
-  billing?: Record<string, string>,
 ) {
-  const returnUrl = origin + "/booking/" + encodeURIComponent(booking.code);
+  const code = encodeURIComponent(booking.code);
+  // Success lands on the Xendit return route, which settles the completed
+  // session server-side BEFORE redirecting to the booking receipt — so a paid
+  // guest never sees the payment page / "Resume" again. Cancel lands on the
+  // booking page (still payable → payment step).
+  const successReturnUrl = origin + "/api/bookings/" + code + "/xendit";
+  const cancelReturnUrl = origin + "/booking/" + code;
   return {
     reference_id: orderId,
     session_type: "PAY" as const,
-    mode: "COMPONENTS" as const,
-    components_configuration: { origins: [origin], return_url: returnUrl },
+    mode: "PAYMENT_LINK" as const,
     allowed_payment_channels: ["CARDS"],
     allow_save_payment_method: "DISABLED" as const,
     capture_method: "AUTOMATIC" as const,
@@ -102,11 +121,6 @@ export function cardSessionRequest(
     currency: "IDR" as const,
     amount: amountIdr,
     description: booking.productName,
-    // Guest-entered billing address (AVS); Xendit metadata values must be
-    // strings, so serialize the address object.
-    ...(billing && Object.values(billing).some(Boolean)
-      ? { metadata: { billing_address: JSON.stringify(billing) } }
-      : {}),
     customer: {
       reference_id: orderId.replace(/[^a-zA-Z0-9]/g, ""),
       type: "INDIVIDUAL" as const,
@@ -119,18 +133,7 @@ export function cardSessionRequest(
         surname: booking.contactLastName ?? undefined,
       },
     },
+    success_return_url: successReturnUrl,
+    cancel_return_url: cancelReturnUrl,
   };
-}
-
-/**
- * The client SDK key of an ACTIVE embedded session. Never persisted/logged —
- * only the session id is stored; the key is re-fetched via GET /sessions/{id}.
- */
-export function componentsSdkKeyOf(session: {
-  status: string;
-  components_sdk_key?: string | null;
-}): string {
-  if (session.status !== "ACTIVE" || !session.components_sdk_key)
-    throw new Error("Inactive session");
-  return session.components_sdk_key;
 }

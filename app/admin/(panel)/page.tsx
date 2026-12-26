@@ -1,5 +1,11 @@
+import { Suspense, type ComponentType } from "react";
 import Link from "next/link";
-import { Suspense } from "react";
+import {
+  CircleCheck,
+  DollarSign,
+  Package,
+  ReceiptText,
+} from "lucide-react";
 
 import {
   BookingsDailyChart,
@@ -8,24 +14,83 @@ import {
   StatusDonut,
   TopProductsChart,
 } from "@/components/admin/charts";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/site/status-badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminCharts, getAdminStats, getRecentBookings } from "@/lib/admin-data";
 import { formatDateTime, formatUsd, passengerBreakdown } from "@/lib/format";
 import { ADMIN_PER_PAGE } from "@/lib/pagination";
+import { cn } from "@/lib/utils";
 
 export default function AdminPage() {
   // Session + DB reads stream in behind a <Suspense> boundary (cacheComponents).
   return (
-    <Suspense
-      fallback={
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          Loading dashboard…
+    <div className="space-y-6">
+      <Suspense
+        fallback={
+          <div className="space-y-6">
+            <Skeleton className="h-10 w-52" />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-32 rounded-xl" />
+              ))}
+            </div>
+          </div>
+        }
+      >
+        <Dashboard />
+      </Suspense>
+    </div>
+  );
+}
+
+type StatCard = {
+  label: string;
+  value: string;
+  caption: string;
+  icon: ComponentType<{ className?: string }>;
+  iconClass: string;
+};
+
+function StatTile({ card }: { card: StatCard }) {
+  const Icon = card.icon;
+  return (
+    <Card className="gap-0 py-0">
+      <CardHeader className="flex-row items-center gap-2 px-5 pt-4">
+        <span
+          className={cn(
+            "grid size-8 shrink-0 place-items-center rounded-lg",
+            card.iconClass,
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        <CardTitle className="text-sm font-medium">{card.label}</CardTitle>
+      </CardHeader>
+      <CardContent className="px-5 pb-4">
+        <p className="text-3xl font-bold tabular-nums tracking-tight">
+          {card.value}
         </p>
-      }
-    >
-      <Dashboard />
-    </Suspense>
+        <CardDescription className="mt-1 text-xs">{card.caption}</CardDescription>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -38,37 +103,52 @@ async function Dashboard() {
     getRecentBookings(ADMIN_PER_PAGE),
   ]);
 
-  const statCards = [
-    { label: "Total bookings", value: String(stats.totalBookings) },
-    { label: "Revenue (paid)", value: formatUsd(stats.revenueUsd) },
-    { label: "Waiting confirmation", value: String(stats.bookingsByStatus.PAYMENT_PAID ?? 0) },
-    { label: "Active products", value: String(stats.activeProducts) },
+  const statCards: StatCard[] = [
+    {
+      label: "Total bookings",
+      value: String(stats.totalBookings),
+      caption: "All time",
+      icon: ReceiptText,
+      iconClass: "bg-zinc-100 text-zinc-700",
+    },
+    {
+      label: "Revenue (paid)",
+      value: formatUsd(stats.revenueUsd),
+      caption: "Paid bookings",
+      icon: DollarSign,
+      iconClass: "bg-emerald-100 text-emerald-700",
+    },
+    {
+      label: "Waiting confirmation",
+      value: String(stats.bookingsByStatus.PAYMENT_PAID ?? 0),
+      caption: "Action needed",
+      icon: CircleCheck,
+      iconClass: "bg-red-100 text-red-600",
+    },
+    {
+      label: "Active products",
+      value: String(stats.activeProducts),
+      caption: "Published catalog",
+      icon: Package,
+      iconClass: "bg-blue-100 text-blue-700",
+    },
   ];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-          Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          Signed in as {session.user.email}
-        </p>
-      </div>
+    <>
+      <AdminPageHeader
+        title="Dashboard"
+        description={`Signed in as ${session.user.email}`}
+        actions={
+          <Button asChild size="sm">
+            <Link href="/admin/bookings?status=PAYMENT_PAID">Review paid</Link>
+          </Button>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((card) => (
-          <section
-            key={card.label}
-            className="rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950"
-          >
-            <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-              {card.label}
-            </p>
-            <p className="mt-1 text-2xl font-bold text-zinc-950 dark:text-zinc-50">
-              {card.value}
-            </p>
-          </section>
+          <StatTile key={card.label} card={card} />
         ))}
       </div>
 
@@ -79,73 +159,65 @@ async function Dashboard() {
         <CategoryRevenueChart data={charts.revenueByCategory} />
       </div>
 
-      {charts.topProducts.length > 0 && (
-        <TopProductsChart data={charts.topProducts} />
-      )}
+      {charts.topProducts.length > 0 && <TopProductsChart data={charts.topProducts} />}
 
-      <section className="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-            Recent bookings
-          </h2>
-          <Link
-            href="/admin/bookings"
-            className="text-xs font-semibold text-sky-600 hover:text-sky-700"
-          >
-            View all →
-          </Link>
-        </div>
-        {recentBookings.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-zinc-500 dark:text-zinc-400">
-            No bookings yet — they will appear here as customers check out.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-zinc-100 text-xs uppercase tracking-wide text-zinc-400 dark:border-zinc-900">
-                  <th className="px-5 py-2.5 font-medium">Code</th>
-                  <th className="px-5 py-2.5 font-medium">Service</th>
-                  <th className="px-5 py-2.5 font-medium">Date</th>
-                  <th className="px-5 py-2.5 font-medium">Pax</th>
-                  <th className="px-5 py-2.5 font-medium">Total</th>
-                  <th className="px-5 py-2.5 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-900">
+      <Card>
+        <CardHeader className="flex-row items-center justify-between border-b py-3.5">
+          <CardTitle className="text-sm font-semibold">Recent bookings</CardTitle>
+          <Button asChild variant="ghost" size="sm" className="text-xs">
+            <Link href="/admin/bookings">View all</Link>
+          </Button>
+        </CardHeader>
+        <CardContent className="p-0">
+          {recentBookings.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-muted-foreground">
+              No bookings yet — they will appear here as customers check out.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Code</TableHead>
+                  <TableHead>Service</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Pax</TableHead>
+                  <TableHead>Total</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {recentBookings.map((booking) => (
-                  <tr key={booking.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
-                    <td className="px-5 py-3">
+                  <TableRow key={booking.id}>
+                    <TableCell>
                       <Link
                         href={`/admin/bookings/${booking.id}`}
-                        className="font-mono text-xs font-semibold text-sky-600 hover:underline"
+                        className="font-mono text-xs font-semibold underline-offset-2 hover:underline"
                       >
                         {booking.code}
                       </Link>
-                    </td>
-                    <td className="max-w-56 truncate px-5 py-3 text-zinc-700 dark:text-zinc-300">
+                    </TableCell>
+                    <TableCell className="max-w-56 truncate text-muted-foreground">
                       {booking.productName}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-3 text-zinc-500 dark:text-zinc-400">
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
                       {formatDateTime(booking.serviceDate)}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-3 text-zinc-500 dark:text-zinc-400">
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
                       {passengerBreakdown(booking.adults, booking.children, booking.infants)}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-3 font-medium text-zinc-900 dark:text-zinc-100">
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap font-medium">
                       {formatUsd(Number(booking.totalUsd))}
-                    </td>
-                    <td className="px-5 py-3">
+                    </TableCell>
+                    <TableCell>
                       <StatusBadge value={booking.status} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-    </div>
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }

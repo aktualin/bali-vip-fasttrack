@@ -30,20 +30,22 @@ export async function TourListingView({
   ]);
 
   return (
-    <main className="bg-ivory-50 pb-16 font-sans text-navy-900">
-      <section className="bg-gradient-to-r from-navy-900 to-blue-800 pb-24 pt-10 text-white">
+    <main className="bg-muted/30 pb-16 text-foreground">
+      <section className="bg-background pb-24 pt-10 text-foreground">
         <div className="mx-auto max-w-[1232px] px-4 lg:px-7">
-          <nav aria-label="Breadcrumb" className="text-sm text-white/70">
-            <Link href="/" className="hover:text-white">
+          <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+            <Link href="/" className="underline-offset-4 hover:text-foreground hover:underline">
               Home
             </Link>
-            <span className="mx-2">›</span>
-            <span className="font-semibold text-white">Tour Package</span>
+            <span className="mx-2" aria-hidden>
+              /
+            </span>
+            <span className="font-medium text-foreground">Tour Package</span>
           </nav>
-          <h1 className="mt-6 text-center font-display text-4xl font-bold sm:text-5xl">
+          <h1 className="mt-6 text-center text-4xl font-semibold tracking-tight sm:text-5xl">
             Find Your Dream Tour Package
           </h1>
-          <p className="mt-3 text-center text-white/80">
+          <p className="mt-3 text-center text-muted-foreground">
             Pick your destination — we will handle the itinerary.
           </p>
         </div>

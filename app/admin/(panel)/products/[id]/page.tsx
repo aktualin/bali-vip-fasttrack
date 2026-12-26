@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { CarEditor } from "@/components/admin/car-editor";
 import { ImageManager } from "@/components/admin/image-manager";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import {
   ProductForm,
   type ProductFormValues,
@@ -22,7 +23,7 @@ interface Props {
 
 export default function EditProductPage(props: Props) {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
       <EditProductForm params={props.params} />
     </Suspense>
   );
@@ -106,62 +107,80 @@ async function EditProductForm({ params }: Props) {
         }
       : null;
 
+  // Center-canvas sections. Each manager owns its OWN server-action form, so
+  // they are passed to ProductForm as `sections` (rendered in the canvas
+  // column, NEVER inside the product <form> — nested <form> is invalid HTML).
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-        Edit product
-      </h1>
-      <ImageManager
-        productId={product.id}
-        images={product.images.map((image) => ({
-          id: image.id,
-          url: image.url,
-          alt: image.alt,
-        }))}
+      <AdminPageHeader
+        title="Edit product"
+        description={
+          <>
+            {product.name}{" "}
+            <span className="font-mono text-xs">/{product.slug}</span>
+          </>
+        }
       />
-      <ProductForm airports={airports} values={values} />
-      {tour && (
-        <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-          <TourManager productId={product.id} tour={tour} />
-        </div>
-      )}
-      {product.category === "CAR_RENTAL" && (
-        <CarEditor
-          productId={product.id}
-          profile={
-            product.carProfile
-              ? {
-                  city: product.carProfile.city,
-                  area: product.carProfile.area,
-                  vehicleClass: product.carProfile.vehicleClass,
-                  seats: product.carProfile.seats,
-                  luggage: product.carProfile.luggage,
-                  transmission: product.carProfile.transmission,
-                  fuel: product.carProfile.fuel,
-                  amenities: product.carProfile.amenities,
-                  selfDriveAvailable: product.carProfile.selfDriveAvailable,
-                }
-              : null
-          }
-          packages={product.carPackages.map((pkg) => ({
-            id: pkg.id,
-            name: pkg.name,
-            driverOption: pkg.driverOption,
-            hoursPerDay: pkg.hoursPerDay,
-            perDayUsd: Number(pkg.perDayUsd),
-            extraHourUsd: Number(pkg.extraHourUsd),
-            isActive: pkg.isActive,
-            sortOrder: pkg.sortOrder,
-          }))}
-        />
-      )}
-      <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <ProductAddonAttach
-          productId={product.id}
-          masters={attachment.masters}
-          attached={attached}
-        />
-      </div>
+      <ProductForm
+        airports={airports}
+        values={values}
+        sections={
+          <>
+            <div id="section-images">
+              <ImageManager
+                productId={product.id}
+                images={product.images.map((image) => ({
+                  id: image.id,
+                  url: image.url,
+                  alt: image.alt,
+                }))}
+              />
+            </div>
+            {tour && (
+              <TourManager productId={product.id} tour={tour} />
+            )}
+            {product.category === "CAR_RENTAL" && (
+              <div id="section-car">
+                <CarEditor
+                  productId={product.id}
+                  profile={
+                    product.carProfile
+                      ? {
+                          city: product.carProfile.city,
+                          area: product.carProfile.area,
+                          vehicleClass: product.carProfile.vehicleClass,
+                          seats: product.carProfile.seats,
+                          luggage: product.carProfile.luggage,
+                          transmission: product.carProfile.transmission,
+                          fuel: product.carProfile.fuel,
+                          amenities: product.carProfile.amenities,
+                          selfDriveAvailable: product.carProfile.selfDriveAvailable,
+                        }
+                      : null
+                  }
+                  packages={product.carPackages.map((pkg) => ({
+                    id: pkg.id,
+                    name: pkg.name,
+                    driverOption: pkg.driverOption,
+                    hoursPerDay: pkg.hoursPerDay,
+                    perDayUsd: Number(pkg.perDayUsd),
+                    extraHourUsd: Number(pkg.extraHourUsd),
+                    isActive: pkg.isActive,
+                    sortOrder: pkg.sortOrder,
+                  }))}
+                />
+              </div>
+            )}
+            <div id="section-addons">
+              <ProductAddonAttach
+                productId={product.id}
+                masters={attachment.masters}
+                attached={attached}
+              />
+            </div>
+          </>
+        }
+      />
     </div>
   );
 }

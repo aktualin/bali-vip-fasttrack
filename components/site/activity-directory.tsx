@@ -1,11 +1,10 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
 import { useState } from "react";
+import { Ticket } from "lucide-react";
 
+import { ProductCard } from "@/components/site/product-card";
 import { InfiniteScroll } from "@/components/site/infinite-scroll";
-import { formatUsd } from "@/lib/format";
 import { PER_PAGE } from "@/lib/pagination";
 
 /**
@@ -30,6 +29,9 @@ export interface ActivityCardDTO {
  * `rows.slice(0, shown)` and `InfiniteScroll` appends one PER_PAGE chunk as
  * the visitor scrolls. A `?page=N` deep link seeds N chunks, so the SSR HTML
  * already contains N × PER_PAGE cards without any JS.
+ *
+ * Cards reuse the house `ProductCard` idiom; the activity row maps onto its
+ * DTO (no airport on activities, price per adult shown as "starting from").
  *
  * The URL mirror (`?page=` = chunks revealed) happens ONLY inside the
  * load-more handler via `window.history.replaceState` — never during render,
@@ -76,9 +78,24 @@ export function ActivityDirectory({
 
   return (
     <>
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {rows.slice(0, shownCount).map((product) => (
-          <ActivityCard key={product.slug} product={product} />
+          <ProductCard
+            key={product.slug}
+            product={{
+              slug: product.slug,
+              name: product.name,
+              badge: product.badge,
+              shortDescription: product.shortDescription,
+              country: product.country,
+              locationLabel: product.locationLabel,
+              airportCode: null,
+              airportCity: null,
+              priceFromUsd: product.priceAdultUsd,
+            }}
+            href={`/activity/${encodeURIComponent(product.slug)}`}
+            icon={Ticket}
+          />
         ))}
       </div>
       <InfiniteScroll
@@ -89,46 +106,5 @@ export function ActivityDirectory({
         unitLabel="activities"
       />
     </>
-  );
-}
-
-function ActivityCard({ product }: { product: ActivityCardDTO }) {
-  return (
-    <Link
-      href={`/activity/${encodeURIComponent(product.slug)}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-ivory-200 shadow-sm transition hover:shadow-lg"
-    >
-      {product.image && (
-        <Image
-          src={product.image.url}
-          alt={product.image.alt ?? ""}
-          width={600}
-          height={360}
-          unoptimized
-          className="aspect-[5/3] w-full object-cover"
-        />
-      )}
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <p className="text-xs font-semibold text-blue-700">
-          {[product.badge, product.locationLabel, product.country]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        <h2 className="text-xl font-semibold group-hover:text-blue-700">
-          {product.name}
-        </h2>
-        <p className="mb-2 line-clamp-3 text-sm leading-6 text-navy-600">
-          {product.shortDescription}
-        </p>
-        <div className="mt-auto flex justify-between border-t border-ivory-200 pt-4 text-sm font-semibold">
-          <span>
-            {product.priceAdultUsd > 0
-              ? `USD ${formatUsd(product.priceAdultUsd)} / adult`
-              : "Price unavailable"}
-          </span>
-          <span className="text-blue-700">Details →</span>
-        </div>
-      </div>
-    </Link>
   );
 }

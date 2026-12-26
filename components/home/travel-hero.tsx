@@ -1,12 +1,11 @@
-import Image from "next/image";
 import Link from "next/link";
 
+import { Button } from "@/components/ui/button";
 import {
   SearchPanel,
   type AirportOption,
 } from "@/components/site/search-panel";
 import { getCarCities } from "@/lib/cars";
-import { sharedMediaUrl } from "@/lib/media-url";
 import { getTourCountries, getTourDestinations } from "@/lib/tour-catalog";
 import { ServiceIcon } from "./service-icon";
 import styles from "./travel-hero.module.css";
@@ -29,18 +28,6 @@ export async function TravelHero({ airports }: { airports: AirportOption[] }) {
   ]);
   return (
     <section className={styles.hero}>
-      <div className={styles.photo} aria-hidden>
-        <Image
-          src={sharedMediaUrl("home/bali.webp")}
-          alt=""
-          fill
-          priority
-          unoptimized
-          sizes="100vw"
-          className="object-cover"
-        />
-      </div>
-      <div className={styles.overlay} aria-hidden />
       <div className={styles.center}>
         <h1>
           Bali <strong>airport services</strong>
@@ -70,17 +57,24 @@ export async function TravelHero({ airports }: { airports: AirportOption[] }) {
         </div>
         <nav className={styles.categories} aria-label="Travel services">
           {categories.map((category) => (
-            <Link
+            <Button
               key={category.icon}
-              href={
-                "/cari/airport-service?q=" + encodeURIComponent(category.query)
-              }
+              asChild
+              variant="ghost"
+              className="h-auto text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              <span className={styles.icon}>
-                <ServiceIcon icon={category.icon} />
-              </span>
-              {category.name}
-            </Link>
+              <Link
+                href={
+                  "/cari/airport-service?q=" +
+                  encodeURIComponent(category.query)
+                }
+              >
+                <span className={styles.icon}>
+                  <ServiceIcon icon={category.icon} />
+                </span>
+                {category.name}
+              </Link>
+            </Button>
           ))}
         </nav>
       </div>

@@ -18,12 +18,19 @@ const paths = {
     </>
   ),
 };
-export function ServiceIcon({ icon }: { icon: keyof typeof paths }) {
+export function ServiceIcon({
+  icon,
+  className,
+}: {
+  icon: keyof typeof paths;
+  className?: string;
+}) {
   return (
     <svg
       viewBox="0 0 24 24"
       width="21"
       height="21"
+      className={className}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"

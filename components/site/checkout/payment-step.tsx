@@ -2,15 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import type { XenditComponents, XenditEventMap } from "xendit-components-web";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { bookingPath } from "@/lib/checkout";
 import { formatIdr, formatUsd } from "@/lib/format";
@@ -30,7 +22,6 @@ interface PaymentStepProps {
 }
 
 type Method = "card" | "paypal";
-type Phase = "idle" | "loading" | "form" | "submitting";
 
 // 1s-tick external clock store. getSnapshot MUST return a cached value (same
 // value between store notifications) or useSyncExternalStore loops forever;
@@ -66,7 +57,6 @@ function mmss(ms: number): string {
 }
 
 function Logo({ name, className }: { name: string; className?: string }) {
-  // Brand logos are static SVGs; unoptimized passthrough (no raster resizing).
   return (
     <Image
       src={`/images/payment/${name}.svg`}
@@ -82,9 +72,11 @@ function Logo({ name, className }: { name: string; className?: string }) {
 
 /**
  * Checkout step 3 — "Payment" (tondest-style): a countdown-bound accordion of
- * Credit Card (Xendit embedded COMPONENTS, card fields inline) and PayPal
- * (Orders v2 approval redirect). The guest has 5 minutes (deadlineAt) to pay;
- * past it the page locks and the server cancels the live gateway session.
+ * Credit Card and PayPal. Card uses the ORIGINAL hosted flow: POST returns a
+ * Xendit payment_link_url and the guest is REDIRECTED to Xendit's secure
+ * checkout to enter their card (card data never touches our server). PayPal
+ * redirects to its approval page. The guest has 5 minutes (deadlineAt); past
+ * it the page locks and the server cancels the live gateway session.
  */
 export function PaymentStep({
   bookingCode,
@@ -97,9 +89,6 @@ export function PaymentStep({
   deadlineAt,
 }: PaymentStepProps) {
   const router = useRouter();
-  const mountRef = useRef<HTMLDivElement>(null);
-  const sdkRef = useRef<XenditComponents | null>(null);
-  const startedRef = useRef(false);
   const expiredNotifiedRef = useRef(false);
 
   const initialMethod: Method =
@@ -112,82 +101,17 @@ export function PaymentStep({
           : "paypal";
   const [method, setMethod] = useState<Method>(initialMethod);
   const [openMethod, setOpenMethod] = useState<Method | null>(initialMethod);
-  const [sdkKey, setSdkKey] = useState<string | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [ready, setReady] = useState(false);
+  const [terms, setTerms] = useState(false);
   const [opening, setOpening] = useState(false);
   const [message, setMessage] = useState("");
-  const [terms, setTerms] = useState(false);
-  const [billing, setBilling] = useState({
-    address: "",
-    city: "",
-    postalCode: "",
-    country: "ID",
-  });
 
   const apiUrl = "/api/bookings/" + bookingCode;
   const parentUrl = bookingPath(bookingCode);
   const deadline = deadlineAt ? Date.parse(deadlineAt) : null;
   const now = useSyncExternalStore(tickSubscribe, nowSnapshot, serverNow);
-  const remaining = deadline !== null && now !== undefined ? deadline - now : null;
+  const remaining =
+    deadline !== null && now !== undefined ? deadline - now : null;
   const expired = remaining !== null && remaining <= 0;
-
-  const finalize = useCallback(async () => {
-    try {
-      await fetch(apiUrl + "/payment", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ method: "card", amountIdr: chargeAmountIdr }),
-      });
-    } catch {
-      // parent resume/poll converges
-    }
-    router.replace(parentUrl);
-  }, [apiUrl, chargeAmountIdr, parentUrl, router]);
-
-  const startCard = useCallback(async () => {
-    setPhase("loading");
-    setMessage("");
-    setReady(false);
-    try {
-      const res = await fetch(apiUrl + "/payment", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          method: "card",
-          amountIdr: chargeAmountIdr,
-          billingAddress: billing,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setMessage(data.error || "Could not start payment.");
-        setPhase("idle");
-        return;
-      }
-      if (data.refresh) {
-        router.replace(parentUrl);
-        return;
-      }
-      if (data.sdkKey) {
-        setSdkKey(data.sdkKey);
-        return;
-      }
-      setMessage("Could not start payment.");
-      setPhase("idle");
-    } catch {
-      setMessage("Could not connect. Please try again.");
-      setPhase("idle");
-    }
-  }, [apiUrl, chargeAmountIdr, parentUrl, router, billing]);
-
-  // Auto-open the card form on mount when card is the initial method.
-  useEffect(() => {
-    if (initialMethod !== "card" || !cardConfigured || expired) return;
-    if (startedRef.current) return;
-    startedRef.current = true;
-    void startCard();
-  }, [initialMethod, cardConfigured, expired, startCard]);
 
   // When the window closes, tell the server once so it cancels the live
   // gateway session (nothing chargeable outlives the 5-minute limit).
@@ -201,74 +125,10 @@ export function PaymentStep({
     }).catch(() => {});
   }, [expired, apiUrl, chargeAmountIdr]);
 
-  // Xendit SDK lifecycle for the embedded card form.
-  useLayoutEffect(() => {
-    if (!sdkKey || expired) return;
-    let disposed = false;
-    let sdk: XenditComponents | null = null;
-    const removers: Array<() => void> = [];
-    void (async () => {
-      const { XenditComponents } = await import("xendit-components-web");
-      if (disposed) return;
-      const instance = new XenditComponents({ componentsSdkKey: sdkKey });
-      sdk = instance;
-      sdkRef.current = instance;
-      const on = <K extends keyof XenditEventMap>(
-        name: K,
-        fn: (ev: XenditEventMap[K]) => void,
-      ) => {
-        instance.addEventListener(name, fn);
-        removers.push(() => instance.removeEventListener(name, fn));
-      };
-      on("init", () => {
-        const channel = instance.getActiveChannels({ filter: "CARDS" })[0];
-        if (channel && mountRef.current) {
-          mountRef.current.replaceChildren(
-            instance.createChannelComponent(channel),
-          );
-          setPhase("form");
-        } else {
-          setMessage("Card payment is not available for this booking.");
-          setPhase("idle");
-        }
-      });
-      on("submission-ready", () => setReady(true));
-      on("submission-not-ready", () => setReady(false));
-      on("submission-begin", () => setPhase("submitting"));
-      on("submission-end", () => setPhase("form"));
-      on("session-complete", () => void finalize());
-      on("session-expired-or-canceled", () => {
-        setMessage("Your payment session expired. Please start again.");
-        setSdkKey(null);
-        setPhase("idle");
-      });
-      on("fatal-error", (ev) => {
-        console.error("[xendit-components] fatal-error:", ev.message);
-        setMessage(
-          ev.userErrorMessage?.join(" ") ||
-            "Payment could not be completed. Please try again.",
-        );
-        setSdkKey(null);
-        setPhase("idle");
-      });
-    })();
-    return () => {
-      disposed = true;
-      for (const remove of removers) remove();
-      if (sdk) {
-        try {
-          sdk.abortSubmission();
-        } catch {
-          // already closed
-        }
-      }
-      sdkRef.current = null;
-    };
-  }, [sdkKey, expired, finalize]);
-
-  // Fallback poll: webhook may settle while the guest idles.
+  // Fallback poll: the webhook may settle while the guest is on Xendit/PayPal
+  // or idling; once settled, move to the booking Result.
   useEffect(() => {
-    if (!sdkKey && pendingProvider === null) return;
+    if (pendingProvider === null) return;
     let polls = 0;
     const timer = setInterval(async () => {
       if (++polls >= 40) {
@@ -288,43 +148,20 @@ export function PaymentStep({
       }
     }, 3000);
     return () => clearInterval(timer);
-  }, [sdkKey, pendingProvider, apiUrl, parentUrl, router]);
+  }, [pendingProvider, apiUrl, parentUrl, router]);
 
-  function selectMethod(m: Method) {
-    setMethod(m);
-    setOpenMethod(openMethod === m ? null : m);
-    setMessage("");
-    if (m === "card") {
-      if (cardConfigured && !expired && !sdkKey) void startCard();
-    } else {
-      setSdkKey(null);
-      setPhase("idle");
-    }
-  }
-
-  function payCard() {
-    setMessage("");
-    const sdk = sdkRef.current;
-    if (!sdk) return;
-    try {
-      sdk.submit();
-    } catch {
-      sdk.showValidationErrors();
-      setMessage("Please complete your card details.");
-    }
-  }
-
-  async function payPaypal() {
+  async function pay(method: Method) {
     setOpening(true);
     setMessage("");
     try {
       const res = await fetch(apiUrl + "/payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          method: "paypal",
-          amountUsdCents: Math.round(chargeAmountUsd * 100),
-        }),
+        body: JSON.stringify(
+          method === "card"
+            ? { method, amountIdr: chargeAmountIdr }
+            : { method, amountUsdCents: Math.round(chargeAmountUsd * 100) },
+        ),
       });
       const data = await res.json();
       if (!res.ok) setMessage(data.error || "Could not start payment.");
@@ -339,7 +176,12 @@ export function PaymentStep({
     setOpening(false);
   }
 
-  const busy = phase === "loading" || phase === "submitting" || opening;
+  function selectMethod(m: Method) {
+    setMethod(m);
+    setOpenMethod(openMethod === m ? null : m);
+    setMessage("");
+  }
+
   const methods: {
     id: Method;
     label: string;
@@ -374,9 +216,7 @@ export function PaymentStep({
       {remaining !== null && (
         <div
           className={`mt-4 flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold ${
-            expired
-              ? "bg-red-50 text-red-700"
-              : "bg-amber-50 text-amber-800"
+            expired ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"
           }`}
           role="status"
         >
@@ -398,12 +238,15 @@ export function PaymentStep({
       ) : (
         <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {methods.map((option) => (
-            <div key={option.id} className="border-b border-slate-200 last:border-b-0">
+            <div
+              key={option.id}
+              className="border-b border-slate-200 last:border-b-0"
+            >
               <button
                 type="button"
                 aria-expanded={openMethod === option.id}
                 onClick={() => selectMethod(option.id)}
-                className="flex w-full items-center justify-between bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-navy-900 transition hover:bg-slate-100"
+                className="flex w-full items-center gap-3 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-navy-900 transition hover:bg-slate-100"
               >
                 <span
                   aria-hidden
@@ -442,84 +285,52 @@ export function PaymentStep({
                     </p>
                   ) : option.id === "card" ? (
                     <>
-                      <div ref={mountRef} className="xendit-card-mount" />
-                      {phase === "loading" && (
-                        <p className="mt-2 text-sm text-slate-500">
-                          Loading secure card form…
-                        </p>
-                      )}
-                      <fieldset className="mt-4">
-                        <legend className="text-sm font-semibold text-navy-900">
-                          Billing address
-                        </legend>
-                        <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                          <input
-                            className="field sm:col-span-2"
-                            placeholder="Street address"
-                            value={billing.address}
-                            onChange={(e) =>
-                              setBilling({ ...billing, address: e.target.value })
-                            }
-                          />
-                          <input
-                            className="field"
-                            placeholder="City"
-                            value={billing.city}
-                            onChange={(e) =>
-                              setBilling({ ...billing, city: e.target.value })
-                            }
-                          />
-                          <input
-                            className="field"
-                            placeholder="Postal code"
-                            value={billing.postalCode}
-                            onChange={(e) =>
-                              setBilling({
-                                ...billing,
-                                postalCode: e.target.value,
-                              })
-                            }
-                          />
-                          <select
-                            className="field sm:col-span-2"
-                            value={billing.country}
-                            onChange={(e) =>
-                              setBilling({ ...billing, country: e.target.value })
-                            }
+                      <div className="flex flex-wrap items-center gap-2">
+                        {["visa", "mastercard", "amex", "jcb", "diners", "discover"].map(
+                          (n) => (
+                            <Logo key={n} name={n} className="h-5 w-auto" />
+                          ),
+                        )}
+                      </div>
+                      <p className="mt-2 text-xs text-slate-500">
+                        Payment can be made by credit card. You will be
+                        redirected to Xendit&apos;s secure checkout to enter
+                        your card details. *The above credit cards are
+                        available.
+                      </p>
+                      {pendingProvider === "XENDIT" ? (
+                        <button
+                          type="button"
+                          onClick={() => void pay("card")}
+                          disabled={opening}
+                          className="checkout-next mt-4"
+                        >
+                          {opening ? "Loading…" : "Resume checkout"}
+                        </button>
+                      ) : (
+                        <>
+                          <label className="mt-4 flex items-start gap-2 text-sm text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={terms}
+                              onChange={(e) => setTerms(e.target.checked)}
+                              className="mt-0.5 size-4 accent-blue-600"
+                            />
+                            <span>
+                              I have read and accept the terms of use, rules of
+                              flight and privacy policy
+                            </span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => void pay("card")}
+                            disabled={!terms || opening}
+                            className="mt-4 w-full rounded-lg bg-[#62c042] py-3 text-sm font-bold text-white transition hover:bg-[#57ad39] disabled:cursor-wait disabled:opacity-60"
                           >
-                            <option value="ID">Indonesia</option>
-                            <option value="US">United States</option>
-                            <option value="GB">United Kingdom</option>
-                            <option value="AU">Australia</option>
-                            <option value="SG">Singapore</option>
-                            <option value="JP">Japan</option>
-                            <option value="DE">Germany</option>
-                            <option value="FR">France</option>
-                            <option value="NL">Netherlands</option>
-                            <option value="OTHER">Other</option>
-                          </select>
-                        </div>
-                      </fieldset>
-                      <label className="mt-4 flex items-start gap-2 text-sm text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={terms}
-                          onChange={(e) => setTerms(e.target.checked)}
-                          className="mt-0.5 size-4 accent-blue-600"
-                        />
-                        <span>
-                          I have read and accept the terms of use, rules of
-                          flight and privacy policy
-                        </span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={payCard}
-                        disabled={!ready || !terms || busy}
-                        className="mt-4 w-full rounded-lg bg-[#62c042] py-3 text-sm font-bold text-white transition hover:bg-[#57ad39] disabled:cursor-wait disabled:opacity-60"
-                      >
-                        {phase === "submitting" ? "Processing…" : "Pay Now »"}
-                      </button>
+                            {opening ? "Opening secure checkout…" : "Pay Now »"}
+                          </button>
+                        </>
+                      )}
                     </>
                   ) : (
                     <>
@@ -541,11 +352,15 @@ export function PaymentStep({
                       </dl>
                       <button
                         type="button"
-                        onClick={() => void payPaypal()}
-                        disabled={busy}
+                        onClick={() => void pay("paypal")}
+                        disabled={opening}
                         className="checkout-next mt-4"
                       >
-                        {opening ? "Opening PayPal…" : "Pay with PayPal"}
+                        {opening
+                          ? "Loading…"
+                          : pendingProvider === "PAYPAL"
+                            ? "Resume checkout"
+                            : "Pay with PayPal"}
                       </button>
                     </>
                   )}

@@ -1,12 +1,18 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { ChevronDownIcon, PlaneIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
 
 import { InfiniteScroll } from "@/components/site/infinite-scroll";
-import { formatUsd } from "@/lib/format";
+import { ProductCard } from "@/components/site/product-card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { NativeSelect } from "@/components/ui/native-select";
 import { PER_PAGE } from "@/lib/pagination";
+import { cn } from "@/lib/utils";
 
 export interface DirectoryProduct {
   id: string;
@@ -45,15 +51,12 @@ function typeLabel(product: DirectoryProduct): string {
   return TYPE_LABELS[product.serviceType ?? ""] ?? "Airport Service";
 }
 
-function direction(product: DirectoryProduct): "Arrival" | "Departure" {
-  return /arrival/i.test(product.slug + product.name) ? "Arrival" : "Departure";
-}
-
 /**
  * tondest-style airport service directory: text search, SERVICE TYPE and
- * AIRPORT facet lists with counts, price sorting and a card grid. Filter
- * state lives client-side; the trip selection (date & passengers) from the
- * home search is carried through to every product link.
+ * AIRPORT facet lists with counts, price sorting and a card grid (house
+ * ProductCard idiom). Filter state lives client-side; the trip selection
+ * (date & passengers) from the home search is carried through to every
+ * product link.
  */
 export function ServiceDirectory({
   products,
@@ -220,109 +223,81 @@ export function ServiceDirectory({
 
   return (
     <div>
-      <nav className="text-xs text-slate-500" aria-label="Breadcrumb">
-        <Link href="/" className="hover:text-blue-600">
+      <nav className="text-xs text-muted-foreground" aria-label="Breadcrumb">
+        <Link href="/" className="underline-offset-4 hover:text-foreground hover:underline">
           Home
         </Link>
-        <span className="px-1">›</span>
-        <span className="font-semibold text-navy-900">Airport Service</span>
+        <span className="px-1.5" aria-hidden>
+          /
+        </span>
+        <span className="font-medium text-foreground">Airport Service</span>
       </nav>
 
-      <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">
+      <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
         Airport Service
       </h1>
-      <p className="mt-2 text-sm text-slate-600 sm:text-base">
+      <p className="mt-2 text-sm text-muted-foreground sm:text-base">
         Fast Track, Meet &amp; Greet, Lounge &amp; airport VIP — faster
         immigration &amp; baggage.
       </p>
 
-      <label className="mt-6 block max-w-md">
+      <label className="relative mt-6 block max-w-md">
         <span className="sr-only">Search services</span>
-        <span className="relative block">
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"
-            aria-hidden
-          >
-            <circle cx="10.5" cy="10.5" r="7.5" />
-            <path d="m16 16 6 6" strokeLinecap="round" />
-          </svg>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              resetToFirstChunk();
-            }}
-            placeholder="Search service, airport, city…"
-            className="field pl-10"
-          />
-        </span>
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            resetToFirstChunk();
+          }}
+          placeholder="Search service, airport, city…"
+          className="h-9 w-full rounded-lg border border-input bg-transparent py-1 pr-2.5 pl-9 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+        />
       </label>
 
-      <div className="mt-4 flex items-center gap-4 lg:hidden">
-        <button
+      <div className="mt-4 flex items-center gap-2 lg:hidden">
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => setFiltersOpen((open) => !open)}
           aria-expanded={filtersOpen}
           aria-controls="directory-filters"
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-ivory-300 bg-white px-4 py-2.5 text-sm font-semibold text-navy-900 transition hover:border-blue-300"
+          className="gap-2 rounded-full"
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <path d="M4 6h16M7 12h10M10 18h4" />
-          </svg>
+          <SlidersHorizontalIcon />
           Filters
           {activeFilterCount > 0 && (
-            <span className="grid size-5 place-items-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
+            <Badge className="h-4 rounded-full px-1 text-[10px]">
               {activeFilterCount}
-            </span>
+            </Badge>
           )}
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className={`transition ${filtersOpen ? "rotate-180" : ""}`}
-            aria-hidden
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
+          <ChevronDownIcon
+            className={cn("transition", filtersOpen && "rotate-180")}
+          />
+        </Button>
         {activeFilterCount > 0 && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
             onClick={() => {
               setType("All");
               setAirport("All");
               resetToFirstChunk();
             }}
-            className="cursor-pointer text-sm font-semibold text-blue-600"
           >
             Clear
-          </button>
+          </Button>
         )}
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[248px_1fr]">
         <aside
           id="directory-filters"
-          className={`space-y-5 ${filtersOpen ? "block" : "hidden"} lg:block`}
+          className={cn("space-y-4", filtersOpen ? "block" : "hidden", "lg:block")}
         >
           <FacetCard title="Service Type">
             <FacetButton
@@ -363,38 +338,54 @@ export function ServiceDirectory({
 
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-600">
-              <span className="font-semibold text-navy-900">
+            <p className="text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">
                 {visible.length}
               </span>{" "}
               services available
             </p>
-            <label className="flex items-center gap-2 text-sm text-slate-600">
-              <span className="sr-only">Sort services</span>
-              <select
-                value={sort}
-                onChange={(event) => {
-                  setSort(event.target.value === "high" ? "high" : "low");
-                  resetToFirstChunk();
-                }}
-                className="field h-10 w-40 py-0"
-              >
-                <option value="low">Lowest price</option>
-                <option value="high">Highest price</option>
-              </select>
-            </label>
+            <NativeSelect
+              aria-label="Sort services"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value === "high" ? "high" : "low");
+                resetToFirstChunk();
+              }}
+              className="w-40"
+            >
+              <option value="low">Lowest price</option>
+              <option value="high">Highest price</option>
+            </NativeSelect>
           </div>
 
           {visible.length === 0 ? (
-            <p className="mt-10 rounded-2xl border border-ivory-200 bg-white p-8 text-center text-sm text-slate-500">
-              No services match your search.
-            </p>
+            <Empty className="mt-10 border py-10">
+              <EmptyMedia variant="icon">
+                <PlaneIcon />
+              </EmptyMedia>
+              <EmptyTitle>No services match your search</EmptyTitle>
+              <EmptyDescription>
+                Try a different keyword, or clear the filters to see everything.
+              </EmptyDescription>
+            </Empty>
           ) : (
             <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {paged.map((product) => (
-                <DirectoryCard
+                <ProductCard
                   key={product.id}
-                  product={product}
+                  product={{
+                    slug: product.slug,
+                    name: product.name,
+                    // Surface the service type chip when the product has no
+                    // explicit badge (the old directory card always showed it).
+                    badge: product.badge ?? typeLabel(product),
+                    shortDescription: product.shortDescription,
+                    country: product.country,
+                    locationLabel: product.locationLabel,
+                    airportCode: product.airport?.code ?? null,
+                    airportCity: product.airport?.city ?? null,
+                    priceFromUsd: product.priceAdultUsd,
+                  }}
                   href={`/airport/${product.slug}${tripParams}`}
                 />
               ))}
@@ -422,12 +413,12 @@ function FacetCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-ivory-200 bg-white p-3">
-      <h2 className="px-2 pb-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+    <Card className="gap-0 p-3">
+      <h2 className="px-2 pb-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
         {title}
       </h2>
-      <div className="space-y-1">{children}</div>
-    </section>
+      <div className="space-y-0.5">{children}</div>
+    </Card>
   );
 }
 
@@ -447,102 +438,15 @@ function FacetButton({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm transition ${
+      className={cn(
+        "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors",
         active
-          ? "bg-blue-50 font-semibold text-blue-700"
-          : "text-navy-900/70 hover:bg-ivory-50 hover:text-navy-900"
-      }`}
+          ? "bg-secondary font-semibold text-foreground"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
     >
       <span className="truncate">{label}</span>
-      <span className="text-xs text-slate-400">{count}</span>
+      <span className="text-xs text-muted-foreground/70">{count}</span>
     </button>
-  );
-}
-
-function DirectoryCard({
-  product,
-  href,
-}: {
-  product: DirectoryProduct;
-  href: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-ivory-200 bg-white transition hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-[0_8px_24px_#071b3314]"
-    >
-      <div className="relative h-44 w-full overflow-hidden bg-gradient-to-br from-ivory-100 to-ivory-200">
-        {product.images[0] ? (
-          <Image
-            src={product.images[0].url}
-            alt={product.images[0].alt ?? product.name}
-            fill
-            unoptimized
-            sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-            className="object-cover transition duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-sky-400">
-            <svg viewBox="0 0 24 24" fill="currentColor" className="h-12 w-12">
-              <path d="M21.5 15.5v-2l-8.5-5V3a1.5 1.5 0 0 0-3 0v5.5l-8.5 5v2l8.5-2.5v5.5L7.5 20v1.5l4-1 4 1V20l-2.5-1.5V13l8.5 2.5Z" />
-            </svg>
-          </div>
-        )}
-        <span className="absolute top-3 left-3 rounded-full bg-blue-600/95 px-3 py-1 text-[11px] font-semibold text-white">
-          {typeLabel(product)}
-        </span>
-      </div>
-
-      <div className="flex flex-1 flex-col p-4">
-        <h3 className="font-display leading-snug font-semibold text-navy-900 group-hover:text-blue-700">
-          {product.name}
-        </h3>
-        {product.airport && (
-          <p className="mt-2 flex items-start gap-1.5 text-sm font-medium text-blue-600">
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="mt-0.5 shrink-0"
-              aria-hidden
-            >
-              <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
-              <circle cx="12" cy="10" r="2.75" />
-            </svg>
-            {product.airport.code} · {product.airport.name}
-          </p>
-        )}
-        <p className="mt-2 flex items-center gap-2 text-xs text-slate-500">
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            aria-hidden
-          >
-            <path d="M2 16l20-5-6 8-3-4-5 3z" strokeLinejoin="round" />
-          </svg>
-          {direction(product)}
-          <span className="text-slate-300">|</span>
-          {product.country}
-        </p>
-        <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-3">
-          <p>
-            <span className="text-lg font-bold text-navy-900">
-              {formatUsd(product.priceAdultUsd)}
-            </span>
-            <span className="ml-1 text-xs text-slate-500">/ pax</span>
-          </p>
-          <span className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition group-hover:bg-blue-700">
-            Detail ›
-          </span>
-        </div>
-      </div>
-    </Link>
   );
 }

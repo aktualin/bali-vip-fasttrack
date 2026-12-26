@@ -1,9 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
+import { CalendarDays, Car, MapPin, Search, X } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import type { CarCityOption } from "@/lib/cars";
 import { RENTAL_TIME_OPTIONS } from "@/lib/rental-times";
 
@@ -16,15 +18,23 @@ const getMinDate = () =>
   new Date(Date.now() + (24 + 8) * 3600000).toISOString().slice(0, 10);
 const getEmpty = () => "";
 
-const labelClass = "text-center text-sm font-bold text-[#33475b]";
+// Composite field box (icon + control [+ divider + time select]) styled on
+// the shadcn input tokens; the control inside is borderless so the box owns
+// the border/focus ring, matching the house form idiom.
 const fieldClass =
-  "flex min-h-14 items-center gap-2 rounded-xl border border-[#e4e9f0] bg-[#f7f8fa] px-3.5";
+  "flex min-h-14 items-center gap-2 rounded-xl border border-input bg-background px-3.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50";
+const bareControlClass =
+  "min-w-0 flex-1 border-0 bg-transparent px-0 text-[15px] font-semibold text-foreground shadow-none outline-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent";
+const labelCls = "text-center text-sm text-foreground";
 
 /**
- * Tiket.com-style car-rental search card for the home hero (reference
+ * Tiket.com-style car-rental search form for the home hero (reference
  * design): city field with a "Top destinations" photo-tile dropdown, driver
- * option radio box, start & end date + time, orange search CTA. Submits a
- * GET to /car-rental so results stay shareable and prerender-friendly.
+ * option radio box, start & end date + time, search CTA. Sits INSIDE the
+ * SearchPanel card surface, so it renders as a form strip, not its own Card.
+ * Submits a GET to /car-rental so results stay shareable and
+ * prerender-friendly — the query params (city/driver/from/to/ft/rt) and the
+ * radio values ("with"/"self") are the listing page's contract, unchanged.
  */
 export function CarRentalSearch({
   destinations,
@@ -74,9 +84,9 @@ export function CarRentalSearch({
             setOpen(false);
         }}
       >
-        <p className={labelClass}>City :</p>
-        <div className={`${fieldClass} mt-2 bg-white`}>
-          <span aria-hidden>📍</span>
+        <Label className={labelCls}>City :</Label>
+        <div className={`${fieldClass} mt-2`}>
+          <MapPin aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <input
             value={city}
             onFocus={() => setOpen(true)}
@@ -86,17 +96,19 @@ export function CarRentalSearch({
             }}
             placeholder="Airport, city, area…"
             aria-label="City or area"
-            className="min-w-0 flex-1 bg-transparent py-3 text-[15px] font-semibold text-[#112038] outline-none placeholder:font-normal placeholder:text-[#9aa7b8]"
+            className={`${bareControlClass} py-3 font-semibold placeholder:font-normal placeholder:text-muted-foreground`}
           />
           {city && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               aria-label="Clear city"
               onClick={() => setCity("")}
-              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-[#dfe5ec] text-[#5a6a80] hover:bg-[#cfd8e2]"
+              className="shrink-0 rounded-full bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground"
             >
-              ×
-            </button>
+              <X />
+            </Button>
           )}
         </div>
         {open && shown.length > 0 && (
@@ -104,9 +116,9 @@ export function CarRentalSearch({
           // on a tile completes (otherwise onBlur unmounts the panel first).
           <div
             onMouseDown={(event) => event.preventDefault()}
-            className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl bg-white p-5 shadow-[0_18px_50px_#071b3329]"
+            className="absolute inset-x-0 top-full z-30 mt-2 rounded-xl bg-popover p-5 text-popover-foreground shadow-lg ring-1 ring-foreground/10"
           >
-            <p className="text-center text-sm font-bold text-[#33475b]">
+            <p className="text-center text-sm font-semibold">
               Top destinations
             </p>
             <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3">
@@ -120,26 +132,13 @@ export function CarRentalSearch({
                   }}
                   className="group cursor-pointer text-left"
                 >
-                  <span className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-ivory-100">
-                    {option.imageUrl ? (
-                      <Image
-                        src={option.imageUrl}
-                        alt={option.imageAlt ?? option.city}
-                        fill
-                        unoptimized
-                        sizes="(min-width: 640px) 33vw, 50vw"
-                        className="object-cover transition group-hover:scale-105"
-                      />
-                    ) : (
-                      <span className="grid h-full w-full place-items-center text-3xl">
-                        🚗
-                      </span>
-                    )}
+                  <span className="grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground/60">
+                    <Car className="size-8" />
                   </span>
-                  <span className="mt-2 block text-sm font-bold text-[#112038] group-hover:text-[#1668c9]">
+                  <span className="mt-2 block text-sm font-semibold group-hover:underline group-hover:underline-offset-4">
                     {option.city}
                   </span>
-                  <span className="block text-xs text-[#8a97a8]">
+                  <span className="block text-xs text-muted-foreground">
                     {option.count} cars
                   </span>
                 </button>
@@ -151,11 +150,11 @@ export function CarRentalSearch({
 
       {/* Driver option */}
       <div className="sm:col-span-2">
-        <p className={labelClass}>Driver Option :</p>
+        <Label className={labelCls}>Driver Option :</Label>
         <div
           role="radiogroup"
           aria-label="Driver option"
-          className="mt-2 flex min-h-14 flex-wrap items-center justify-center gap-x-5 gap-y-1 rounded-xl border border-[#d9ddf3] bg-[#edeffc] px-4"
+          className="mt-2 flex min-h-14 flex-wrap items-center justify-center gap-x-5 gap-y-1 rounded-xl border border-input bg-muted/40 px-4"
         >
           {(
             [
@@ -163,28 +162,31 @@ export function CarRentalSearch({
               ["self", "Self-drive"],
             ] as const
           ).map(([value, label]) => (
-            <label
+            <Label
               key={value}
-              className="flex cursor-pointer items-center gap-1.5 text-sm font-bold text-[#112038]"
+              className="cursor-pointer gap-1.5 text-sm font-semibold"
             >
               <input
                 type="radio"
                 name="heroDriverOption"
                 checked={driver === value}
                 onChange={() => setDriver(value)}
-                className="h-4 w-4 accent-[#112038]"
+                className="h-4 w-4 accent-primary"
               />
               {label}
-            </label>
+            </Label>
           ))}
         </div>
       </div>
 
       {/* Start date & time */}
       <div className="sm:col-span-3">
-        <p className={labelClass}>Start Date &amp; Time of Use :</p>
-        <div className={`${fieldClass} mt-2 bg-white`}>
-          <span aria-hidden>📅</span>
+        <Label className={labelCls}>Start Date &amp; Time of Use :</Label>
+        <div className={`${fieldClass} mt-2`}>
+          <CalendarDays
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground"
+          />
           <input
             type="date"
             value={from}
@@ -194,14 +196,14 @@ export function CarRentalSearch({
               if (to && to < event.target.value) setTo(event.target.value);
             }}
             aria-label="Start date of use"
-            className="min-w-0 flex-1 bg-transparent py-3 text-[15px] font-bold text-[#112038] outline-none"
+            className={`${bareControlClass} py-3`}
           />
-          <span aria-hidden className="h-6 w-px bg-[#e4e9f0]" />
+          <span aria-hidden className="h-6 w-px bg-border" />
           <select
             value={ft}
             onChange={(event) => setFt(event.target.value)}
             aria-label="Pickup time"
-            className="cursor-pointer bg-transparent py-3 pl-2 text-[15px] font-bold text-[#112038] outline-none"
+            className="cursor-pointer appearance-none bg-transparent py-3 pl-2 pr-1 text-[15px] font-semibold text-foreground outline-none"
           >
             {RENTAL_TIME_OPTIONS.map((time) => (
               <option key={time}>{time}</option>
@@ -212,23 +214,26 @@ export function CarRentalSearch({
 
       {/* End date & time */}
       <div className="sm:col-span-3">
-        <p className={labelClass}>End Date &amp; Time of Use :</p>
-        <div className={`${fieldClass} mt-2 bg-white`}>
-          <span aria-hidden>📅</span>
+        <Label className={labelCls}>End Date &amp; Time of Use :</Label>
+        <div className={`${fieldClass} mt-2`}>
+          <CalendarDays
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground"
+          />
           <input
             type="date"
             value={to}
             min={from || minDate || undefined}
             onChange={(event) => setTo(event.target.value)}
             aria-label="End date of use"
-            className="min-w-0 flex-1 bg-transparent py-3 text-[15px] font-bold text-[#112038] outline-none"
+            className={`${bareControlClass} py-3`}
           />
-          <span aria-hidden className="h-6 w-px bg-[#e4e9f0]" />
+          <span aria-hidden className="h-6 w-px bg-border" />
           <select
             value={rt}
             onChange={(event) => setRt(event.target.value)}
             aria-label="Return time"
-            className="cursor-pointer bg-transparent py-3 pl-2 text-[15px] font-bold text-[#112038] outline-none"
+            className="cursor-pointer appearance-none bg-transparent py-3 pl-2 pr-1 text-[15px] font-semibold text-foreground outline-none"
           >
             {RENTAL_TIME_OPTIONS.map((time) => (
               <option key={time}>{time}</option>
@@ -238,12 +243,13 @@ export function CarRentalSearch({
       </div>
 
       <div className="flex justify-end sm:col-span-6">
-        <button
+        <Button
           type="submit"
-          className="cursor-pointer rounded-xl bg-orange-500 px-8 py-3.5 text-sm font-bold tracking-wide text-white shadow-[0_10px_26px_#e0863a66] transition hover:bg-orange-600"
+          className="h-11 gap-2 rounded-xl px-8 text-sm font-semibold"
         >
-          🔍 SEARCH CAR RENTAL
-        </button>
+          <Search aria-hidden />
+          SEARCH CAR RENTAL
+        </Button>
       </div>
     </form>
   );
