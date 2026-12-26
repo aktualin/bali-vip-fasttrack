@@ -12,13 +12,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/components/searchable-select";
 import {
   ADMIN_PAGE_SIZES,
   ADMIN_PER_PAGE,
@@ -141,36 +135,21 @@ export function FilterSelect({
   className?: string;
 }) {
   const router = useRouter();
-  // Radix forbids empty-string SelectItem values — map the "off" option to a sentinel.
-  const ALL = "__all__";
+  // Searchable (product/group lists run long) and portal-positioned so the
+  // panel never clips inside the toolbar. URL-widget only — never inside a
+  // server-action form.
   return (
-    <Select
-      value={value || ALL}
-      onValueChange={(next) =>
+    <SearchableSelect
+      value={value}
+      options={options}
+      ariaLabel={ariaLabel}
+      className={cn("min-w-28", className)}
+      onChange={(next) =>
         router.push(
-          pageHref(
-            pathname,
-            { ...query, [name]: next === ALL ? undefined : next },
-            1,
-          ),
+          pageHref(pathname, { ...query, [name]: next || undefined }, 1),
         )
       }
-    >
-      <SelectTrigger
-        size="sm"
-        aria-label={ariaLabel}
-        className={cn("w-auto min-w-28", className)}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value || ALL} value={option.value || ALL}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    />
   );
 }
 

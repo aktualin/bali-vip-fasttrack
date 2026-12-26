@@ -14,10 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
 
 export interface ConfigPackageDTO {
   id: string;
@@ -295,34 +292,36 @@ export function RentalConfigurator({
               <span className="mb-1.5 block text-sm font-medium">
                 Pickup time :
               </span>
-              {/* Native select kept (no Radix Select in booking forms). */}
-              <NativeSelect
+              {/* SearchableSelect: the form control underneath is still a
+                  native <select> (no Radix Select in booking forms); the
+                  portaled panel never clips inside the sticky column. */}
+              <SearchableSelect
                 value={time}
-                onChange={(event) => setTime(event.target.value)}
+                onChange={setTime}
+                options={RENTAL_TIME_OPTIONS.map((option) => ({
+                  value: option,
+                  label: option,
+                }))}
+                searchPlaceholder="Type a time, e.g. 10"
                 className="w-full"
-              >
-                {RENTAL_TIME_OPTIONS.map((option) => (
-                  <NativeSelectOption key={option} value={option}>
-                    {option}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                ariaLabel="Pickup time"
+              />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium">
                 Return time :
               </span>
-              <NativeSelect
+              <SearchableSelect
                 value={returnTime}
-                onChange={(event) => setReturnTime(event.target.value)}
+                onChange={setReturnTime}
+                options={RENTAL_TIME_OPTIONS.map((option) => ({
+                  value: option,
+                  label: option,
+                }))}
+                searchPlaceholder="Type a time, e.g. 10"
                 className="w-full"
-              >
-                {RENTAL_TIME_OPTIONS.map((option) => (
-                  <NativeSelectOption key={option} value={option}>
-                    {option}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                ariaLabel="Return time"
+              />
             </label>
             <p className="text-xs text-muted-foreground">
               {days > 0 ? `${days} day(s)` : "Pick a return date"} · return at{" "}

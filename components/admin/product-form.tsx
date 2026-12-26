@@ -28,10 +28,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 
 export interface ProductFormAirport {
@@ -174,65 +171,58 @@ export function ProductForm({
             </Label>
             <Label className={fieldLabel}>
               Category
-              <NativeSelect
+              <SearchableSelect
                 name="category"
                 value={category}
-                onChange={(event) => setCategory(event.target.value)}
+                onChange={setCategory}
+                options={[
+                  { value: "AIRPORT_SERVICE", label: "Airport Service" },
+                  { value: "CAR_RENTAL", label: "Car Rental" },
+                  { value: "TOUR_PACKAGE", label: "Tour Package" },
+                  { value: "ACTIVITY", label: "Activity" },
+                ]}
+                ariaLabel="Category"
                 className="mt-1.5 w-full"
-              >
-                <NativeSelectOption value="AIRPORT_SERVICE">
-                  Airport Service
-                </NativeSelectOption>
-                <NativeSelectOption value="CAR_RENTAL">
-                  Car Rental
-                </NativeSelectOption>
-                <NativeSelectOption value="TOUR_PACKAGE">
-                  Tour Package
-                </NativeSelectOption>
-                <NativeSelectOption value="ACTIVITY">Activity</NativeSelectOption>
-              </NativeSelect>
+              />
             </Label>
             {category === "AIRPORT_SERVICE" && (
               <>
                 <Label className={fieldLabel}>
                   Service type
-                  <NativeSelect
-                    required
+                  {/* Server validates serviceType (actions.ts) when set. */}
+                  <SearchableSelect
                     name="serviceType"
-                    defaultValue={values.serviceType}
+                    defaultValue={values.serviceType ?? ""}
+                    placeholder="Select a service"
+                    options={[
+                      { value: "", label: "Select a service", disabled: true },
+                      { value: "FAST_TRACK", label: "Fast Track" },
+                      { value: "MEET_GREET", label: "Meet & Greet" },
+                      { value: "LOUNGE", label: "Lounge" },
+                      { value: "TRANSFER", label: "Airport transfer" },
+                      { value: "BUNDLE", label: "Bundle" },
+                      { value: "EVOA", label: "eVOA" },
+                    ]}
+                    ariaLabel="Service type"
                     className="mt-1.5 w-full"
-                  >
-                    <NativeSelectOption value="" disabled>
-                      Select a service
-                    </NativeSelectOption>
-                    <NativeSelectOption value="FAST_TRACK">
-                      Fast Track
-                    </NativeSelectOption>
-                    <NativeSelectOption value="MEET_GREET">
-                      Meet &amp; Greet
-                    </NativeSelectOption>
-                    <NativeSelectOption value="LOUNGE">Lounge</NativeSelectOption>
-                    <NativeSelectOption value="TRANSFER">
-                      Airport transfer
-                    </NativeSelectOption>
-                    <NativeSelectOption value="BUNDLE">Bundle</NativeSelectOption>
-                    <NativeSelectOption value="EVOA">eVOA</NativeSelectOption>
-                  </NativeSelect>
+                  />
                 </Label>
                 <Label className={fieldLabel}>
                   Airport
-                  <NativeSelect
+                  <SearchableSelect
                     name="airportId"
-                    defaultValue={values.airportId}
+                    defaultValue={values.airportId ?? ""}
+                    options={[
+                      { value: "", label: "— none —" },
+                      ...airports.map((airport) => ({
+                        value: airport.id,
+                        label: `${airport.code} — ${airport.city}`,
+                      })),
+                    ]}
+                    searchPlaceholder="Search code or city…"
+                    ariaLabel="Airport"
                     className="mt-1.5 w-full"
-                  >
-                    <NativeSelectOption value="">— none —</NativeSelectOption>
-                    {airports.map((airport) => (
-                      <NativeSelectOption key={airport.id} value={airport.id}>
-                        {airport.code} — {airport.city}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                  />
                 </Label>
               </>
             )}

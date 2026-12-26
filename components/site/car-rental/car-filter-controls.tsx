@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
-import { NativeSelect } from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
 import type { CarSort } from "@/lib/cars";
 
 const SORTS: { value: CarSort; label: string }[] = [
@@ -40,22 +40,17 @@ export function CarSortSelect() {
   }
 
   return (
-    <NativeSelect
-      aria-label="Sort results"
+    <SearchableSelect
+      ariaLabel="Sort results"
       value={sort}
-      onChange={(event) => {
-        const value = event.target.value as CarSort;
+      onChange={(next) => {
+        const value = next as CarSort;
         setSort(value);
         patch({ sort: value === "recommended" ? null : value });
       }}
-      className="w-44 [&>select]:cursor-pointer"
-    >
-      {SORTS.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </NativeSelect>
+      options={SORTS}
+      className="w-44"
+    />
   );
 }
 

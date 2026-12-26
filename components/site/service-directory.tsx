@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { NativeSelect } from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
 import { PER_PAGE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
@@ -345,18 +345,19 @@ export function ServiceDirectory({
               </span>{" "}
               services available
             </p>
-            <NativeSelect
-              aria-label="Sort services"
+            <SearchableSelect
+              ariaLabel="Sort services"
               value={sort}
-              onChange={(event) => {
-                setSort(event.target.value === "high" ? "high" : "low");
+              onChange={(next) => {
+                setSort(next === "high" ? "high" : "low");
                 resetToFirstChunk();
               }}
+              options={[
+                { value: "low", label: "Lowest price" },
+                { value: "high", label: "Highest price" },
+              ]}
               className="w-40"
-            >
-              <option value="low">Lowest price</option>
-              <option value="high">Highest price</option>
-            </NativeSelect>
+            />
           </div>
 
           {visible.length === 0 ? (

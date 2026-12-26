@@ -17,7 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 
 export interface RentalDetailsInitial {
@@ -98,18 +98,17 @@ export function RentalDetailsForm({
                 WhatsApp / phone :
               </span>
               <span className="flex gap-2">
-                <NativeSelect
+                <SearchableSelect
                   name="phoneCountryCode"
                   defaultValue={initial.phoneCountryCode}
+                  options={PHONE_COUNTRY_CODES.map((entry) => ({
+                    value: entry.code,
+                    label: entry.label,
+                  }))}
+                  searchPlaceholder="Search code or country…"
                   className="w-27 shrink-0"
-                  aria-label="Phone country code"
-                >
-                  {PHONE_COUNTRY_CODES.map((entry) => (
-                    <option key={entry.code} value={entry.code}>
-                      {entry.label}
-                    </option>
-                  ))}
-                </NativeSelect>
+                  ariaLabel="Phone country code"
+                />
                 <Input
                   name="contactPhone"
                   defaultValue={initial.contactPhone}

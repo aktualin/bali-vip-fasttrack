@@ -19,10 +19,7 @@ import {
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 
 export interface CarProfileRow {
@@ -138,14 +135,16 @@ function ProfileForm({
           </Label>
           <Label className={fieldLabel}>
             Transmission
-            <NativeSelect
+            <SearchableSelect
               name="transmission"
               defaultValue={profile?.transmission ?? "AUTOMATIC"}
+              options={[
+                { value: "AUTOMATIC", label: "Automatic" },
+                { value: "MANUAL", label: "Manual" },
+              ]}
+              ariaLabel="Transmission"
               className="mt-1.5 w-full"
-            >
-              <NativeSelectOption value="AUTOMATIC">Automatic</NativeSelectOption>
-              <NativeSelectOption value="MANUAL">Manual</NativeSelectOption>
-            </NativeSelect>
+            />
           </Label>
           <Label className={fieldLabel}>
             Seats
@@ -253,18 +252,16 @@ function PackageForm({
           </Label>
           <Label className={fieldLabel}>
             Driver option
-            <NativeSelect
+            <SearchableSelect
               name="driverOption"
               defaultValue={pkg?.driverOption ?? "WITH_DRIVER"}
+              options={[
+                { value: "WITH_DRIVER", label: "With Driver" },
+                { value: "SELF_DRIVE", label: "Self-drive" },
+              ]}
+              ariaLabel="Driver option"
               className="mt-1.5 w-full"
-            >
-              <NativeSelectOption value="WITH_DRIVER">
-                With Driver
-              </NativeSelectOption>
-              <NativeSelectOption value="SELF_DRIVE">
-                Self-drive
-              </NativeSelectOption>
-            </NativeSelect>
+            />
           </Label>
           <Label className={fieldLabel}>
             Hours / day

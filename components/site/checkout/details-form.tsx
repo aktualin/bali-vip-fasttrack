@@ -20,7 +20,7 @@ import { PHONE_COUNTRY_CODES } from "@/lib/phone-codes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -332,20 +332,19 @@ export function DetailsForm({
               {initial.baliArrival ? "WhatsApp Number" : "Phone"}
             </span>
             <div className="flex gap-2">
-              <NativeSelect
+              <SearchableSelect
                 name="phoneCountryCode"
                 defaultValue={
                   values.phoneCountryCode ?? initial.phoneCountryCode
                 }
+                options={PHONE_COUNTRY_CODES.map((entry) => ({
+                  value: entry.code,
+                  label: entry.label,
+                }))}
+                searchPlaceholder="Search code or country…"
                 className="w-27 shrink-0"
-                aria-label="Phone country code"
-              >
-                {PHONE_COUNTRY_CODES.map((entry) => (
-                  <option key={entry.label} value={entry.code}>
-                    {entry.label}
-                  </option>
-                ))}
-              </NativeSelect>
+                ariaLabel="Phone country code"
+              />
               <Input
                 name="contactPhone"
                 pattern={initial.baliArrival ? "(?:[^0-9]*[0-9]){6,}[^0-9]*" : undefined}

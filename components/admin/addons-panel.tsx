@@ -19,10 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
 import {
   Table,
   TableBody,
@@ -64,7 +61,7 @@ function MasterForm({
   const fieldLabel = "text-xs font-medium text-muted-foreground";
 
   // Server-action form → every named control stays NATIVE (ui/Input,
-  // ui/NativeSelect, plain checkbox) per the form-data rule.
+  // SearchableSelect's hidden <select>, plain checkbox) per the form-data rule.
   return (
     <Card key={editing?.id ?? "new"} className="py-0">
       <form
@@ -105,14 +102,16 @@ function MasterForm({
         </div>
         <Label className={fieldLabel}>
           Applies
-          <NativeSelect
+          <SearchableSelect
             name="pricing"
             defaultValue={editing?.pricing ?? "PER_BOOKING"}
+            options={[
+              { value: "PER_BOOKING", label: "Per booking" },
+              { value: "PER_PERSON", label: "Per passenger" },
+            ]}
+            ariaLabel="Applies"
             className="mt-1.5 w-full"
-          >
-            <NativeSelectOption value="PER_BOOKING">Per booking</NativeSelectOption>
-            <NativeSelectOption value="PER_PERSON">Per passenger</NativeSelectOption>
-          </NativeSelect>
+          />
         </Label>
         <Label className={fieldLabel}>
           Group heading (optional)
@@ -126,14 +125,16 @@ function MasterForm({
         </Label>
         <Label className={fieldLabel}>
           Selection rule for the group
-          <NativeSelect
+          <SearchableSelect
             name="selectMode"
             defaultValue={editing?.selectMode ?? "MULTIPLE"}
+            options={[
+              { value: "MULTIPLE", label: "Multiple services" },
+              { value: "SINGLE", label: "Single service (radio)" },
+            ]}
+            ariaLabel="Selection rule"
             className="mt-1.5 w-full"
-          >
-            <NativeSelectOption value="MULTIPLE">Multiple services</NativeSelectOption>
-            <NativeSelectOption value="SINGLE">Single service (radio)</NativeSelectOption>
-          </NativeSelect>
+          />
         </Label>
         <Label className={fieldLabel}>
           Order

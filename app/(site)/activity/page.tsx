@@ -6,7 +6,7 @@ import { ActivityDirectory } from "@/components/site/activity-directory";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
 import { listActivities, type ActivityParams } from "@/lib/activities";
 
 export const metadata = {
@@ -68,32 +68,36 @@ async function Catalog({
             defaultValue={filters.q}
           />
         </label>
-        <label className="grid gap-1.5">
-          Category
-          <NativeSelect
-            className="w-full [&>select]:h-9"
+        <div className="grid gap-1.5">
+          <span>Category</span>
+          <SearchableSelect
+            className="w-full"
+            triggerClassName="h-9"
             name="category"
             defaultValue={filters.category}
-          >
-            <option value="">All categories</option>
-            {categories.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </NativeSelect>
-        </label>
-        <label className="grid gap-1.5">
-          Country
-          <NativeSelect
-            className="w-full [&>select]:h-9"
+            options={[
+              { value: "", label: "All categories" },
+              ...categories.map((value) => ({ value, label: value })),
+            ]}
+            searchPlaceholder="Search category…"
+            ariaLabel="Category"
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <span>Country</span>
+          <SearchableSelect
+            className="w-full"
+            triggerClassName="h-9"
             name="country"
             defaultValue={filters.country}
-          >
-            <option value="">All countries</option>
-            {countries.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </NativeSelect>
-        </label>
+            options={[
+              { value: "", label: "All countries" },
+              ...countries.map((value) => ({ value, label: value })),
+            ]}
+            searchPlaceholder="Search country…"
+            ariaLabel="Country"
+          />
+        </div>
         <label className="grid gap-1.5">
           Max USD / adult
           <Input
@@ -107,19 +111,22 @@ async function Catalog({
             placeholder="No limit"
           />
         </label>
-        <label className="grid gap-1.5">
-          Sort by
-          <NativeSelect
-            className="w-full [&>select]:h-9"
+        <div className="grid gap-1.5">
+          <span>Sort by</span>
+          <SearchableSelect
+            className="w-full"
+            triggerClassName="h-9"
             name="sort"
+            ariaLabel="Sort by"
             defaultValue={filters.sort}
-          >
-            <option value="">Featured</option>
-            <option value="asc">Lowest price</option>
-            <option value="desc">Highest price</option>
-            <option value="name">Name A–Z</option>
-          </NativeSelect>
-        </label>
+            options={[
+              { value: "", label: "Featured" },
+              { value: "asc", label: "Lowest price" },
+              { value: "desc", label: "Highest price" },
+              { value: "name", label: "Name A–Z" },
+            ]}
+          />
+        </div>
         <Button
           type="submit"
           className="col-span-2 h-9 gap-2 md:col-span-1"
