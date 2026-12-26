@@ -92,6 +92,7 @@ export function ActivityDirectory({
               airportCode: null,
               airportCity: null,
               priceFromUsd: product.priceAdultUsd,
+              imageUrl: product.image?.url ?? null,
             }}
             href={`/activity/${encodeURIComponent(product.slug)}`}
             icon={Ticket}

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -210,8 +211,8 @@ export function TourListingBody({
           )}
 
           <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {visible.map((tour) => (
-              <TourCard key={tour.id} tour={tour} />
+            {visible.map((tour, index) => (
+              <TourCard key={tour.id} tour={tour} priority={index === 0} />
             ))}
           </div>
         </section>
@@ -252,14 +253,26 @@ function SidebarLink({
 }
 
 /** House card idiom (see components/site/product-card.tsx). */
-function TourCard({ tour }: { tour: TourSummaryDto }) {
+function TourCard({ tour, priority }: { tour: TourSummaryDto; priority: boolean }) {
   return (
     <Card className="group h-full gap-0 overflow-hidden py-0 transition-[border-color,box-shadow] hover:border-foreground/25 hover:shadow-md">
       <Link href={`/tour-package/${tour.slug}`} className="flex h-full flex-col">
         <div className="relative aspect-video w-full overflow-hidden bg-muted">
-          <div className="flex h-full items-center justify-center text-muted-foreground/50">
-            <MapPinIcon className="size-12" />
-          </div>
+          {tour.imageUrl ? (
+            <Image
+              src={tour.imageUrl}
+              alt={tour.imageAlt ?? tour.name}
+              fill
+              loading={priority ? "eager" : "lazy"}
+              unoptimized
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover transition duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-muted-foreground/50">
+              <MapPinIcon className="size-12" />
+            </div>
+          )}
           {tour.packageTag && (
             <Badge className="absolute left-3 top-3 rounded-full text-[10px] uppercase tracking-wider">
               {tour.packageTag}

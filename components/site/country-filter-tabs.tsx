@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import {
@@ -75,7 +76,17 @@ export function CountryFilterTabs({
               className="group flex w-[62%] shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md sm:w-[calc((100%-32px)/3)] lg:w-[calc((100%-64px)/5)]"
             >
               <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-muted">
-                <PlaneIcon className="size-10 text-muted-foreground/50" />
+                {product.imageUrl ? (
+                  <Image
+                    src={product.imageUrl}
+                    alt=""
+                    fill
+                    unoptimized
+                    className="object-cover transition duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <PlaneIcon className="size-10 text-muted-foreground/50" />
+                )}
                 {product.badge && (
                   <Badge className="absolute top-3 left-3 rounded-full text-[10px] uppercase tracking-wider">
                     {product.badge}

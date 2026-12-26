@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
@@ -21,7 +22,12 @@ const services = [
 
 const filters = ["All", "Arrival", "Departure"];
 
-export function PopularServices() {
+export function PopularServices({
+  images,
+}: {
+  /** Admin-uploaded photo per product slug; cards fall back to a service icon. */
+  images?: Record<string, string | null>;
+}) {
   const [active, setActive] = useState("All");
   const rail = useRef<HTMLDivElement>(null);
   const visible = services.filter(
@@ -84,10 +90,20 @@ export function PopularServices() {
                 className="flex h-full flex-col"
               >
                 <div className="relative flex aspect-[1.55] items-center justify-center overflow-hidden bg-muted">
-                  <ServiceIcon
-                    icon={item.option.photo === "lounge" ? "lounge" : "plane"}
-                    className="size-12 text-muted-foreground/60"
-                  />
+                  {images?.[item.option.slug] ? (
+                    <Image
+                      src={images[item.option.slug]!}
+                      alt=""
+                      fill
+                      unoptimized
+                      className="object-cover transition duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <ServiceIcon
+                      icon={item.option.photo === "lounge" ? "lounge" : "plane"}
+                      className="size-12 text-muted-foreground/60"
+                    />
+                  )}
                   <Badge className="absolute left-3 top-3 rounded-full text-[10px] uppercase tracking-wider">
                     {item.option.label === "Arrival" ? "Arrival" : "Departure"}
                   </Badge>

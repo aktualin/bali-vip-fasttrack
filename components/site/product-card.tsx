@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Plane, type LucideIcon } from "lucide-react";
 
@@ -16,6 +17,8 @@ export interface ProductCardDTO {
   airportCode: string | null;
   airportCity: string | null;
   priceFromUsd: number;
+  /** Admin-uploaded photo; the card falls back to an icon tile without it. */
+  imageUrl: string | null;
 }
 
 export function ProductCard({
@@ -36,9 +39,20 @@ export function ProductCard({
         className="flex h-full flex-col"
       >
         <div className="relative h-40 w-full overflow-hidden bg-muted">
-          <div className="flex h-full items-center justify-center text-muted-foreground/50">
-            <Icon className="size-12" />
-          </div>
+          {product.imageUrl ? (
+            <Image
+              src={product.imageUrl}
+              alt={product.name}
+              fill
+              unoptimized
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover transition duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-muted-foreground/50">
+              <Icon className="size-12" />
+            </div>
+          )}
           {product.badge && (
             <Badge className="absolute left-3 top-3 rounded-full text-[10px] uppercase tracking-wider">
               {product.badge}
