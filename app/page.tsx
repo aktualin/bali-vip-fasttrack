@@ -29,12 +29,19 @@ export default async function HomePage() {
       a.country.localeCompare(b.country) || a.code.localeCompare(b.code),
   );
 
+  // First uploaded photo per product, keyed by slug: the home rail shows the
+  // admin's own product image and falls back to a service icon without one.
+  const serviceImages: Record<string, string | null> = {};
+  for (const product of products) {
+    serviceImages[product.slug] = product.images[0]?.url ?? null;
+  }
+
   return (
     <div className="bg-background pb-[calc(4.5rem+env(safe-area-inset-bottom))] font-sans text-foreground sm:pb-0">
       <SiteHeader />
       <TravelHero airports={airports} />
       <main className="mx-auto max-w-[1232px] px-4 lg:px-7">
-        <PopularServices />
+        <PopularServices images={serviceImages} />
       </main>
       <SiteFooter />
       <MobileBottomBar />

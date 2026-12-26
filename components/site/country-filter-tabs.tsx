@@ -3,12 +3,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PlaneIcon,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/format";
-import { sharedMediaUrl } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
 import type { ProductCardDTO } from "./product-card";
 
@@ -72,14 +75,18 @@ export function CountryFilterTabs({
               href={`/airport/${product.slug}`}
               className="group flex w-[62%] shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md sm:w-[calc((100%-32px)/3)] lg:w-[calc((100%-64px)/5)]"
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-                <Image
-                  src={product.imageUrl || sharedMediaUrl("home/flight.webp")}
-                  alt=""
-                  fill
-                  unoptimized
-                  className="object-cover transition duration-300 group-hover:scale-105"
-                />
+              <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-muted">
+                {product.imageUrl ? (
+                  <Image
+                    src={product.imageUrl}
+                    alt=""
+                    fill
+                    unoptimized
+                    className="object-cover transition duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <PlaneIcon className="size-10 text-muted-foreground/50" />
+                )}
                 {product.badge && (
                   <Badge className="absolute top-3 left-3 rounded-full text-[10px] uppercase tracking-wider">
                     {product.badge}

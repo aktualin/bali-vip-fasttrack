@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { packages } from "@/lib/bali-services";
-import { sharedMediaUrl } from "@/lib/media-url";
+import { ServiceIcon } from "./service-icon";
 
 // Show one option from each service before the remaining variants.
 const featured = packages.filter(
@@ -22,7 +22,12 @@ const services = [
 
 const filters = ["All", "Arrival", "Departure"];
 
-export function PopularServices() {
+export function PopularServices({
+  images,
+}: {
+  /** Admin-uploaded photo per product slug; cards fall back to a service icon. */
+  images?: Record<string, string | null>;
+}) {
   const [active, setActive] = useState("All");
   const rail = useRef<HTMLDivElement>(null);
   const visible = services.filter(
@@ -84,14 +89,21 @@ export function PopularServices() {
                 href={`/airport/${item.option.slug}`}
                 className="flex h-full flex-col"
               >
-                <div className="relative aspect-[1.55] overflow-hidden bg-muted">
-                  <Image
-                    src={sharedMediaUrl(`home/${item.option.photo}.webp`)}
-                    alt=""
-                    fill
-                    unoptimized
-                    className="object-cover transition duration-300 group-hover:scale-105"
-                  />
+                <div className="relative flex aspect-[1.55] items-center justify-center overflow-hidden bg-muted">
+                  {images?.[item.option.slug] ? (
+                    <Image
+                      src={images[item.option.slug]!}
+                      alt=""
+                      fill
+                      unoptimized
+                      className="object-cover transition duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <ServiceIcon
+                      icon={item.option.photo === "lounge" ? "lounge" : "plane"}
+                      className="size-12 text-muted-foreground/60"
+                    />
+                  )}
                   <Badge className="absolute left-3 top-3 rounded-full text-[10px] uppercase tracking-wider">
                     {item.option.label === "Arrival" ? "Arrival" : "Departure"}
                   </Badge>

@@ -2,6 +2,7 @@ import { generateOrderId } from "@/lib/booking-code";
 import { addonCents, serviceCents, usdCents } from "@/lib/booking-pricing";
 import { paymentWindowExpired } from "@/lib/checkout";
 import { getUsdIdrRate, usdToIdr } from "@/lib/fx";
+import { isTransientGatewayError } from "@/lib/payments/config";
 import {
   approveLink,
   createOrder,
@@ -27,12 +28,16 @@ import { catalogScope } from "@/lib/service-scope";
 import { z } from "zod";
 
 /**
- * One checkout workflow, two methods (card embedded + PayPal redirect).
+ * One checkout workflow, two methods (card + PayPal), both hosted redirects.
  *
  * POST { method: "card", amountIdr } | { method: "paypal", amountUsdCents }
- *   card   → Xendit COMPONENTS-mode session (CARDS, IDR); responds {sdkKey} so
- *            the guest fills Xendit's hosted card fields inline on /payments.
+ *   card   → Xendit PAYMENT_LINK session (CARDS, IDR); responds {redirectUrl}
+ *            (hosted checkout link — the guest enters their card on Xendit).
  *   paypal → PayPal Orders v2 (USD); responds {redirectUrl} (approval link).
+ *
+ * Transient gateway-create failures (network/timeout/5xx/429) are retried up
+ * to MAX_CREATE_TRIES with a fresh ledger row per attempt; deterministic
+ * refusals (4xx, payload errors) fail fast.
  *
  * Payment time limit: the guest has 5 minutes from completing the booking form
  * (detailsCompletedAt) to pay. Xendit's session expires_at cannot be < 10 min,
@@ -100,8 +105,8 @@ export async function POST(
       : paypalOrigin(booking.testRates);
   if (!origin)
     return error("Online payment is temporarily unavailable.", 503);
-  // The embedded SDK requires origins to match the browsing origin, which may
-  // differ from APP_URL (a webhook/return host). Derive it from the request.
+  // Return URLs use the browsing origin, which may differ from APP_URL (a
+  // webhook/return host). Derive it from the request.
   const pageOrigin =
     request.headers.get("origin") || new URL(request.url).origin;
 
@@ -171,79 +176,129 @@ export async function POST(
     if (fresh?.status !== "PENDING") return Response.json({ refresh: true });
   }
 
-  // Reserve the unique attempt before contacting the gateway.
-  const orderId = generateOrderId(booking.code, booking.payments.length + 1);
-  const attempt = await prisma
-    .$transaction(async (tx) => {
-      const claimed = await tx.booking.updateMany({
-        where: {
-          id: booking.id,
-          updatedAt: booking.updatedAt,
-          status: "PENDING",
-          detailsCompletedAt: { not: null },
-          payments: { none: { status: { in: ["PENDING", "PAID"] } } },
-        },
-        data: { updatedAt: new Date() },
-      });
-      if (!claimed.count) return null;
-      return tx.payment.create({
-        data: {
-          bookingId: booking.id,
-          provider,
-          orderId,
-          amountUsd: chargeUsdCents / 100,
-        },
-      });
-    })
-    .catch((e) => {
-      if (e.code === "P2002") return null;
-      throw e;
-    });
-  if (!attempt) return error("Booking or payment changed. Please refresh.");
+  // --- Fresh gateway attempt (retried on transient failures) ---------------
+  // Gateway creates are occasionally flaky (network blip, timeout, 5xx).
+  // Deterministic refusals fail fast; transient ones are retried with a FRESH
+  // ledger row per attempt (fresh orderId, quote re-validated against current
+  // booking state) so a session/order that DID get created behind a failed
+  // call is never bound to a different row, and a concurrent add-on edit can
+  // never slip a stale figure through.
+  const MAX_CREATE_TRIES = 3;
+  for (let tries = 0; tries < MAX_CREATE_TRIES; tries++) {
+    const current =
+      tries === 0
+        ? booking
+        : await prisma.booking.findUnique({
+            where: { id: booking.id },
+            include: {
+              product: { select: { category: true } },
+              addons: true,
+            },
+          });
+    if (!current) return error("Booking unavailable.", 404);
+    const freshRecomputed =
+      serviceCents(current.product.category, current, current) +
+      addonCents(current.addons);
+    if (usdCents(current.totalUsd) !== freshRecomputed)
+      return error("The booking total has changed. Refresh before paying.");
+    const attemptUsdCents = pending ? chargeUsdCents : freshRecomputed;
+    const attemptIdr =
+      provider === "XENDIT"
+        ? usdToIdr(attemptUsdCents / 100, (await getUsdIdrRate()).rate)
+        : null;
+    if (
+      provider === "XENDIT" &&
+      parsed.data.method === "card" &&
+      parsed.data.amountIdr !== attemptIdr
+    )
+      return error("The total has changed. Refresh to review the new total.");
 
-  try {
-    if (provider === "XENDIT") {
-      const session = await createCardSession(
-        orderId,
-        chargeIdr!,
-        booking,
-        pageOrigin,
-      );
-      if (session.reference_id !== orderId || session.amount !== chargeIdr)
+    // Reserve the unique attempt before contacting the gateway.
+    const orderId = generateOrderId(
+      booking.code,
+      booking.payments.length + 1 + tries,
+    );
+    const attempt = await prisma
+      .$transaction(async (tx) => {
+        const claimed = await tx.booking.updateMany({
+          where: {
+            id: booking.id,
+            updatedAt: current.updatedAt,
+            status: "PENDING",
+            detailsCompletedAt: { not: null },
+            payments: { none: { status: { in: ["PENDING", "PAID"] } } },
+          },
+          data: { updatedAt: new Date() },
+        });
+        if (!claimed.count) return null;
+        return tx.payment.create({
+          data: {
+            bookingId: booking.id,
+            provider,
+            orderId,
+            amountUsd: attemptUsdCents / 100,
+          },
+        });
+      })
+      .catch((e) => {
+        if (e.code === "P2002") return null;
+        throw e;
+      });
+    if (!attempt) return error("Booking or payment changed. Please refresh.");
+
+    try {
+      if (provider === "XENDIT") {
+        const session = await createCardSession(
+          orderId,
+          attemptIdr!,
+          booking,
+          pageOrigin,
+        );
+        if (
+          session.reference_id !== orderId ||
+          session.amount !== attemptIdr
+        )
+          throw new Error("Payment mismatch");
+        const redirectUrl = checkoutLink(session);
+        const bound = await prisma.payment.updateMany({
+          where: { id: attempt.id, status: "PENDING", sessionId: null },
+          data: { sessionId: session.payment_session_id },
+        });
+        if (bound.count !== 1) {
+          await cancelSession(session.payment_session_id).catch(() => {});
+          return error(BUSY);
+        }
+        return Response.json({ redirectUrl });
+      }
+      const order = await createOrder(orderId, attemptUsdCents, booking);
+      if (!orderMatches(order, orderId, attemptUsdCents))
         throw new Error("Payment mismatch");
-      const redirectUrl = checkoutLink(session);
+      const redirectUrl = approveLink(order);
       const bound = await prisma.payment.updateMany({
         where: { id: attempt.id, status: "PENDING", sessionId: null },
-        data: { sessionId: session.payment_session_id },
+        data: { sessionId: order.id },
       });
-      if (bound.count !== 1) {
-        await cancelSession(session.payment_session_id).catch(() => {});
-        return error(BUSY);
-      }
+      if (bound.count !== 1) return error(BUSY);
       return Response.json({ redirectUrl });
+    } catch (e) {
+      console.error("payment create attempt failed", {
+        provider,
+        orderId,
+        error: e instanceof Error ? e.message : String(e),
+      });
+      await prisma.payment.updateMany({
+        where: { id: attempt.id, status: "PENDING", sessionId: null },
+        data: { status: "FAILED" },
+      });
+      if (!isTransientGatewayError(e)) break;
     }
-    const order = await createOrder(orderId, chargeUsdCents, booking);
-    if (!orderMatches(order, orderId, chargeUsdCents))
-      throw new Error("Payment mismatch");
-    const redirectUrl = approveLink(order);
-    const bound = await prisma.payment.updateMany({
-      where: { id: attempt.id, status: "PENDING", sessionId: null },
-      data: { sessionId: order.id },
-    });
-    if (bound.count !== 1) return error(BUSY);
-    return Response.json({ redirectUrl });
-  } catch {
-    await prisma.payment.updateMany({
-      where: { id: attempt.id, status: "PENDING", sessionId: null },
-      data: { status: "FAILED" },
-    });
-    return error(
-      provider === "XENDIT"
-        ? "Card checkout could not be opened. Please try again."
-        : "PayPal checkout could not be opened. Please try again.",
-      502,
-    );
   }
+  return error(
+    provider === "XENDIT"
+      ? "Card checkout could not be opened. Please try again."
+      : "PayPal checkout could not be opened. Please try again.",
+    502,
+  );
 }
 
 /**

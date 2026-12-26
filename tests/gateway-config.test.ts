@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  isTransientGatewayError,
   paypalCheckoutOrigin,
   paypalLiveMode,
   paypalReturnUrls,
@@ -192,6 +193,42 @@ test("paypal return URLs percent-encode the code", () => {
     urls.cancelUrl,
     "https://shop.example.com/booking/a%20b%2Fc",
   );
+});
+
+test("isTransientGatewayError: network/timeout/5xx/429 retry; 4xx and payload errors do not", () => {
+  // Transient — safe to retry with a fresh attempt row.
+  assert.equal(isTransientGatewayError(new TypeError("fetch failed")), true);
+  assert.equal(
+    isTransientGatewayError(new DOMException("timeout", "TimeoutError")),
+    true,
+  );
+  for (const msg of [
+    "Xendit HTTP 500",
+    "Xendit HTTP 502",
+    "Xendit HTTP 503",
+    "Xendit HTTP 429",
+    "PayPal HTTP 500",
+    "PayPal HTTP 503",
+    "PayPal auth HTTP 503",
+  ]) {
+    assert.equal(isTransientGatewayError(new Error(msg)), true, msg);
+  }
+  // Deterministic — retrying would just repeat the refusal.
+  for (const msg of [
+    "Xendit HTTP 400",
+    "Xendit HTTP 401",
+    "Xendit HTTP 409",
+    "PayPal HTTP 422",
+    "Payment mismatch",
+    "Checkout not configured",
+    "Inactive session",
+    "Unexpected checkout host",
+    "Invalid payment amount",
+  ]) {
+    assert.equal(isTransientGatewayError(new Error(msg)), false, msg);
+  }
+  assert.equal(isTransientGatewayError("not an error"), false);
+  assert.equal(isTransientGatewayError(null), false);
 });
 
 test("paypalLiveMode: only an explicit 'live' (trimmed, any case) is live", () => {

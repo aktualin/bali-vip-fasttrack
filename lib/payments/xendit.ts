@@ -88,7 +88,12 @@ async function requestSession(path: string, payload?: object) {
     cache: "no-store",
     redirect: "error",
   });
-  if (!response.ok) throw new Error("Xendit HTTP " + response.status);
+  if (!response.ok) {
+    // Permanent server-side log: gateway refusals are the one place payment
+    // failures originate, and the body carries Xendit's error_code/message.
+    console.error("xendit api error", response.status, await response.text());
+    throw new Error("Xendit HTTP " + response.status);
+  }
   return sessionSchema.parse(await response.json());
 }
 

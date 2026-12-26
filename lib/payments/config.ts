@@ -29,6 +29,22 @@ export function paypalLiveMode(mode?: string | null): boolean {
   return mode?.trim().toLowerCase() === "live";
 }
 
+/**
+ * Whether a gateway-create failure is worth another attempt: the call never
+ * got a deterministic refusal (network failure, timeout, 5xx, rate limit).
+ * Deterministic rejections (4xx, payload/identity errors) must NOT be retried
+ * — the gateway's answer won't change. Each retry reserves its own ledger row
+ * with a fresh orderId, so a session/order that DID get created behind a
+ * failed call is never bound to a different row.
+ */
+export function isTransientGatewayError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === "TimeoutError")
+    return true; // AbortSignal.timeout
+  if (error instanceof TypeError) return true; // fetch network failure
+  const message = error instanceof Error ? error.message : "";
+  return /^(Xendit|PayPal( auth)?) HTTP (5\d\d|429)$/.test(message);
+}
+
 /** Public https origin with no embedded credentials, or null. */
 function publicHttpsOrigin(appUrl?: string | null): string | null {
   const url = appUrl?.trim();

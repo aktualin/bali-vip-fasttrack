@@ -172,7 +172,11 @@ async function request(
     cache: "no-store",
     redirect: "error",
   });
-  if (!response.ok) throw new Error("PayPal HTTP " + response.status);
+  if (!response.ok) {
+    // Permanent server-side log: the body carries PayPal's error name/message.
+    console.error("paypal api error", response.status, await response.text());
+    throw new Error("PayPal HTTP " + response.status);
+  }
   return response.json();
 }
 

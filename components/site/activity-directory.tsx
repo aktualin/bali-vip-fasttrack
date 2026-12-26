@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Ticket } from "lucide-react";
 
 import { ProductCard } from "@/components/site/product-card";
 import { InfiniteScroll } from "@/components/site/infinite-scroll";
@@ -94,6 +95,7 @@ export function ActivityDirectory({
               imageUrl: product.image?.url ?? null,
             }}
             href={`/activity/${encodeURIComponent(product.slug)}`}
+            icon={Ticket}
           />
         ))}
       </div>

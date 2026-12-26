@@ -280,7 +280,7 @@ function TourCard({ tour, priority }: { tour: TourSummaryDto; priority: boolean 
           )}
           <Badge
             variant="secondary"
-            className="absolute bottom-3 left-3 gap-1 rounded-full bg-black/50 text-white backdrop-blur-sm"
+            className="absolute bottom-3 left-3 gap-1 rounded-full"
           >
             <MapPinIcon />
             {tour.destination}

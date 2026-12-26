@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Plane } from "lucide-react";
+import { ArrowRight, Plane, type LucideIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -17,16 +17,20 @@ export interface ProductCardDTO {
   airportCode: string | null;
   airportCity: string | null;
   priceFromUsd: number;
+  /** Admin-uploaded photo; the card falls back to an icon tile without it. */
   imageUrl: string | null;
 }
 
 export function ProductCard({
   product,
   href,
+  icon: Icon = Plane,
 }: {
   product: ProductCardDTO;
   /** Optional override, e.g. to carry search params through to the product. */
   href?: string;
+  /** Leading visual — the card shows an icon tile instead of a photo. */
+  icon?: LucideIcon;
 }) {
   return (
     <Card className="group h-full gap-0 overflow-hidden py-0 transition-[border-color,box-shadow] hover:border-foreground/25 hover:shadow-md">
@@ -46,7 +50,7 @@ export function ProductCard({
             />
           ) : (
             <div className="flex h-full items-center justify-center text-muted-foreground/50">
-              <Plane className="size-12" />
+              <Icon className="size-12" />
             </div>
           )}
           {product.badge && (

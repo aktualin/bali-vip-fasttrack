@@ -219,7 +219,7 @@ export function SearchPanel({
         </button>
       </div>
 
-      <Card className="rounded-3xl bg-card px-4 pt-12 pb-5 shadow-2xl sm:px-8 sm:pb-6 lg:px-10">
+      <Card className="rounded-3xl bg-card px-4 pt-12 pb-5 shadow-md ring-1 ring-foreground/10 sm:px-8 sm:pb-6 lg:px-10">
         {category === "airport" ? (
           <>
             {/* Option row: passenger selector with icon + chevron, divider,
