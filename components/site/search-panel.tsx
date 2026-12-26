@@ -130,6 +130,8 @@ export function SearchPanel({
   const [category, setCategory] = useState<CategoryKey>("airport");
   const [airport, setAirport] = useState(defaults?.airport ?? "");
   const [airportOpen, setAirportOpen] = useState(false);
+  const [airportUp, setAirportUp] = useState(false);
+  const [airportQuery, setAirportQuery] = useState("");
   const [dateTime, setDateTime] = useState(defaults?.date ?? "");
   const [counts, setCounts] = useState<PassengerCounts>({
     adults: defaults?.adults ?? 1,
@@ -170,6 +172,24 @@ export function SearchPanel({
   }
 
   const activeCategory = categories.find((item) => item.key === category);
+
+  // Airport picker search — matches code, city, name, or country.
+  const airportNeedle = airportQuery.trim().toLowerCase();
+  const filteredAirportGroups = groups
+    .map((group) =>
+      !airportNeedle
+        ? group
+        : {
+            country: group.country,
+            items: group.items.filter((option) =>
+              [option.code, option.city, option.name, group.country]
+                .join(" ")
+                .toLowerCase()
+                .includes(airportNeedle),
+            ),
+          },
+    )
+    .filter((group) => group.items.length > 0);
 
   return (
     <div className="relative">
@@ -288,7 +308,19 @@ export function SearchPanel({
                     type="button"
                     aria-haspopup="listbox"
                     aria-expanded={airportOpen}
-                    onClick={() => setAirportOpen((open) => !open)}
+                    onClick={(event) => {
+                      // Read the rect synchronously: React clears
+                      // currentTarget before the state updater runs.
+                      const rect = (
+                        event.currentTarget as HTMLElement
+                      ).getBoundingClientRect();
+                      const below = window.innerHeight - rect.bottom;
+                      setAirportUp(below < 340 && rect.top > below);
+                      setAirportOpen((open) => {
+                        if (!open) setAirportQuery("");
+                        return !open;
+                      });
+                    }}
                     className="flex min-w-0 flex-1 cursor-pointer flex-col items-start justify-center py-0.5 text-left"
                   >
                     <span className={fieldCaption}>Airport</span>
@@ -325,8 +357,21 @@ export function SearchPanel({
                   <div
                     role="listbox"
                     aria-label="Airport"
-                    className="absolute inset-x-0 z-30 mt-2 max-h-80 overflow-auto rounded-2xl bg-popover py-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10"
+                    className={cn(
+                      "absolute left-0 z-30 max-h-80 w-[min(360px,calc(100vw-2.5rem))] overflow-auto rounded-2xl bg-popover py-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10",
+                      airportUp ? "bottom-full mb-2" : "top-full mt-2",
+                    )}
                   >
+                    <div className="p-1.5">
+                      <input
+                        value={airportQuery}
+                        onChange={(event) => setAirportQuery(event.target.value)}
+                        onKeyDown={(event) => event.key === "Escape" && setAirportOpen(false)}
+                        placeholder="Search airport, city or country…"
+                        aria-label="Search airport"
+                        className="w-full rounded-xl bg-muted/60 px-3 py-2 text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground focus:bg-muted"
+                      />
+                    </div>
                     <button
                       type="button"
                       role="option"
@@ -344,7 +389,12 @@ export function SearchPanel({
                     >
                       List All
                     </button>
-                    {groups.map((group) => (
+                    {filteredAirportGroups.length === 0 && (
+                      <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                        No airport matches “{airportQuery.trim()}”
+                      </p>
+                    )}
+                    {filteredAirportGroups.map((group) => (
                       <div key={group.country}>
                         <p className="bg-muted/60 px-3 py-1.5 text-xs font-semibold text-muted-foreground">
                           {group.country}

@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 import { CalendarDays, Car, MapPin, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { SearchableSelect } from "@/components/searchable-select";
 import { Label } from "@/components/ui/label";
 import type { CarCityOption } from "@/lib/cars";
 import { RENTAL_TIME_OPTIONS } from "@/lib/rental-times";
@@ -27,6 +28,9 @@ const fieldClass =
 const bareControlClass =
   "min-w-0 flex-1 border-0 bg-transparent px-0 text-[15px] font-semibold text-foreground shadow-none outline-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent";
 const labelCls = "text-center text-sm text-foreground";
+// Time trigger dressed as the hero field's bare inline control.
+const bareTimeTrigger =
+  "h-auto border-0 bg-transparent py-0 pl-2 pr-1 text-[15px] font-semibold focus-visible:ring-0 dark:bg-transparent";
 
 /**
  * Tiket.com-style car-rental search form for the home hero (reference
@@ -213,16 +217,17 @@ export function CarRentalSearch({
             className={`${bareControlClass} py-3`}
           />
           <span aria-hidden className="h-6 w-px bg-border" />
-          <select
+          <SearchableSelect
             value={ft}
-            onChange={(event) => setFt(event.target.value)}
-            aria-label="Pickup time"
-            className="cursor-pointer appearance-none bg-transparent py-3 pl-2 pr-1 text-[15px] font-semibold text-foreground outline-none"
-          >
-            {RENTAL_TIME_OPTIONS.map((time) => (
-              <option key={time}>{time}</option>
-            ))}
-          </select>
+            onChange={setFt}
+            options={RENTAL_TIME_OPTIONS.map((time) => ({
+              value: time,
+              label: time,
+            }))}
+            searchPlaceholder="Type a time, e.g. 10"
+            ariaLabel="Pickup time"
+            triggerClassName={bareTimeTrigger}
+          />
         </div>
       </div>
 
@@ -243,16 +248,17 @@ export function CarRentalSearch({
             className={`${bareControlClass} py-3`}
           />
           <span aria-hidden className="h-6 w-px bg-border" />
-          <select
+          <SearchableSelect
             value={rt}
-            onChange={(event) => setRt(event.target.value)}
-            aria-label="Return time"
-            className="cursor-pointer appearance-none bg-transparent py-3 pl-2 pr-1 text-[15px] font-semibold text-foreground outline-none"
-          >
-            {RENTAL_TIME_OPTIONS.map((time) => (
-              <option key={time}>{time}</option>
-            ))}
-          </select>
+            onChange={setRt}
+            options={RENTAL_TIME_OPTIONS.map((time) => ({
+              value: time,
+              label: time,
+            }))}
+            searchPlaceholder="Type a time, e.g. 10"
+            ariaLabel="Return time"
+            triggerClassName={bareTimeTrigger}
+          />
         </div>
       </div>
 

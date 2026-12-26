@@ -12,6 +12,7 @@ import {
   type AddonFormState,
 } from "@/app/admin/(panel)/products/actions";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
+import { SearchableSelect } from "@/components/searchable-select";
 import type { AdminAddonMasterItem } from "@/lib/admin-data";
 import { formatUsd } from "@/lib/format";
 
@@ -57,10 +58,16 @@ function QuickCreateForm({ productId }: { productId: string }) {
       </div>
       <label className={smallLabel}>
         Applies
-        <select name="pricing" defaultValue="PER_BOOKING" className={`mt-1 w-full ${inputClass}`}>
-          <option value="PER_BOOKING">Per booking</option>
-          <option value="PER_PERSON">Per passenger</option>
-        </select>
+        <SearchableSelect
+          name="pricing"
+          defaultValue="PER_BOOKING"
+          options={[
+            { value: "PER_BOOKING", label: "Per booking" },
+            { value: "PER_PERSON", label: "Per passenger" },
+          ]}
+          ariaLabel="Applies"
+          className="mt-1 w-full"
+        />
       </label>
       <label className={smallLabel}>
         Group (optional)
@@ -68,10 +75,16 @@ function QuickCreateForm({ productId }: { productId: string }) {
       </label>
       <label className={smallLabel}>
         Selection rule for the group
-        <select name="selectMode" defaultValue="MULTIPLE" className={`mt-1 w-full ${inputClass}`}>
-          <option value="MULTIPLE">Multiple services</option>
-          <option value="SINGLE">Single service</option>
-        </select>
+        <SearchableSelect
+          name="selectMode"
+          defaultValue="MULTIPLE"
+          options={[
+            { value: "MULTIPLE", label: "Multiple services" },
+            { value: "SINGLE", label: "Single service" },
+          ]}
+          ariaLabel="Selection rule"
+          className="mt-1 w-full"
+        />
       </label>
       <label className={smallLabel}>
         Order
@@ -234,21 +247,21 @@ export function ProductAddonAttach({
           <span className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
             Paste from master
           </span>
-          <select
+          <SearchableSelect
             value={picked}
-            onChange={(event) => setPicked(event.target.value)}
-            className={`w-72 ${inputClass}`}
-          >
-            <option value="">— choose an add-on —</option>
-            {candidates.map((master) => (
-              <option key={master.id} value={master.id}>
-                {master.groupName ? `[${master.groupName}] ` : ""}
-                {master.name} · {formatUsd(master.priceUsd)} ·{" "}
-                {master.pricing === "PER_PERSON" ? "per pax" : "per booking"} ·{" "}
-                {master.linkedProducts} product{master.linkedProducts === 1 ? "" : "s"}
-              </option>
-            ))}
-          </select>
+            onChange={setPicked}
+            placeholder="— choose an add-on —"
+            searchPlaceholder="Search name or group…"
+            ariaLabel="Paste from master"
+            className="w-72"
+            options={[
+              { value: "", label: "— choose an add-on —" },
+              ...candidates.map((master) => ({
+                value: master.id,
+                label: `${master.groupName ? `[${master.groupName}] ` : ""}${master.name} · ${formatUsd(master.priceUsd)} · ${master.pricing === "PER_PERSON" ? "per pax" : "per booking"} · ${master.linkedProducts} product${master.linkedProducts === 1 ? "" : "s"}`,
+              })),
+            ]}
+          />
           <button type="button" onClick={attach} disabled={!picked || busy} className="primary-action">
             Attach
           </button>

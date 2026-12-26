@@ -5,6 +5,7 @@ import { useState } from "react";
 import { MapPinIcon, SearchIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { SearchableSelect } from "@/components/searchable-select";
 import { RENTAL_TIME_OPTIONS } from "@/lib/rental-times";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,9 @@ const cellClass =
 const labelClass = "text-xs font-medium text-muted-foreground";
 const controlClass =
   "w-full bg-transparent text-sm font-semibold text-foreground outline-none";
+// SearchableSelect trigger dressed as the strip's bare inline control.
+const bareTrigger =
+  "h-7 border-0 bg-transparent px-0 text-sm font-semibold focus-visible:ring-0 dark:bg-transparent";
 
 /**
  * Results-page search strip (reference design): Location / Start of Use /
@@ -108,16 +112,17 @@ export function CarSearchBar({
 
       <label className={cn(cellClass, "min-w-[92px] flex-[0.6]")}>
         <span className={labelClass}>Pickup Time</span>
-        <select
+        <SearchableSelect
           value={ft}
-          onChange={(event) => setFt(event.target.value)}
-          aria-label="Pickup time"
-          className={cn(controlClass, "cursor-pointer")}
-        >
-          {RENTAL_TIME_OPTIONS.map((time) => (
-            <option key={time}>{time}</option>
-          ))}
-        </select>
+          onChange={setFt}
+          options={RENTAL_TIME_OPTIONS.map((time) => ({
+            value: time,
+            label: time,
+          }))}
+          searchPlaceholder="Type a time, e.g. 10"
+          ariaLabel="Pickup time"
+          triggerClassName={bareTrigger}
+        />
       </label>
 
       <label className={cellClass}>
@@ -134,29 +139,31 @@ export function CarSearchBar({
 
       <label className={cn(cellClass, "min-w-[92px] flex-[0.6]")}>
         <span className={labelClass}>Return Time</span>
-        <select
+        <SearchableSelect
           value={rt}
-          onChange={(event) => setRt(event.target.value)}
-          aria-label="Return time"
-          className={cn(controlClass, "cursor-pointer")}
-        >
-          {RENTAL_TIME_OPTIONS.map((time) => (
-            <option key={time}>{time}</option>
-          ))}
-        </select>
+          onChange={setRt}
+          options={RENTAL_TIME_OPTIONS.map((time) => ({
+            value: time,
+            label: time,
+          }))}
+          searchPlaceholder="Type a time, e.g. 10"
+          ariaLabel="Return time"
+          triggerClassName={bareTrigger}
+        />
       </label>
 
       <label className={cn(cellClass, "min-w-[120px] flex-[0.8]")}>
         <span className={labelClass}>Driver</span>
-        <select
+        <SearchableSelect
           value={driver}
-          onChange={(event) => setDriver(event.target.value as "with" | "self")}
-          aria-label="Driver option"
-          className={cn(controlClass, "cursor-pointer")}
-        >
-          <option value="with">With Driver</option>
-          <option value="self">Self-drive</option>
-        </select>
+          onChange={(next) => setDriver(next === "self" ? "self" : "with")}
+          options={[
+            { value: "with", label: "With Driver" },
+            { value: "self", label: "Self-drive" },
+          ]}
+          ariaLabel="Driver option"
+          triggerClassName={bareTrigger}
+        />
       </label>
 
       <Button
