@@ -9,7 +9,12 @@ import {
   getAdminAddonGroupNames,
   getAdminAddonMasters,
 } from "@/lib/admin-data";
-import { ADMIN_PER_PAGE, parsePage } from "@/lib/pagination";
+import {
+  adminTableQuery,
+  parsePage,
+  parseParam,
+  parsePerPage,
+} from "@/lib/pagination";
 
 interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -38,18 +43,24 @@ async function MasterList({ searchParams }: Props) {
   await requireAdmin();
   const params = await searchParams;
   const page = parsePage(params.page);
-  const groupName = typeof params.group === "string" ? params.group : undefined;
-  const search = typeof params.q === "string" ? params.q.trim().slice(0, 80) : undefined;
+  const perPage = parsePerPage(params.perPage);
+  const groupName = parseParam(params.group);
+  const search = parseParam(params.q)?.slice(0, 80);
   const active =
     params.active === "active" || params.active === "inactive" ? params.active : "all";
   const editId = typeof params.edit === "string" ? params.edit : undefined;
   const mode = editId ? "edit" : params.new === "1" ? "new" : "none";
 
   const [{ items, total }, groups] = await Promise.all([
-    getAdminAddonMasters({ page, perPage: ADMIN_PER_PAGE }, { groupName, search, active }),
+    getAdminAddonMasters({ page, perPage }, { groupName, search, active }),
     getAdminAddonGroupNames(),
   ]);
   const editing = mode === "edit" ? items.find((item) => item.id === editId) ?? null : null;
+  const query = adminTableQuery(perPage, {
+    group: groupName,
+    q: search,
+    active: active === "all" ? undefined : active,
+  });
 
   return (
     <div className="space-y-6">
@@ -64,18 +75,15 @@ async function MasterList({ searchParams }: Props) {
         editing={editing}
         mode={editing ? "edit" : mode}
         filters={{ groupName, search, active }}
+        query={query}
       />
 
       <AdminPagination
         page={page}
-        perPage={ADMIN_PER_PAGE}
+        perPage={perPage}
         total={total}
         pathname="/admin/add-ons"
-        query={{
-          group: groupName,
-          q: search,
-          active: active === "all" ? undefined : active,
-        }}
+        query={query}
         unitLabel="masters"
       />
     </div>

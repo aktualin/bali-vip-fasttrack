@@ -17,9 +17,16 @@ import {
 } from "@/components/ui/table";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminBookings } from "@/lib/admin-data";
+import { TableSearch } from "@/components/admin/table-controls";
 import type { BookingStatus } from "@/lib/generated/prisma/enums";
 import { formatDateTime, formatUsd, passengerBreakdown } from "@/lib/format";
-import { ADMIN_PER_PAGE, parsePage } from "@/lib/pagination";
+import {
+  adminTableQuery,
+  pageHref,
+  parsePage,
+  parseParam,
+  parsePerPage,
+} from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 const STATUS_TABS: { value: BookingStatus | "ALL"; label: string }[] = [
@@ -61,17 +68,31 @@ async function BookingsList({ searchParams }: Props) {
     ? (statusParam as BookingStatus | "ALL")
     : "ALL";
   const page = parsePage(params.page);
+  const perPage = parsePerPage(params.perPage);
+  const search = parseParam(params.q)?.slice(0, 80);
 
   const { items: bookings, total } = await getAdminBookings(
     status === "ALL" ? undefined : status,
-    { page, perPage: ADMIN_PER_PAGE },
+    { page, perPage, search },
   );
+
+  const query = adminTableQuery(perPage, {
+    status: status === "ALL" ? undefined : status,
+    q: search,
+  });
 
   return (
     <>
       <AdminPageHeader
         title="Bookings"
         description="Guest bookings across all products."
+      />
+
+      <TableSearch
+        pathname="/admin/bookings"
+        query={query}
+        value={search ?? ""}
+        placeholder="Search code, service, guest name or email…"
       />
 
       {/* Image-1 style tab strip (link-based — server components, no JS). */}
@@ -81,11 +102,13 @@ async function BookingsList({ searchParams }: Props) {
           return (
             <Link
               key={tab.value}
-              href={
-                tab.value === "ALL"
-                  ? "/admin/bookings"
-                  : `/admin/bookings?status=${tab.value}`
-              }
+              href={pageHref(
+                "/admin/bookings",
+                adminTableQuery(perPage, {
+                  status: tab.value === "ALL" ? undefined : tab.value,
+                  q: search,
+                }),
+              )}
               className={cn(
                 "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
                 active
@@ -170,7 +193,9 @@ async function BookingsList({ searchParams }: Props) {
                   colSpan={9}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
-                  No bookings with this status.
+                  {search
+                    ? "No bookings match your search."
+                    : "No bookings with this status."}
                 </TableCell>
               </TableRow>
             )}
@@ -180,10 +205,10 @@ async function BookingsList({ searchParams }: Props) {
 
       <AdminPagination
         page={page}
-        perPage={ADMIN_PER_PAGE}
+        perPage={perPage}
         total={total}
         pathname="/admin/bookings"
-        query={{ status: status === "ALL" ? undefined : status }}
+        query={query}
         unitLabel="bookings"
       />
     </>

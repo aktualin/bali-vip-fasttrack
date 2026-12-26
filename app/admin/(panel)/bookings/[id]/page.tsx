@@ -5,8 +5,10 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
+import { AdminPagination } from "@/components/admin/pagination";
 import { BookingStatusActions } from "@/components/admin/booking-status-actions";
 import { AdminPageHeader } from "@/components/admin/page-header";
+import { TableSearch } from "@/components/admin/table-controls";
 import { StatusBadge } from "@/components/site/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,11 +28,18 @@ import {
 } from "@/components/ui/table";
 import { allowedStatuses } from "../actions";
 import { requireAdmin } from "@/lib/auth-guard";
-import { getAdminBooking } from "@/lib/admin-data";
+import { getAdminBooking, getBookingPayments } from "@/lib/admin-data";
 import { formatDateTime, formatUsd } from "@/lib/format";
+import {
+  adminTableQuery,
+  parsePage,
+  parseParam,
+  parsePerPage,
+} from "@/lib/pagination";
 
 interface Props {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export default function AdminBookingDetailPage(props: Props) {
@@ -44,7 +53,7 @@ export default function AdminBookingDetailPage(props: Props) {
           </>
         }
       >
-        <BookingDetail params={props.params} />
+        <BookingDetail params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </div>
   );
@@ -59,7 +68,7 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
-async function BookingDetail({ params }: Props) {
+async function BookingDetail({ params, searchParams }: Props) {
   await requireAdmin();
   const { id } = await params;
   const booking = await getAdminBooking(id);
@@ -166,47 +175,13 @@ async function BookingDetail({ params }: Props) {
             </CardContent>
           </Card>
 
-          <Card className="py-0">
-            <CardHeader className="flex-row items-center justify-between border-b py-3.5">
-              <CardTitle className="text-sm font-semibold">Payments</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {booking.payments.length === 0 ? (
-                <p className="px-5 py-4 text-sm text-muted-foreground">
-                  No payment attempts yet.
-                </p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Order</TableHead>
-                      <TableHead>Provider</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {booking.payments.map((payment) => (
-                      <TableRow key={payment.id}>
-                        <TableCell className="font-mono text-xs">
-                          {payment.orderId}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {payment.provider}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap font-medium">
-                          {formatUsd(Number(payment.amountUsd))}
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge value={payment.status} kind="payment" />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+          {/* Own Suspense: this card reads the payment list's ?q=/?perPage= params. */}
+          <Suspense fallback={<Skeleton className="h-52 rounded-xl" />}>
+            <PaymentsCard
+              bookingId={booking.id}
+              searchParams={searchParams}
+            />
+          </Suspense>
         </div>
 
         <div className="space-y-6">
@@ -284,5 +259,91 @@ async function BookingDetail({ params }: Props) {
         </div>
       </div>
     </>
+  );
+}
+
+async function PaymentsCard({
+  bookingId,
+  searchParams,
+}: {
+  bookingId: string;
+  searchParams: Props["searchParams"];
+}) {
+  await requireAdmin();
+  const params = await searchParams;
+  const page = parsePage(params.page);
+  const perPage = parsePerPage(params.perPage);
+  const search = parseParam(params.q)?.slice(0, 80);
+  const pathname = `/admin/bookings/${bookingId}`;
+  const query = adminTableQuery(perPage, { q: search });
+
+  const { items: payments, total } = await getBookingPayments(bookingId, {
+    page,
+    perPage,
+    search,
+  });
+
+  return (
+    <div className="space-y-3">
+      <Card className="py-0">
+        <CardHeader className="flex-row items-center justify-between gap-3 border-b py-3.5">
+          <CardTitle className="text-sm font-semibold">Payments</CardTitle>
+          <TableSearch
+            pathname={pathname}
+            query={query}
+            value={search ?? ""}
+            placeholder="Search order id…"
+            className="w-56 sm:w-64"
+          />
+        </CardHeader>
+        <CardContent className="p-0">
+          {payments.length === 0 ? (
+            <p className="px-5 py-4 text-sm text-muted-foreground">
+              {search
+                ? "No payment attempts match your search."
+                : "No payment attempts yet."}
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Order</TableHead>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {payments.map((payment) => (
+                  <TableRow key={payment.id}>
+                    <TableCell className="font-mono text-xs">
+                      {payment.orderId}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {payment.provider}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap font-medium">
+                      {formatUsd(Number(payment.amountUsd))}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge value={payment.status} kind="payment" />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <AdminPagination
+        page={page}
+        perPage={perPage}
+        total={total}
+        pathname={pathname}
+        query={query}
+        unitLabel="payment attempts"
+      />
+    </div>
   );
 }

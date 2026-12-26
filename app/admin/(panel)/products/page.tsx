@@ -19,8 +19,14 @@ import {
 } from "@/components/ui/table";
 import { requireAdmin } from "@/lib/auth-guard";
 import { getAdminProducts } from "@/lib/admin-data";
+import { TableSearch } from "@/components/admin/table-controls";
 import { formatUsd, humanizeEnum } from "@/lib/format";
-import { ADMIN_PER_PAGE, parsePage } from "@/lib/pagination";
+import {
+  adminTableQuery,
+  parsePage,
+  parseParam,
+  parsePerPage,
+} from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -48,9 +54,13 @@ async function ProductsList({ searchParams }: Props) {
   await requireAdmin();
   const params = await searchParams;
   const page = parsePage(params.page);
+  const perPage = parsePerPage(params.perPage);
+  const search = parseParam(params.q)?.slice(0, 80);
+  const query = adminTableQuery(perPage, { q: search });
   const { items: products, total } = await getAdminProducts({
     page,
-    perPage: ADMIN_PER_PAGE,
+    perPage,
+    search,
   });
 
   return (
@@ -65,6 +75,13 @@ async function ProductsList({ searchParams }: Props) {
             </Link>
           </Button>
         }
+      />
+
+      <TableSearch
+        pathname="/admin/products"
+        query={query}
+        value={search ?? ""}
+        placeholder="Search product name or slug…"
       />
 
       <Card className="py-0">
@@ -151,7 +168,9 @@ async function ProductsList({ searchParams }: Props) {
                   colSpan={6}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
-                  No products yet — create your first service.
+                  {search
+                    ? "No products match your search."
+                    : "No products yet — create your first service."}
                 </TableCell>
               </TableRow>
             )}
@@ -161,9 +180,10 @@ async function ProductsList({ searchParams }: Props) {
 
       <AdminPagination
         page={page}
-        perPage={ADMIN_PER_PAGE}
+        perPage={perPage}
         total={total}
         pathname="/admin/products"
+        query={query}
         unitLabel="products"
       />
     </>

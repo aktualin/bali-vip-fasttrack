@@ -29,7 +29,24 @@ export const PER_PAGE = 12;
  */
 export const ADMIN_PER_PAGE = 5;
 
+/** Rows-per-page choices for the admin table size selector (5 is the default). */
+export const ADMIN_PAGE_SIZES: readonly number[] = [5, 10, 20, 30, 50, 100];
+
 export type SearchParamValue = string | string[] | undefined;
+
+/** First value of a search param as a trimmed string; empty/absent → undefined. */
+export function parseParam(value: SearchParamValue): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+/** Parse a `?perPage=` search param; only ADMIN_PAGE_SIZES are accepted, else default. */
+export function parsePerPage(value: SearchParamValue): number {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const parsed = Number.parseInt(raw ?? "", 10);
+  return ADMIN_PAGE_SIZES.includes(parsed) ? parsed : ADMIN_PER_PAGE;
+}
 
 /** Parse a `?page=` search param into a 1-based page number; invalid → 1. */
 export function parsePage(value: SearchParamValue): number {
@@ -41,6 +58,11 @@ export function parsePage(value: SearchParamValue): number {
 /** Number of pages needed for `total` items; always at least 1. */
 export function getPageCount(total: number, perPage: number): number {
   return Math.max(1, Math.ceil(total / perPage));
+}
+
+/** Clamp a requested page into 1..last-page for the given total/size. */
+export function clampPage(page: number, total: number, perPage: number): number {
+  return Math.min(Math.max(1, page), getPageCount(total, perPage));
 }
 
 /** Prisma `skip`/`take` for a 1-based page. */
@@ -81,6 +103,21 @@ export function pageItems(
     items.push(page);
   }
   return items;
+}
+
+/**
+ * Query bag for admin table links (tabs, pagination, filter islands): keeps
+ * `extra` params and only writes `perPage` when it differs from the default,
+ * so canonical URLs stay clean. Falsy extras are dropped by pageHref anyway.
+ */
+export function adminTableQuery(
+  perPage: number,
+  extra: Record<string, SearchParamValue> = {},
+): Record<string, SearchParamValue> {
+  return {
+    ...extra,
+    perPage: perPage === ADMIN_PER_PAGE ? undefined : String(perPage),
+  };
 }
 
 /**

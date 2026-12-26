@@ -46,7 +46,8 @@ Unit suite: `npm test` (`tsx --test tests/*.test.ts` — node:test, pure logic, 
 
 ## Admin panel specifics
 
-- `lib/pagination.ts`: `PER_PAGE = 12` is the PUBLIC contract (activities/cars/infinite-scroll). `ADMIN_PER_PAGE = 5` is separate — use it for every `/admin` table (bookings, products, add-ons, dashboard recent list). Do NOT change PER_PAGE for admin needs.
+- `lib/pagination.ts`: `PER_PAGE = 12` is the PUBLIC contract (activities/cars/infinite-scroll). `ADMIN_PER_PAGE = 5` is separate — the DEFAULT for every `/admin` table; `ADMIN_PAGE_SIZES` (5/10/20/30/50/100) feeds the rows-per-page selector. Do NOT change PER_PAGE for admin needs.
+- **Every admin table** (bookings, products, add-ons, admins, dashboard recent list, booking-detail payments) has live search + page size via URL contract `?q=`/`?perPage=`/`?page=`: islands in `components/admin/table-controls.tsx` (`TableSearch` 300ms debounce → `router.push`; `FilterSelect`/`PageSizeSelect` — Radix, URL widgets only, never inside server-action forms) receive values as PROPS (never read searchParams themselves — cacheComponents). Server side: `parsePerPage`/`parseParam`/`adminTableQuery` + Prisma `contains … mode:"insensitive"` in `lib/admin-data.ts`; `AdminPagination` renders the size selector in its footer and preserves the query bag on every link.
 - `/admin/add-ons` (page.tsx + `components/admin/addons-panel.tsx`) is a cross-product add-on CRUD with category/product/status filters; it reuses the product-page `saveAddon`/`deleteAddon` server actions (bound to the selected product; product is pinned on edit). Per-product `AddonManager` remains on the product editor.
 - Dashboard (`/admin`) renders Recharts (client, `components/admin/charts.tsx`) from plain pre-bucketed props computed in `lib/admin-data.ts` `getAdminCharts()` — Decimal→Number before the RSC boundary.
 

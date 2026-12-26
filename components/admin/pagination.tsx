@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { PageSizeSelect } from "@/components/admin/table-controls";
 import {
   Pagination,
   PaginationContent,
@@ -7,6 +8,7 @@ import {
   PaginationLink,
 } from "@/components/ui/pagination";
 import {
+  clampPage,
   getPageCount,
   getRange,
   pageHref,
@@ -64,20 +66,24 @@ export function AdminPagination({
   if (total <= 0) return null;
 
   const pages = getPageCount(total, perPage);
-  const current = Math.min(Math.max(1, page), pages);
+  const current = clampPage(page, total, perPage);
   const { from, to } = getRange(current, perPage, total);
   const hrefFor = (target: number) => pageHref(pathname, query, target);
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-xs text-muted-foreground">
-        Showing{" "}
-        <span className="font-semibold text-foreground">
-          {from}–{to}
-        </span>{" "}
-        of <span className="font-semibold text-foreground">{total}</span>{" "}
-        {unitLabel}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-xs text-muted-foreground">
+          Showing{" "}
+          <span className="font-semibold text-foreground">
+            {from}–{to}
+          </span>{" "}
+          of <span className="font-semibold text-foreground">{total}</span>{" "}
+          {unitLabel}
+        </p>
+        {/* shadcn data-table convention: rows-per-page lives in the footer. */}
+        <PageSizeSelect pathname={pathname} query={query ?? {}} perPage={perPage} />
+      </div>
 
       {pages > 1 && (
         <Pagination className="mx-0 w-auto">

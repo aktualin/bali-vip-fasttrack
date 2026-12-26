@@ -15,6 +15,8 @@ import {
   TopProductsChart,
 } from "@/components/admin/charts";
 import { AdminPageHeader } from "@/components/admin/page-header";
+import { AdminPagination } from "@/components/admin/pagination";
+import { TableSearch } from "@/components/admin/table-controls";
 import { StatusBadge } from "@/components/site/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,12 +36,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { requireAdmin } from "@/lib/auth-guard";
-import { getAdminCharts, getAdminStats, getRecentBookings } from "@/lib/admin-data";
+import { getAdminBookings, getAdminCharts, getAdminStats } from "@/lib/admin-data";
 import { formatDateTime, formatUsd, passengerBreakdown } from "@/lib/format";
-import { ADMIN_PER_PAGE } from "@/lib/pagination";
+import {
+  adminTableQuery,
+  parsePage,
+  parseParam,
+  parsePerPage,
+} from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
-export default function AdminPage() {
+interface Props {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default function AdminPage(props: Props) {
   // Session + DB reads stream in behind a <Suspense> boundary (cacheComponents).
   return (
     <div className="space-y-6">
@@ -55,7 +66,7 @@ export default function AdminPage() {
           </div>
         }
       >
-        <Dashboard />
+        <Dashboard searchParams={props.searchParams} />
       </Suspense>
     </div>
   );
@@ -94,13 +105,12 @@ function StatTile({ card }: { card: StatCard }) {
   );
 }
 
-async function Dashboard() {
+async function Dashboard({ searchParams }: Props) {
   // Authoritative admin check — redirects to /admin/_/signin when unauthenticated.
   const session = await requireAdmin();
-  const [stats, charts, recentBookings] = await Promise.all([
+  const [stats, charts] = await Promise.all([
     getAdminStats(),
     getAdminCharts(),
-    getRecentBookings(ADMIN_PER_PAGE),
   ]);
 
   const statCards: StatCard[] = [
@@ -161,17 +171,60 @@ async function Dashboard() {
 
       {charts.topProducts.length > 0 && <TopProductsChart data={charts.topProducts} />}
 
+      {/* Own Suspense: this section reads ?q=/?perPage=/?page= (searchParams),
+          the stats/charts above stay static under it. */}
+      <Suspense
+        fallback={
+          <div className="space-y-3">
+            <Skeleton className="h-40 rounded-xl" />
+            <Skeleton className="h-8 w-64" />
+          </div>
+        }
+      >
+        <RecentBookings searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function RecentBookings({ searchParams }: Props) {
+  await requireAdmin();
+  const params = await searchParams;
+  const page = parsePage(params.page);
+  const perPage = parsePerPage(params.perPage);
+  const search = parseParam(params.q)?.slice(0, 80);
+  const query = adminTableQuery(perPage, { q: search });
+
+  const { items: recentBookings, total } = await getAdminBookings(undefined, {
+    page,
+    perPage,
+    search,
+  });
+
+  return (
+    <div className="space-y-3">
       <Card>
-        <CardHeader className="flex-row items-center justify-between border-b py-3.5">
+        <CardHeader className="flex-row items-center justify-between gap-3 border-b py-3.5">
           <CardTitle className="text-sm font-semibold">Recent bookings</CardTitle>
-          <Button asChild variant="ghost" size="sm" className="text-xs">
-            <Link href="/admin/bookings">View all</Link>
-          </Button>
+          <div className="flex items-center gap-3">
+            <TableSearch
+              pathname="/admin"
+              query={query}
+              value={search ?? ""}
+              placeholder="Search bookings…"
+              className="w-56 sm:w-64"
+            />
+            <Button asChild variant="ghost" size="sm" className="text-xs">
+              <Link href="/admin/bookings">View all</Link>
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {recentBookings.length === 0 ? (
             <p className="px-5 py-6 text-sm text-muted-foreground">
-              No bookings yet — they will appear here as customers check out.
+              {search
+                ? "No bookings match your search."
+                : "No bookings yet — they will appear here as customers check out."}
             </p>
           ) : (
             <Table>
@@ -218,6 +271,15 @@ async function Dashboard() {
           )}
         </CardContent>
       </Card>
-    </>
+
+      <AdminPagination
+        page={page}
+        perPage={perPage}
+        total={total}
+        pathname="/admin"
+        query={query}
+        unitLabel="bookings"
+      />
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Prisma } from "@/lib/generated/prisma/client";
 import type { BookingStatus } from "@/lib/generated/prisma/enums";
 import { pageToSkipTake } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
@@ -74,40 +75,29 @@ export async function getAdminStats() {
   };
 }
 
-export async function getRecentBookings(take = 8) {
-  return prisma.booking.findMany({
-    orderBy: { createdAt: "desc" },
-    take,
-    select: {
-      id: true,
-      code: true,
-      productName: true,
-      serviceDate: true,
-      adults: true,
-      children: true,
-      infants: true,
-      totalUsd: true,
-      status: true,
-      createdAt: true,
-      payments: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: { status: true },
-      },
-    },
-  });
-}
-
 export interface PageOptions {
   /** 1-based page number. */
   page: number;
   perPage: number;
+  /** Free-text filter for the admin table search box (case-insensitive). */
+  search?: string;
 }
 
-export async function getAdminProducts({ page, perPage }: PageOptions) {
+/** Postgres `contains` that ignores case — what the admin search boxes expect. */
+function containsInsensitive(term: string) {
+  return { contains: term, mode: "insensitive" as const };
+}
+
+export async function getAdminProducts({ page, perPage, search }: PageOptions) {
+  const where = {
+    ...serviceScope,
+    ...(search
+      ? { OR: [{ name: containsInsensitive(search) }, { slug: containsInsensitive(search) }] }
+      : {}),
+  } satisfies Prisma.ProductWhereInput;
   const [items, total] = await Promise.all([
     prisma.product.findMany({
-      where: serviceScope,
+      where,
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       ...pageToSkipTake(page, perPage),
       include: {
@@ -115,7 +105,7 @@ export async function getAdminProducts({ page, perPage }: PageOptions) {
         _count: { select: { bookings: true, images: true } },
       },
     }),
-    prisma.product.count({ where: serviceScope }),
+    prisma.product.count({ where }),
   ]);
   return { items, total };
 }
@@ -144,9 +134,22 @@ export async function getAdminProduct(id: string) {
 
 export async function getAdminBookings(
   status: BookingStatus | undefined,
-  { page, perPage }: PageOptions,
+  { page, perPage, search }: PageOptions,
 ) {
-  const where = status ? { status } : undefined;
+  const where = {
+    ...(status ? { status } : {}),
+    ...(search
+      ? {
+          OR: [
+            { code: containsInsensitive(search) },
+            { productName: containsInsensitive(search) },
+            { contactFirstName: containsInsensitive(search) },
+            { contactLastName: containsInsensitive(search) },
+            { contactEmail: containsInsensitive(search) },
+          ],
+        }
+      : {}),
+  } satisfies Prisma.BookingWhereInput;
   const [items, total] = await Promise.all([
     prisma.booking.findMany({
       where,
@@ -171,7 +174,7 @@ export async function getAdminBooking(id: string) {
     include: {
       passengers: true,
       addons: { orderBy: { name: "asc" } },
-      payments: { orderBy: { createdAt: "desc" } },
+      // Payment attempts render through getBookingPayments (paginated + searchable).
       product: { select: { id: true, name: true, slug: true } },
     },
   });
@@ -236,7 +239,7 @@ export async function getAdminAddonMasters(
 ) {
   const where = {
     ...(filter.groupName ? { groupName: filter.groupName } : {}),
-    ...(filter.search ? { name: { contains: filter.search } } : {}),
+    ...(filter.search ? { name: containsInsensitive(filter.search) } : {}),
     ...(filter.active === "active"
       ? { isActive: true }
       : filter.active === "inactive"
@@ -419,14 +422,45 @@ export async function getAdminCharts() {
   };
 }
 
-export async function getAdminUsers({ page, perPage }: PageOptions) {
+export async function getAdminUsers({ page, perPage, search }: PageOptions) {
+  const where = {
+    ...(search
+      ? {
+          OR: [
+            { email: containsInsensitive(search) },
+            { name: containsInsensitive(search) },
+          ],
+        }
+      : {}),
+  } satisfies Prisma.AdminUserWhereInput;
   const [items, total] = await Promise.all([
     prisma.adminUser.findMany({
+      where,
       orderBy: { createdAt: "asc" },
       ...pageToSkipTake(page, perPage),
       select: { id: true, email: true, name: true, createdAt: true },
     }),
-    prisma.adminUser.count(),
+    prisma.adminUser.count({ where }),
+  ]);
+  return { items, total };
+}
+
+/** Payment-attempt ledger of one booking, paginated + searchable by order id. */
+export async function getBookingPayments(
+  bookingId: string,
+  { page, perPage, search }: PageOptions,
+) {
+  const where = {
+    bookingId,
+    ...(search ? { orderId: containsInsensitive(search) } : {}),
+  } satisfies Prisma.PaymentWhereInput;
+  const [items, total] = await Promise.all([
+    prisma.payment.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      ...pageToSkipTake(page, perPage),
+    }),
+    prisma.payment.count({ where }),
   ]);
   return { items, total };
 }
